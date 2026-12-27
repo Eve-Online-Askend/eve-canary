@@ -137,7 +137,12 @@ fertig. Für weitere Charaktere (auch andere Accounts) einfach wiederholen; auf
 der Login-Seite ggf. „Switch accounts" nutzen.
 
 Sicherheit: offizieller CCP-OAuth-Login (PKCE). Canary sieht nie dein Passwort,
-die Zugangs-Tokens bleiben lokal in `config.json`. Mit allen Rechten bis auf
+die Zugangs-Tokens bleiben lokal in `config.json`. Unter Windows stehen sie dort
+verschlüsselt (Windows DPAPI, lesbar nur für dein Windows-Konto auf diesem
+Rechner). Unter Linux und macOS stehen sie im Klartext, die Datei ist dann nur
+für deinen Benutzer lesbar (Rechte 600). Wer die `config.json` auf einen anderen
+Rechner oder in ein anderes Konto mitnimmt, verbindet seine Charaktere dort neu.
+Dasselbe gilt beim Zurückgehen auf Canary 3.5.6 oder älter. Mit allen Rechten bis auf
 zwei liest Canary nur. Die zwei Ausnahmen wirken nur auf deinen Klick:
 
 - im Client ein Markt- oder Info-Fenster öffnen
@@ -169,6 +174,8 @@ Wie bei jeder Abfrage im Internet sieht die Gegenseite deine IP-Adresse.
   Job-Börse, Marktpreise, Namen von Systemen und Gegenständen und Pilotennamen
   zum Nachschlagen (Angreifer, Sprecher im Local, gescannte Listen, deine
   eigenen Charaktere). Mit EVE-Login auch deine Charakterdaten.
+- **sde.evetech.net (CCP):** Nummern von Gegenständen, Systemen, Planeten,
+  Stationen und PI-Fabriken, um deren Stammdaten zu holen.
 - **zKillboard:** Piloten-IDs für die Bedrohungs-Ampel, bei eingeschalteter
   Blutspur die Kills deiner Regionen.
 - **killmail.stream:** nur bei eingeschalteter Blutspur, mit einer zufälligen
@@ -208,6 +215,7 @@ Fehler, aber keine Charakternamen und keine Zugangsdaten.
 | `CN-NET-04` | Freelance-Jobs nicht abrufbar |
 | `CN-NET-05` | Zählmarke, Statistik oder Gank-Liste nicht von GitHub abrufbar, Updates meldet `CN-UPD-01` |
 | `CN-ESI-01` | ESI-Abfrage fehlgeschlagen, Token evtl. abgelaufen |
+| `CN-ESI-02` | ESI-Tempolimit erreicht. Canary wartet die von CCP vorgegebene Zeit und fragt dann von selbst weiter |
 | `CN-INTEL-01` | Bedrohungs-Abfrage fehlgeschlagen |
 | `CN-CLIP-01` | Zwischenablage nicht lesbar |
 | `CN-UPD-01` | Update fehlgeschlagen |
@@ -217,6 +225,7 @@ Fehler, aber keine Charakternamen und keine Zugangsdaten.
 | `CN-SET-02` | EVE-Einstellungen nicht schreibbar |
 | `CN-CFG-01` | Einstellungen nicht speicherbar, Ordner schreibgeschützt oder Platte voll |
 | `CN-CFG-02` | `config.json` war nicht lesbar. Canary läuft mit Vorgaben, das Original liegt als `config.json.kaputt-…` daneben |
+| `CN-CFG-03` | Gespeicherte EVE-Anmeldung nicht lesbar (z. B. `config.json` von einem anderen Rechner): einmal neu mit EVE verbinden. Die gespeicherten Daten bleiben erhalten |
 | `CN-SRV-01` | Interner Fehler, bitte melden |
 | `CN-SRV-02` | IPv6-Zugang nicht startbar. `localhost` bleibt langsam, dann `127.0.0.1` nutzen |
 | `CN-PACK-01` | Blutspur: Abfrage bei zKillboard fehlgeschlagen |

@@ -1,5 +1,21 @@
 [
  {
+  "v": "3.5.7",
+  "d": "2026-12-27",
+  "de": [
+   "Deine EVE-Anmeldung liegt unter Windows jetzt verschlüsselt auf der Festplatte. Ein neuer Login ist dafür nicht nötig.",
+   "Wichtig: Wer auf eine ältere Version zurückgeht oder die Einstellungen auf einen anderen PC kopiert, muss sich bei EVE neu anmelden.",
+   "Namen und Werte von Gegenständen, Systemen und Stationen kommen jetzt aus CCPs Datenexport. Die bisherigen Abrufe stellt CCP ein.",
+   "Bremst CCP die Abrufe, wartet Canary die vorgegebene Zeit ab, statt weiter anzufragen."
+  ],
+  "en": [
+   "On Windows your EVE login is now stored encrypted on disk. You do not need to log in again for this.",
+   "Important: if you go back to an older version or copy your settings to another PC, you have to log in to EVE again.",
+   "Names and values of items, systems and stations now come from CCP's data export. CCP is retiring the old requests.",
+   "If CCP limits requests, Canary now waits the given time instead of asking again."
+  ]
+ },
+ {
   "v": "3.5.6",
   "d": "2026-12-27",
   "de": [

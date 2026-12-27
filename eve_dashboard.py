@@ -27,7 +27,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "3.5.6"
+VERSION = "3.5.7"
 
 # Das Canary-Logo als eingebettetes Bild. Bewusst in der Datei und nicht
 # als Extra-Datei: Canary ist EIN Python-Skript, und der Ladebildschirm
@@ -89,6 +89,7 @@ ERROR_HELP = {
     "CN-NET-04": "Freelance-Jobs nicht abrufbar",
     "CN-NET-05": "Abruf von GitHub fehlgeschlagen (Zählmarke, Statistik, Gank-Liste)",
     "CN-ESI-01": "ESI-Abfrage fehlgeschlagen",
+    "CN-ESI-02": "ESI-Tempolimit erreicht, Canary wartet die vorgegebene Zeit",
     "CN-INTEL-01": "Bedrohungs-Abfrage fehlgeschlagen",
     "CN-CLIP-01": "Zwischenablage nicht lesbar",
     "CN-UPD-01": "Update fehlgeschlagen",
@@ -98,6 +99,7 @@ ERROR_HELP = {
     "CN-SET-02": "EVE-Einstellungen nicht schreibbar",
     "CN-CFG-01": "Einstellungen nicht speicherbar",
     "CN-CFG-02": "config.json war nicht lesbar, Canary läuft mit Vorgaben",
+    "CN-CFG-03": "Gespeicherte EVE-Anmeldung nicht verschlüsselbar oder nicht lesbar",
     "CN-SRV-01": "Interner Serverfehler",
     "CN-SRV-02": "IPv6-Lauscher nicht startbar (localhost bleibt langsam, dann 127.0.0.1 nutzen)",
 }
@@ -1882,6 +1884,124 @@ def find_log_dir():
     return max(hits, key=newest)
 
 
+# ---------------------------------------------- EVE-Anmeldung verschluesselt
+# Refresh- und Access-Token liegen unter Windows mit DPAPI verschluesselt in
+# der config.json (nur dieses Windows-Konto auf diesem Rechner kann sie lesen).
+# Unter Linux und macOS gibt es dafuer nichts ohne Zusatzpakete, dort bleibt
+# es Klartext und die Datei bekommt die Rechte 600. Im Speicher steht immer
+# Klartext. Was sich nicht entschluesseln laesst, bleibt Zeichen fuer Zeichen
+# so stehen und wird nie weggeworfen.
+TOKEN_FELDER = ("refresh", "access")
+TOKEN_PRAEFIX = "dpapi:"
+_TOKEN_BLOBS = {}      # Klartext -> verschluesselt, spart Arbeit je Speichern
+
+
+def dpapi(daten, verschluesseln):
+    """CryptProtectData/CryptUnprotectData, Benutzer-Bereich. Wirft OSError."""
+    import ctypes
+    from ctypes import wintypes
+
+    class BLOB(ctypes.Structure):
+        _fields_ = [("cbData", wintypes.DWORD),
+                    ("pbData", ctypes.POINTER(ctypes.c_char))]
+
+    puffer = ctypes.create_string_buffer(daten, len(daten))
+    ein = BLOB(len(daten), ctypes.cast(puffer, ctypes.POINTER(ctypes.c_char)))
+    aus = BLOB()
+    crypt32 = ctypes.WinDLL("crypt32", use_last_error=True)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.LocalFree.argtypes = [ctypes.c_void_p]
+    kernel32.LocalFree.restype = ctypes.c_void_p
+    fn = crypt32.CryptProtectData if verschluesseln else crypt32.CryptUnprotectData
+    fn.argtypes = [ctypes.POINTER(BLOB), ctypes.c_void_p, ctypes.c_void_p,
+                   ctypes.c_void_p, ctypes.c_void_p, wintypes.DWORD,
+                   ctypes.POINTER(BLOB)]
+    fn.restype = wintypes.BOOL
+    # 0x1 = CRYPTPROTECT_UI_FORBIDDEN: nie ein Fenster aufmachen.
+    if not fn(ctypes.byref(ein), None, None, None, None, 0x1, ctypes.byref(aus)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        return ctypes.string_at(aus.pbData, aus.cbData)
+    finally:
+        kernel32.LocalFree(ctypes.cast(aus.pbData, ctypes.c_void_p))
+
+
+def token_verschluesseln(wert):
+    if (os.name != "nt" or not isinstance(wert, str) or not wert
+            or wert.startswith(TOKEN_PRAEFIX)):
+        return wert
+    blob = _TOKEN_BLOBS.get(wert)
+    if blob is None:
+        try:
+            blob = TOKEN_PRAEFIX + base64.b64encode(
+                dpapi(wert.encode("utf-8"), True)).decode("ascii")
+        except Exception as e:
+            # Lieber Klartext wie bisher als eine verlorene Anmeldung.
+            log_error("CN-CFG-03", "token_verschluesseln", e)
+            return wert
+        if len(_TOKEN_BLOBS) > 500:
+            _TOKEN_BLOBS.clear()
+        _TOKEN_BLOBS[wert] = blob
+    return blob
+
+
+def token_gesperrt(c):
+    """Liegt bei diesem Charakter ein Token, das sich nicht oeffnen liess?"""
+    return any(str(c.get(f) or "").startswith(TOKEN_PRAEFIX)
+               for f in TOKEN_FELDER)
+
+
+def tokens_entschluesseln(cfg):
+    """Nach dem Laden: verschluesselte Token im Speicher in Klartext wandeln."""
+    esi_cfg = cfg.get("esi")
+    chars = esi_cfg.get("chars") if isinstance(esi_cfg, dict) else None
+    if not isinstance(chars, dict):
+        return
+    for c in chars.values():
+        if not isinstance(c, dict):
+            continue
+        for f in TOKEN_FELDER:
+            wert = c.get(f)
+            if not (isinstance(wert, str) and wert.startswith(TOKEN_PRAEFIX)):
+                continue
+            try:
+                if os.name != "nt":
+                    raise OSError("DPAPI gibt es nur unter Windows")
+                klar = dpapi(base64.b64decode(wert[len(TOKEN_PRAEFIX):]),
+                             False).decode("utf-8")
+            except Exception as e:
+                log_error("CN-CFG-03", "tokens_entschluesseln", e)
+                continue
+            c[f] = klar
+            _TOKEN_BLOBS[klar] = wert
+
+
+def config_schreibform(cfg):
+    """Kopie der Konfiguration zum Speichern, mit verschluesselten Token.
+    Das Original im Speicher bleibt unveraendert."""
+    esi_cfg = cfg.get("esi")
+    if not isinstance(esi_cfg, dict) or not isinstance(esi_cfg.get("chars"), dict):
+        return cfg
+    chars = {}
+    for name, c in list(esi_cfg["chars"].items()):
+        if isinstance(c, dict):
+            c = dict(c)
+            for f in TOKEN_FELDER:
+                if f in c:
+                    c[f] = token_verschluesseln(c[f])
+        chars[name] = c
+    return dict(cfg, esi=dict(esi_cfg, chars=chars))
+
+
+def nur_fuer_mich(pfad):
+    """Dateirechte 600. Unter Windows ohne Bedeutung, dort schuetzt DPAPI."""
+    if os.name != "nt":
+        try:
+            os.chmod(pfad, 0o600)
+        except OSError:
+            pass
+
+
 def load_config():
     cfg = {"port": PORT_DEFAULT, "region": "10000002", "log_dir": None,
            "mode": "all", "install_ts": time.time(),
@@ -1939,6 +2059,7 @@ def load_config():
                 "config.json.kaputt-" + time.strftime("%Y%m%d-%H%M%S"))
             try:
                 shutil.copy2(CONFIG_PATH, kopie)
+                nur_fuer_mich(kopie)
                 log_error("CN-CFG-02", "load_config",
                           f"{e} (Kopie: {kopie.name})")
             except OSError:
@@ -1954,6 +2075,9 @@ def load_config():
     if "laser_off_msg" in cfg:
         if not cfg.pop("laser_off_msg"):
             cfg["laser_off_mode"] = "aus"
+    # Vor dem Speichern: alte Klartext-Token werden dabei verschluesselt
+    # (kein neuer Login noetig), verschluesselte erst geoeffnet.
+    tokens_entschluesseln(cfg)
     save_config(cfg)
     return cfg
 
@@ -1976,7 +2100,8 @@ def save_config(cfg=None):
         data = None
         for _ in range(6):
             try:
-                data = json.dumps(cfg or CONFIG, indent=1, ensure_ascii=False)
+                data = json.dumps(config_schreibform(cfg or CONFIG),
+                                  indent=1, ensure_ascii=False)
                 break
             except RuntimeError:
                 time.sleep(0.02)
@@ -1986,7 +2111,11 @@ def save_config(cfg=None):
             return
         try:
             tmp = CONFIG_PATH.with_suffix(".tmp")
-            tmp.write_text(data, encoding="utf-8")
+            # Schon beim Anlegen nur fuer den eigenen Benutzer lesbar.
+            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                nur_fuer_mich(tmp)
+                f.write(data)
             os.replace(tmp, CONFIG_PATH)
         except OSError as e:
             # z.B. schreibgeschuetzter Ordner oder volle Platte — sonst gehen
@@ -6149,6 +6278,8 @@ class ServerStatus(threading.Thread):
                               "ok": True, "checked": time.time()}
                 self.err = 0
                 wait = 60          # normal alle 60 s
+            except EsiPause:
+                wait = 60          # ESI bremst, das ist kein Serverausfall
             except Exception as e:
                 # Server offline/Downtime: kurze Zeit ist das normal (taegliche
                 # Downtime ~11:00 EVE-Zeit), erst danach als Fehler melden.
@@ -6209,7 +6340,7 @@ class SystemDanger(threading.Thread):
                 for s in data.get("systems", []):
                     self.ids[s["name"].lower()] = s["id"]
                     try:
-                        info = self._pub(f"/universe/systems/{s['id']}/")
+                        info = universe_system(s["id"], 20)
                         self.sec[s["id"]] = round(info.get("security_status", 0), 1)
                     except Exception:
                         pass
@@ -6227,6 +6358,8 @@ class SystemDanger(threading.Thread):
         while True:
             try:
                 self.tick()
+            except EsiPause:
+                pass               # steht schon als CN-ESI-02 da
             except Exception as e:
                 log_error("CN-NET-03", "SystemDanger.tick", e)
             time.sleep(120)   # Namen schnell aufloesen; Kills bleiben stuendlich
@@ -6433,11 +6566,7 @@ def stationen_im_system(name):
     if not sid:
         return []
     try:
-        req = urllib.request.Request(
-            ESI_BASE + "/universe/systems/%d/" % sid,
-            headers={"User-Agent": ESI_UA})
-        with urllib.request.urlopen(req, timeout=20) as a:
-            ids = (json.loads(a.read()) or {}).get("stations") or []
+        ids = universe_stationen(sid)
         raus = []
         if ids:
             req = urllib.request.Request(
@@ -6453,6 +6582,8 @@ def stationen_im_system(name):
         raus.sort(key=lambda x: x["name"])
         _STATIONEN[schluessel] = (time.time() + 6 * 3600, raus)
         return raus
+    except EsiPause:
+        return []
     except Exception as e:
         log_error("CN-ESI-01", "stationen_im_system", e)
         return []
@@ -6663,6 +6794,8 @@ class JobBoerse(threading.Thread):
                     # das ist normales Drosseln.
                     break
                 continue
+            except EsiPause:
+                break
             except Exception:
                 continue   # naechster Takt versucht es erneut
             geholt += 1
@@ -6718,6 +6851,9 @@ class JobBoerse(threading.Thread):
         while True:
             try:
                 self.tick()
+            except EsiPause:
+                self.fehler = BREMSE_TEXT
+                self.fetched = time.time() - JOBS_TAKT + 180
             except Exception as e:
                 self.fehler = str(e)[:200]
                 log_error("CN-NET-04", "JobBoerse.tick", e)
@@ -6732,12 +6868,23 @@ SSO_AUTH = "https://login.eveonline.com/v2/oauth/authorize"
 SSO_TOKEN = "https://login.eveonline.com/v2/oauth/token"
 SSO_REVOKE = "https://login.eveonline.com/v2/oauth/revoke"
 RELOGIN_TEXT = "Login abgelaufen, bitte neu verbinden."
+# Die config.json stammt von einem anderen Rechner oder Windows-Konto.
+GESPERRT_TEXT = ("Neuer EVE-Login nötig, die gespeicherte Anmeldung ist hier "
+                 "nicht lesbar.")
+
+
+def login_text(c):
+    return GESPERRT_TEXT if token_gesperrt(c) else RELOGIN_TEXT
 
 
 class EsiRelogin(Exception):
-    """CCP nimmt das Refresh-Token nicht mehr an, nur ein neuer Login hilft."""
+    """CCP nimmt das Refresh-Token nicht mehr an (oder es ist hier nicht
+    lesbar), nur ein neuer Login hilft."""
+    def __init__(self, text=RELOGIN_TEXT):
+        super().__init__(text)
+
     def __str__(self):
-        return RELOGIN_TEXT
+        return self.args[0]
 ESI_BASE = "https://esi.evetech.net/latest"
 ESI_SCOPES = ("esi-assets.read_assets.v1 esi-location.read_ship_type.v1 "
               "esi-wallet.read_character_wallet.v1 esi-location.read_online.v1 "
@@ -6786,14 +6933,77 @@ class EsiPause(urllib.error.URLError):
     pass
 
 
+# ---- ESI-Tempolimit (HTTP 429)
+# CCP zaehlt Anfragen je Routengruppe und Nutzer (Charakter, sonst Anschluss)
+# und nennt bei 429 im Kopf Retry-After die Wartezeit in Sekunden. Bis dahin
+# geht fuer genau diese Gruppe und diesen Nutzer nichts mehr raus. Es wird
+# nirgends geschlafen: der Aufruf scheitert sofort, der naechste Takt fragt
+# wieder.
+ESI_SPERRE = {}       # (Gruppe, Nutzer) -> gesperrt bis
+ESI_GRUPPEN = {}      # Routenmuster -> Gruppe (X-Ratelimit-Group)
+ESI_SPERRE_LOCK = threading.Lock()
+BREMSE_TEXT = "ESI bremst gerade, bitte gleich noch einmal versuchen."
+
+
+class EsiRateLimit(EsiPause):
+    code = 429
+
+
+def esi_route(pfad):
+    """/latest/characters/123/wallet/?x -> /characters/{id}/wallet/"""
+    pfad = pfad.split("?")[0]
+    pfad = re.sub(r"^/(latest|v\d+|legacy|dev)(?=/)", "", pfad)
+    return "/".join("{id}" if len(t) >= 1 and (t.isdigit() or
+                    (len(t) >= 16 and any(z.isdigit() for z in t))) else t
+                    for t in pfad.split("/"))
+
+
+def esi_nutzer(req):
+    """Wessen Kontingent: der Charakter aus dem Token, sonst der Anschluss."""
+    kopf = req.get_header("Authorization") or ""
+    if not kopf:
+        return ""
+    try:
+        seg = kopf.split(".")[1]
+        return str(json.loads(base64.urlsafe_b64decode(seg + "==="))["sub"])
+    except Exception:
+        return hashlib.sha256(kopf.encode()).hexdigest()[:16]
+
+
 class EsiBudget(urllib.request.BaseHandler):
     def http_request(self, req):
-        if req.host in ESI_HOSTS and time.time() < ESI_BUDGET["bis"]:
-            raise EsiPause("ESI-Fehlerbudget fast erschöpft, kurze Pause")
+        if req.host in ESI_HOSTS:
+            if time.time() < ESI_BUDGET["bis"]:
+                raise EsiPause("ESI-Fehlerbudget fast erschöpft, kurze Pause")
+            route = esi_route(req.selector)
+            with ESI_SPERRE_LOCK:
+                schluessel = (ESI_GRUPPEN.get(route, route), esi_nutzer(req))
+                bis = ESI_SPERRE.get(schluessel, 0)
+            if time.time() < bis:
+                raise EsiRateLimit("ESI-Tempolimit, Wartezeit läuft")
         return req
 
     def http_response(self, req, resp):
         if req.host in ESI_HOSTS:
+            route = esi_route(req.selector)
+            gruppe = resp.headers.get("X-Ratelimit-Group")
+            if gruppe:
+                with ESI_SPERRE_LOCK:
+                    ESI_GRUPPEN[route] = gruppe
+            if resp.code == 429:
+                try:
+                    warte = float(resp.headers.get("Retry-After"))
+                except (TypeError, ValueError):
+                    warte = 60.0
+                warte = min(max(warte, 1.0), 3600.0)
+                with ESI_SPERRE_LOCK:
+                    g = ESI_GRUPPEN.get(route, route)
+                    ESI_SPERRE[(g, esi_nutzer(req))] = time.time() + warte
+                # Ohne Sekundenzahl im Text, damit dieselbe Gruppe nur EINMAL
+                # gemeldet und danach nur gezaehlt wird.
+                log_error("CN-ESI-02", "ESI", "429 für %s" % g)
+                resp.close()
+                raise EsiRateLimit("ESI-Tempolimit (429)")
             try:
                 rest = int(resp.headers.get("X-ESI-Error-Limit-Remain"))
             except (TypeError, ValueError):
@@ -7025,6 +7235,165 @@ def extractor_total(install, expiry, cycle, qty, ab=None):
     return total
 
 
+# ---------------------------------------------------------------- Stammdaten
+# CCP nimmt die festen /universe-Abrufe (types, systems, planets, stations,
+# schematics) aus den neuen ESI-Staenden. Canary holt sie deshalb aus CCPs
+# "SDE over HTTP". Schlaegt das fehl, geht es ueber die alte ESI-Route, solange
+# es sie noch gibt. Die Rueckgaben haben die Form der alten ESI-Antworten
+# (nur die Felder, die Canary liest).
+SDE_BASE = "https://sde.evetech.net/tranquility/latest"
+SDE_PAUSE = {"bis": 0.0}     # nach einem Netzfehler kurz gleich ueber ESI
+_SDE_SYSNAMEN = {}           # system_id -> Name, fuer die Planetennamen
+_SDE_STATIONEN = {"bis": 0.0, "je_system": {}}
+SDE_ROEMISCH = ((50, "L"), (40, "XL"), (10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I"))
+
+
+def roemisch(zahl):
+    raus = ""
+    for wert, zeichen in SDE_ROEMISCH:
+        while zahl >= wert:
+            raus += zeichen
+            zahl -= wert
+    return raus
+
+
+def sde_roh(pfad, timeout=15):
+    """Eine Datei der SDE holen. 404 kommt als HTTPError beim Aufrufer an."""
+    if time.time() < SDE_PAUSE["bis"]:
+        raise urllib.error.URLError("SDE gerade nicht erreichbar")
+    req = urllib.request.Request(
+        SDE_BASE + pfad, headers={"User-Agent": ESI_UA, "Accept-Encoding": "gzip"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            raw = r.read()
+    except urllib.error.HTTPError as e:
+        if e.code >= 500:
+            SDE_PAUSE["bis"] = time.time() + 60
+        raise
+    except OSError:
+        SDE_PAUSE["bis"] = time.time() + 60
+        raise
+    if raw[:2] == b"\x1f\x8b":     # mal gepackt, mal nicht: am Inhalt erkennen
+        raw = gzip.decompress(raw)
+    return raw
+
+
+def sde_satz(tabelle, ident, timeout=15):
+    return json.loads(sde_roh("/%s/%d.json" % (tabelle, int(ident)), timeout))
+
+
+def sde_systemname(sid, timeout=15):
+    if sid not in _SDE_SYSNAMEN:
+        _SDE_SYSNAMEN[sid] = sde_satz("mapSolarSystems", sid, timeout)["name"]["en"]
+    return _SDE_SYSNAMEN[sid]
+
+
+def esi_universe(pfad, timeout=15):
+    req = urllib.request.Request(ESI_BASE + pfad, headers={"User-Agent": ESI_UA})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read())
+
+
+def _sde_oder_esi(sde, esi_pfad, timeout):
+    """Erst SDE, sonst die alte Route. Unbekannte Nummern (404 auf beiden
+    Wegen) kommen als Ausnahme beim Aufrufer an, wie bisher."""
+    try:
+        return sde()
+    except Exception:
+        return esi_universe(esi_pfad, timeout)
+
+
+def universe_type(tid, timeout=15):
+    def sde():
+        d = sde_satz("types", tid, timeout)
+        return {"type_id": d["typeID"], "name": d["name"]["en"],
+                "group_id": d["groupID"], "volume": d.get("volume", 0.0)}
+    return _sde_oder_esi(sde, f"/universe/types/{int(tid)}/", timeout)
+
+
+def universe_dogma(tid, timeout=15):
+    """Dogma-Attribute eines Typs: {"dogma_attributes": [...]}"""
+    def sde():
+        try:
+            d = sde_satz("typeDogma", tid, timeout)
+        except urllib.error.HTTPError as e:
+            if e.code != 404:
+                raise
+            # Typen ohne Attribute (Minerale) haben keinen Eintrag. Gibt es
+            # den Typ selbst, ist die Liste schlicht leer.
+            sde_satz("types", tid, timeout)
+            return {"dogma_attributes": []}
+        return {"dogma_attributes": [
+            {"attribute_id": a["attributeID"], "value": a["value"]}
+            for a in d["dogmaAttributes"]]}
+    return _sde_oder_esi(sde, f"/universe/types/{int(tid)}/", timeout)
+
+
+def universe_system(sid, timeout=15):
+    def sde():
+        d = sde_satz("mapSolarSystems", sid, timeout)
+        # Die SDE rundet auf sechs Stellen, ESI hat den ungerundeten Wert.
+        # Liegt er genau auf der Kante (-0,85), lag er in Wahrheit knapp
+        # weiter von null weg. Ohne den Schubs stuende dort -0,8 statt -0,9.
+        sec = d["securityStatus"]
+        return {"system_id": d["solarSystemID"], "name": d["name"]["en"],
+                "security_status": sec + math.copysign(1e-7, sec)}
+    return _sde_oder_esi(sde, f"/universe/systems/{int(sid)}/", timeout)
+
+
+def universe_planet(pid, timeout=15):
+    def sde():
+        d = sde_satz("mapPlanets", pid, timeout)
+        # Die SDE nennt nur bei wenigen Planeten einen eigenen Namen, sonst
+        # heisst er wie das System mit roemischer Ordnungszahl.
+        name = (d.get("uniqueName") or {}).get("en") or "%s %s" % (
+            sde_systemname(d["solarSystemID"], timeout),
+            roemisch(d["celestialIndex"]))
+        return {"planet_id": d["planetID"], "name": name,
+                "type_id": d["typeID"], "system_id": d["solarSystemID"]}
+    return _sde_oder_esi(sde, f"/universe/planets/{int(pid)}/", timeout)
+
+
+def universe_station(stid, timeout=15):
+    def sde():
+        d = sde_satz("npcStations", stid, timeout)
+        # Die SDE hat keinen Stationsnamen, den liefert der Namensdienst.
+        req = urllib.request.Request(
+            ESI_BASE + "/universe/names/", data=json.dumps([int(stid)]).encode(),
+            headers={"Content-Type": "application/json", "User-Agent": ESI_UA})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            name = json.loads(r.read())[0]["name"]
+        return {"station_id": d["stationID"], "name": name,
+                "type_id": d["typeID"], "system_id": d["solarSystemID"]}
+    return _sde_oder_esi(sde, f"/universe/stations/{int(stid)}/", timeout)
+
+
+def universe_schematic(sid, timeout=15):
+    def sde():
+        d = sde_satz("planetSchematics", sid, timeout)
+        return {"schematic_name": d["name"]["en"], "cycle_time": d["cycleTime"]}
+    return _sde_oder_esi(sde, f"/universe/schematics/{int(sid)}/", timeout)
+
+
+def universe_stationen(sid, timeout=20):
+    """IDs der NPC-Stationen eines Systems. In der SDE steht das nicht beim
+    System, sondern je Station. Deshalb einmal am Tag die ganze (kleine)
+    Stationstabelle holen."""
+    def sde():
+        if time.time() >= _SDE_STATIONEN["bis"]:
+            je = {}
+            for zeile in sde_roh("/npcStations.jsonl", timeout).splitlines():
+                if zeile.strip():
+                    d = json.loads(zeile)
+                    je.setdefault(d["solarSystemID"], []).append(d["stationID"])
+            if not je:
+                raise ValueError("Stationstabelle leer")
+            _SDE_STATIONEN.update(bis=time.time() + 86400, je_system=je)
+        return {"stations": sorted(_SDE_STATIONEN["je_system"].get(int(sid), []))}
+    return _sde_oder_esi(sde, f"/universe/systems/{int(sid)}/",
+                         timeout).get("stations") or []
+
+
 class Esi(threading.Thread):
     """EVE-SSO-Login (PKCE, ohne Client-Secret) + periodischer Abgleich:
     Schweres Wasser im aktuellen Schiff, Kern-Typ aus der Fitting, Wallet."""
@@ -7171,6 +7540,8 @@ class Esi(threading.Thread):
                     for e in json.loads(r.read()):
                         if e.get("id") and e.get("name"):
                             out[e["id"]] = e["name"]
+            except EsiPause:
+                break
             except Exception as e:
                 log_error("CN-ESI-01", "namen_holen", e)
         return out
@@ -7189,6 +7560,8 @@ class Esi(threading.Thread):
                                    for s in (req - gr)})}
 
     def braucht_login(self, c):
+        if token_gesperrt(c):
+            return True
         return bool(c.get("relogin")) and c.get("relogin") == self.client_id()
 
     def widerrufen(self, c):
@@ -7222,7 +7595,7 @@ class Esi(threading.Thread):
 
     def _access(self, c):
         if c.get("entfernt") or self.braucht_login(c):
-            raise EsiRelogin()
+            raise EsiRelogin(login_text(c))
         if time.time() < c.get("exp", 0) and c.get("access"):
             return c["access"]
         with self.token_lock:
@@ -7231,7 +7604,7 @@ class Esi(threading.Thread):
             if time.time() < c.get("exp", 0) and c.get("access"):
                 return c["access"]
             if c.get("entfernt") or self.braucht_login(c):
-                raise EsiRelogin()
+                raise EsiRelogin(login_text(c))
             try:
                 tok = self._token_request({
                     "grant_type": "refresh_token", "refresh_token": c["refresh"],
@@ -7338,8 +7711,10 @@ class Esi(threading.Thread):
                 return gesetzt, ("ESI hat abgelehnt (HTTP %s). Ist der "
                                  "Charakter im Spiel eingeloggt?"
                                  % getattr(e, "code", "?"))
-            except EsiRelogin:
-                return gesetzt, f"{name}: {RELOGIN_TEXT}"
+            except EsiRelogin as e:
+                return gesetzt, f"{name}: {e}"
+            except EsiPause:
+                return gesetzt, BREMSE_TEXT
             except Exception as e:
                 log_error("CN-ESI-01", "wegpunkte", e)
                 return gesetzt, "ESI nicht erreichbar."
@@ -7367,8 +7742,10 @@ class Esi(threading.Thread):
             if e.code in (401, 400):
                 return f"{name}: Login abgelaufen, bitte neu verbinden."
             return f"{name}: Client antwortet nicht (ist er offen und online?)."
-        except EsiRelogin:
-            return f"{name}: {RELOGIN_TEXT}"
+        except EsiRelogin as e:
+            return f"{name}: {e}"
+        except EsiPause:
+            return BREMSE_TEXT
         except Exception:
             return f"{name}: Client nicht erreichbar (offen und online?)."
 
@@ -7381,10 +7758,7 @@ class Esi(threading.Thread):
         if time.time() - self.type_miss.get(tid, 0) < 600:
             return None
         try:
-            req = urllib.request.Request(f"{ESI_BASE}/universe/types/{tid}/",
-                                         headers={"User-Agent": ESI_UA})
-            with urllib.request.urlopen(req, timeout=15) as r:
-                n = json.loads(r.read()).get("name")
+            n = universe_type(tid).get("name")
         except Exception:
             self.type_miss[tid] = time.time()
             return None
@@ -7454,10 +7828,9 @@ class Esi(threading.Thread):
         if tid in self.vol_cache:
             return self.vol_cache[tid]
         try:
-            req = urllib.request.Request(f"{ESI_BASE}/universe/types/{tid}/",
-                                         headers={"User-Agent": ESI_UA})
-            with urllib.request.urlopen(req, timeout=15) as r:
-                v = float(json.loads(r.read()).get("volume") or 0.0)
+            v = float(universe_type(tid).get("volume") or 0.0)
+        except EsiPause:
+            return 0.0            # nicht merken, gleich wieder versuchen
         except Exception:
             v = 0.0
         self.vol_cache[tid] = v
@@ -7526,11 +7899,10 @@ class Esi(threading.Thread):
             return self.planet_cache[pid]
         info = {"name": f"#{pid}", "type_id": None}
         try:
-            req = urllib.request.Request(f"{ESI_BASE}/universe/planets/{pid}/",
-                                         headers={"User-Agent": ESI_UA})
-            with urllib.request.urlopen(req, timeout=15) as r:
-                d = json.loads(r.read())
+            d = universe_planet(pid)
             info = {"name": d.get("name") or f"#{pid}", "type_id": d.get("type_id")}
+        except EsiPause:
+            return info
         except Exception:
             pass
         self.planet_cache[pid] = info
@@ -7544,20 +7916,12 @@ class Esi(threading.Thread):
             return self.sys_cache[sid]
         nm = None
         try:
-            req = urllib.request.Request(f"{ESI_BASE}/universe/systems/{sid}/",
-                                         headers={"User-Agent": ESI_UA})
-            with urllib.request.urlopen(req, timeout=15) as r:
-                nm = json.loads(r.read()).get("name")
+            nm = universe_system(sid).get("name")
         except Exception:
             nm = None
         if nm:
             self.sys_cache[sid] = nm
         return nm or str(sid)
-
-    def _pub(self, path):
-        req = urllib.request.Request(ESI_BASE + path, headers={"User-Agent": ESI_UA})
-        with urllib.request.urlopen(req, timeout=15) as r:
-            return json.loads(r.read())
 
     def schematic_name(self, sid):
         """Produktname einer PI-Fabrik-Schematic (oeffentlich, gecacht)."""
@@ -7565,7 +7929,7 @@ class Esi(threading.Thread):
             return self.schem_cache[sid]
         nm = None
         try:
-            nm = self._pub(f"/universe/schematics/{sid}/").get("schematic_name")
+            nm = universe_schematic(sid).get("schematic_name")
         except Exception:
             nm = None
         if nm:
@@ -7584,7 +7948,7 @@ class Esi(threading.Thread):
             return None
         g = None
         try:
-            g = self._pub(f"/universe/types/{tid}/").get("group_id")
+            g = universe_type(tid).get("group_id")
         except Exception:
             g = None
         if g is not None:
@@ -7605,7 +7969,7 @@ class Esi(threading.Thread):
             return self.cap_cache[tid]
         cap = 0.0
         try:
-            d = self._pub(f"/universe/types/{tid}/")
+            d = universe_dogma(tid)
             for a in d.get("dogma_attributes") or []:
                 if a.get("attribute_id") == ATTR_ERZLADERAUM:
                     cap = float(a.get("value") or 0.0)
@@ -8201,23 +8565,21 @@ class Esi(threading.Thread):
         nm = tid = None
         try:
             if 60000000 <= loc_id < 64000000:      # NPC-Station (oeffentlich, kein Token)
-                req = urllib.request.Request(f"{ESI_BASE}/universe/stations/{loc_id}/",
-                                             headers={"User-Agent": ESI_UA})
-                with urllib.request.urlopen(req, timeout=15) as r:
-                    d = json.loads(r.read())
+                d = universe_station(loc_id)
                 nm, tid = d.get("name"), d.get("type_id")
             elif 30000000 <= loc_id < 32000000:    # Sonnensystem = Erz im Erzladeraum/
                 # Fleet-Hangar des Mining-Schiffs in diesem System. Oeffentlich
                 # aufloesbar, kein Stations-Icon.
-                req = urllib.request.Request(f"{ESI_BASE}/universe/systems/{loc_id}/",
-                                             headers={"User-Agent": ESI_UA})
-                with urllib.request.urlopen(req, timeout=15) as r:
-                    d = json.loads(r.read())
+                d = universe_system(loc_id)
                 if d.get("name"):
                     nm = f"{d['name']} · im Schiff"
             elif loc_id >= 100000000:              # Upwell-Struktur (Zugang noetig)
                 d, _ = self._get(c, f"/universe/structures/{loc_id}/")
                 nm, tid = d.get("name"), d.get("type_id")
+        except EsiPause:
+            # ESI bremst: Platzhalter zeigen, aber nicht dauerhaft merken.
+            return {"name": f"Struktur #{loc_id}" if loc_id >= 100000000
+                    else f"Ort #{loc_id}", "type_id": None}
         except Exception:
             nm = tid = None
         if not nm:
@@ -8386,7 +8748,7 @@ class Esi(threading.Thread):
             if time.time() < ESI_BUDGET["bis"]:
                 break                 # Fehlerbudget: naechster Takt reicht
             if self.braucht_login(c):
-                self.status[name] = RELOGIN_TEXT
+                self.status[name] = login_text(c)
                 continue
             try:
                 bal, _ = self._get(c, f"/characters/{c['char_id']}/wallet/")
@@ -8414,6 +8776,8 @@ class Esi(threading.Thread):
                 try:
                     onl, _ = self._get(c, f"/characters/{c['char_id']}/online/")
                     c["online"] = bool(onl.get("online"))
+                except EsiRateLimit:
+                    pass              # Wert behalten, spaeter wieder
                 except EsiPause:
                     raise
                 except Exception:
@@ -8433,6 +8797,8 @@ class Esi(threading.Thread):
                             ship["ship_type_id"],
                             self.ore_capacity(ship["ship_type_id"]),
                             c.get("hold_skills"))
+                except EsiRateLimit:
+                    pass
                 except EsiPause:
                     raise             # keine Absage, nichts verwerfen
                 except Exception:
@@ -8441,6 +8807,8 @@ class Esi(threading.Thread):
                 try:
                     if time.time() >= c.get("mining_next", 0):
                         self.sync_mining(name, c)
+                except EsiRateLimit:
+                    pass
                 except EsiPause:
                     raise
                 except Exception:
@@ -8481,10 +8849,12 @@ class Esi(threading.Thread):
                 c["poll_ts"] = time.time()   # ESI-Stand fuer die Steckbrief-Frische
                 self.status[name] = "verbunden"
                 changed = True
+            except EsiRateLimit:
+                continue              # nur diese Gruppe dieses Charakters wartet
             except EsiPause:
                 break
-            except EsiRelogin:
-                self.status[name] = RELOGIN_TEXT
+            except EsiRelogin as e:
+                self.status[name] = str(e)
                 changed = True
             except urllib.error.HTTPError as e:
                 self.status[name] = f"HTTP-Fehler {e.code}" + (
@@ -13142,9 +13512,10 @@ def state_info():
             "hinweise": hinweise_offen(),
             "esi": {"client_id": (CONFIG.get("esi") or {}).get("client_id", ""),
                     "cb": esi.redirect_uri(),
-                    "chars": [dict({"name": n, "status": (RELOGIN_TEXT if esi.braucht_login(c)
+                    "chars": [dict({"name": n, "status": (login_text(c) if esi.braucht_login(c)
                                     else esi.status.get(n, "warte auf Abgleich …")),
                                     "relogin": esi.braucht_login(c),
+                                    "gesperrt": token_gesperrt(c),
                                     "ship": c.get("ship"), "wallet": c.get("wallet"),
                                     "online": bool(c.get("online"))},
                                    **esi.char_health(n, c))
@@ -19346,12 +19717,17 @@ function esiHinweis(){
  if(!kasten)return;
  const chars=((state&&state.esi&&state.esi.chars)||[]);
  const tot=chars.filter(c=>c.relogin);
+ // Anderer Rechner oder anderes Windows-Konto: nicht CCP lehnt ab, sondern
+ // die Anmeldung laesst sich hier nicht oeffnen.
+ const zu=tot.length&&tot.every(c=>c.gesperrt);
  if(tot.length){
   // Nicht wegklickbar: ohne neuen Login kommen keine ESI-Daten mehr.
   const en0=lang==='en';
   const html=`<div class="esibox"><div class="txt"><b>${en0?'New EVE login needed':'Neuer EVE-Login nötig'}</b><br>
-   ${en0?'CCP no longer accepts the saved login. Your stored data is kept, but nothing new is fetched until you reconnect.'
-        :'CCP nimmt die gespeicherte Anmeldung nicht mehr an. Deine gespeicherten Daten bleiben, neue werden erst nach dem Neuverbinden abgerufen.'}
+   ${zu?(en0?'The saved login is encrypted for another computer or Windows account. Your stored data is kept, but nothing new is fetched until you reconnect.'
+            :'Die gespeicherte Anmeldung ist für einen anderen Rechner oder ein anderes Windows-Konto verschlüsselt. Deine gespeicherten Daten bleiben, neue werden erst nach dem Neuverbinden abgerufen.')
+       :(en0?'CCP no longer accepts the saved login. Your stored data is kept, but nothing new is fetched until you reconnect.'
+            :'CCP nimmt die gespeicherte Anmeldung nicht mehr an. Deine gespeicherten Daten bleiben, neue werden erst nach dem Neuverbinden abgerufen.')}
    <div class="wer">${en0?'Affected':'Betroffen'}: ${esc(tot.map(c=>c.name).join(', '))}</div></div>
    <div class="knoepfe"><button class="btn" id="esiHinNeu">⚙ ${en0?'Open options':'Optionen öffnen'}</button></div></div>`;
   if(kasten.innerHTML!==html){kasten.innerHTML=html;
@@ -27014,6 +27390,10 @@ const SRV={
  'Freelance-Jobs nicht abrufbar':'Freelance jobs not available',
  'Abruf von GitHub fehlgeschlagen (Zählmarke, Statistik, Gank-Liste)':'Request to GitHub failed (usage counter, statistics, gank list)',
  'ESI-Abfrage fehlgeschlagen':'ESI request failed',
+ 'ESI-Tempolimit erreicht, Canary wartet die vorgegebene Zeit':'ESI rate limit reached, Canary waits the requested time',
+ 'Gespeicherte EVE-Anmeldung nicht verschlüsselbar oder nicht lesbar':'Saved EVE login could not be encrypted or read',
+ 'ESI bremst gerade, bitte gleich noch einmal versuchen.':'ESI is throttling right now, please try again shortly.',
+ 'Neuer EVE-Login nötig, die gespeicherte Anmeldung ist hier nicht lesbar.':'New EVE login needed, the saved login cannot be read here.',
  'Bedrohungs-Abfrage fehlgeschlagen':'Threat lookup failed',
  'Zwischenablage nicht lesbar':'Clipboard not readable',
  'Update fehlgeschlagen':'Update failed',
@@ -27127,6 +27507,7 @@ const SRV_MUSTER=[
  [/^(.*): Login abgelaufen, bitte neu verbinden\\.$/, '$1: login expired, please reconnect.'],
  [/^(.*): Client antwortet nicht \\(ist er offen und online\\?\\)\\.$/, '$1: client not responding (is it open and online?).'],
  [/^(.*): Client nicht erreichbar \\(offen und online\\?\\)\\.$/, '$1: client not reachable (open and online?).'],
+ [/^(.*): Neuer EVE-Login nötig, die gespeicherte Anmeldung ist hier nicht lesbar\\.$/, '$1: new EVE login needed, the saved login cannot be read here.'],
  [/^HTTP-Fehler (\\d+)(\\. Login abgelaufen\\? Bitte neu verbinden\\.)?$/, (m,c,l)=>'HTTP error '+c+(l?'. Login expired? Please reconnect.':'')],
  [/^Fehler: (.*)$/, 'Error: $1'],
  [/^Token-Tausch fehlgeschlagen: (.*)$/, 'Token exchange failed: $1'],
