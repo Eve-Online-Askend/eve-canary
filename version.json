@@ -1,5 +1,5 @@
 {
- "version": "3.5.5",
+ "version": "3.5.6",
  "files": [
   "eve_dashboard.py",
   "ore_types.json",
@@ -23,5 +23,27 @@
   "install.sh"
  ],
  "repo": "Eve-Online-Askend/eve-canary",
- "tag": "v3.5.5"
+ "tag": "v3.5.6",
+ "sha256": {
+  "eve_dashboard.py": "fd6be10a6fbf147867039c01b8d5025a1ec7c4e9d154e461c3edd8ffcef4a59e",
+  "ore_types.json": "a704282cb7e6675d4e8cdaf75c778e66044b557765dbed51a2fc3e1b414aac1e",
+  "ore_refine.json": "9b887c7d65387cc53be81dfb02738e7a81545b241a256d9a1156b53c4c9202c4",
+  "eve_map.json": "3b5e5e06be865e29961f6b8bc8856de6bee8e79540098f3a7ef995a8d0ea84de",
+  "npc_factions.json": "4c2ee39b6a8397a39fa15040cc2315eadf52c55ee7ef703c89629e1cc79e0014",
+  "site_sigs.json": "2e40d5f12e309b08adaf9ec9701309b8fc11f7802605ce16403bac299ac3db46",
+  "mining_tools.json": "14f8312eabf85ca8b7a7068de4f60b5a917be4362598f00c51298148cd099c99",
+  "mission_sigs.json": "cc5d665c5c9905482a2eee839d6fc9d0ba36a01ff14b1b3e35501f53485e076d",
+  "mission_items.json": "244a39afa9106b0e94c4318ee06172bbba96613b0e6803a4f0eae3b20239d0d0",
+  "mission_fingerprints.json": "191b0c336cb457613295be96c57381888d307633603b2513a67cb633a8b185b0",
+  "market_types.json": "b34e94556dc0c54bad83e20c2519cb7c81d14e5ac3e00d4cdebc57ccfc5f7f71",
+  "gank_groups.json": "2db3bad9c8dadc0e3177d595a5e4dc84484acad9893e647b9c93b3468547b870",
+  "skill_plan.json": "eee2add46e2d66133d294dd8416451cb5b63dcc05f89d54f563c563b5dc0ebfe",
+  "refine_items.json": "919e007c37a8ca1b0a15ef8138e21b79d58484abc310fcc0f13f67911d77263b",
+  "README_INSTALL.md": "6517d67da3ad163328aa2f5812f0cde3badb361f5a5dd1857efc442599b24d02",
+  "start_dashboard.bat": "404065cb0ee9665eb69b784a7988ee6e97cccf13d9d5737064e58f8ee64d3d8c",
+  "install.ps1": "176baa50f76e5c2291c0afb8d76baed4b02cf38a2e0781a7621c77878e105a31",
+  "uninstall.ps1": "e17f8146891062f6b3fca2a9045214d68f07961fcde0489871772c43b19bf904",
+  "start_dashboard.sh": "b4c982f26a8de27dc7fe90f118b276cdd9643190315687cb0af4075693d80e22",
+  "install.sh": "f0c901673476ce211980421878b643d1510b466f3ed724e1b0fbc02ea4e7c867"
+ }
 }
