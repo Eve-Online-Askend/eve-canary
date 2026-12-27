@@ -27,7 +27,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "3.5.5"
+VERSION = "3.5.6"
 
 # Das Canary-Logo als eingebettetes Bild. Bewusst in der Datei und nicht
 # als Extra-Datei: Canary ist EIN Python-Skript, und der Ladebildschirm
@@ -92,6 +92,7 @@ ERROR_HELP = {
     "CN-INTEL-01": "Bedrohungs-Abfrage fehlgeschlagen",
     "CN-CLIP-01": "Zwischenablage nicht lesbar",
     "CN-UPD-01": "Update fehlgeschlagen",
+    "CN-UPD-02": "Update abgelehnt, weil eine Prüfsumme nicht stimmt",
     "CN-DATA-01": "Datendatei fehlt oder ist unbrauchbar und ließ sich nicht nachladen",
     "CN-SET-01": "EVE-Einstellungen nicht lesbar oder nicht gefunden",
     "CN-SET-02": "EVE-Einstellungen nicht schreibbar",
@@ -2858,6 +2859,14 @@ def handarbeit_laden():
         log_error("CN-DB-01", "handarbeit_laden", e)
 
 
+def schiffsgruppe_vorab(m):
+    """Schiffsgruppe VOR der Datenbanksperre holen: das kann ein ESI-Abruf
+    sein, und unter DB_LOCK stuende waehrenddessen die ganze Oberflaeche."""
+    if "ship_group" not in m:
+        tid = m.get("ship_type_id")
+        m["ship_group"] = esi.type_group(tid) if tid else None
+
+
 def save_mission(m):
     """Abgeschlossene Mission speichern (mid=char:start). Bei erneutem Einlesen
     werden die Kampf- und Ort-Felder aktualisiert, der vom Nutzer eingefügte
@@ -2895,6 +2904,7 @@ def save_mission(m):
         log_error("CN-DB-03", "save_mission", grund)
         return
     mid = f"{m['char_id']}:{int(m['start_ts'])}"
+    schiffsgruppe_vorab(m)
     # Die Sperre gehoert HIERHER und nicht an die Aufrufstellen: von den dreien
     # hatten zwei keine (Abyss-Abschluss im Ingest-Thread und das Zuruecknehmen
     # ueber die Oberflaeche), und sie schreiben auf dieselbe Verbindung, auf der
@@ -2944,7 +2954,7 @@ def _save_mission_sql(mid, m):
          m.get("logi_out") or 0, m.get("logi_in") or 0,
          json.dumps(m.get("gegner_erst") or {}, ensure_ascii=False),
          m.get("ship"),
-         (esi.type_group(m["ship_type_id"]) if m.get("ship_type_id") else None),
+         m.get("ship_group"),
          m.get("caches"), m.get("cache_typ")))
     if hand:
         # label, Salvage und der Loot-Text gehoeren dem Menschen, nicht dem
@@ -3035,6 +3045,22 @@ def clear_baseline():
 
 
 # ---------------------------------------------------------------- Update
+def pruefsumme_passt(daten, soll, name):
+    """Stimmt der Download mit der Angabe in version.json ueberein?
+
+    soll ist der Eintrag "sha256" aus version.json. Aeltere version.json haben
+    ihn nicht, dann gibt es nichts zu pruefen. Ist er da, muss JEDE Datei
+    darin stehen und passen: eine fehlende Angabe ist kein Freibrief."""
+    if soll is None:
+        return True
+    return (isinstance(soll, dict)
+            and hashlib.sha256(daten).hexdigest() == str(soll.get(name, "")).lower())
+
+
+class PruefsummeFalsch(Exception):
+    pass
+
+
 def fetch_url(url, timeout=15):
     with urllib.request.urlopen(url, timeout=timeout) as r:
         return r.read()
@@ -3175,6 +3201,10 @@ def auto_update_pruefen():
             pass
     elif not r.get("ok"):
         log_error("CN-UPD-01", "auto_update", r.get("error") or "unbekannt")
+        # Voruebergehende Gruende: das Ziel nicht abhaken, in einer Stunde
+        # noch einmal versuchen.
+        if r.get("lage") in ("pruefsumme", "laeuft"):
+            meta_set("auto_update_ziel", "")
 
 
 # --------------------------------------------- Installations-Zaehlung
@@ -3283,15 +3313,8 @@ def share_pve_ping():
     Groessenklasse traegt. Kein Wert, keine Kennung, keine Namen."""
     if not CONFIG.get("share_pve", False):
         return
-    now = time.time()
-    vor = time.gmtime(now - 15 * 86400)
-    # Am Ersten eines Monats ist der Vormonat oft noch nicht durch die
-    # Zeitzonen gelaufen, deshalb dann einen Monat weiter zurueck.
-    if time.gmtime(now).tm_mday >= 2:
-        stamp = time.strftime("%Y-%m", vor)
-    else:
-        stamp = time.strftime("%Y-%m", time.gmtime(now - 40 * 86400))
-    if (CONFIG.get("ping") or {}).get("pve") == stamp:
+    stamp = vormonat(time.time())
+    if ((CONFIG.get("ping") or {}).get("pve") or "") >= stamp:
         return
     try:
         isk, kills = pve_month_totals(stamp)
@@ -3323,6 +3346,17 @@ def share_pve_ping():
         save_config()
 
 
+def vormonat(now):
+    """Der letzte VOLLSTAENDIGE Monat als "JJJJ-MM".
+
+    Am Ersten ist der Vormonat noch nicht durch alle Zeitzonen gelaufen,
+    dann gilt der davor."""
+    if time.gmtime(now).tm_mday < 2:
+        now -= 86400
+    return time.strftime("%Y-%m",
+                         time.gmtime(now - time.gmtime(now).tm_mday * 86400))
+
+
 def share_ore_ping():
     """Freiwillige Ertrags-Statistik (Opt-in, Standard AUS).
 
@@ -3338,10 +3372,10 @@ def share_ore_ping():
     if not CONFIG.get("share_ore", False):
         return
     now = time.time()
-    vor = time.gmtime(now - 15 * 86400)         # sicher im Vormonat gelandet
-    stamp = time.strftime("%Y-%m", vor) if time.gmtime(now).tm_mday >= 2 \
-        else time.strftime("%Y-%m", time.gmtime(now - 40 * 86400))
-    if (CONFIG.get("ping") or {}).get("ore") == stamp:
+    stamp = vormonat(now)
+    # ">=": wer frueher versehentlich schon den laufenden Monat gemeldet hat,
+    # darf dadurch keinen Monat doppelt melden.
+    if ((CONFIG.get("ping") or {}).get("ore") or "") >= stamp:
         return
     try:
         m3, isk = ore_month_totals(stamp)
@@ -3618,8 +3652,10 @@ def pruefe_daten():
         DATEN_STATUS["offen"] = list(kaputt)
         return
     rel = None
+    soll = None
     try:
         info = json.loads(fetch_url(f"{base}/version.json", timeout=20).decode("utf-8"))
+        soll = info.get("sha256")
         repo, tag = info.get("repo"), info.get("tag")
         if repo and tag and re.fullmatch(r"[\w.-]+/[\w.-]+", repo) \
                 and re.fullmatch(r"[\w.-]+", tag):
@@ -3632,6 +3668,8 @@ def pruefe_daten():
         for url in ([f"{rel}/{name}"] if rel else []) + [f"{base}/{name}"]:
             try:
                 roh = fetch_url(url, timeout=60)
+                if not pruefsumme_passt(roh, soll, name):
+                    continue       # unvollstaendig oder veraendert
                 geprueft = json.loads(roh.decode("utf-8"))
                 if not ok(geprueft):
                     continue       # kaputte Quelle darf nichts ueberschreiben
@@ -3665,6 +3703,8 @@ def check_update():
         return {"ok": True, "current": VERSION, "latest": latest,
                 "available": _ver(latest) > _ver(VERSION),
                 "files": info.get("files", UPDATE_FILES),
+                # Pruefsummen je Datei, fehlen in aelteren version.json
+                "sha256": info.get("sha256"),
                 # Fuer den Download ueber das GitHub-Release (siehe do_update)
                 "repo": info.get("repo"), "tag": info.get("tag")}
     except Exception as e:
@@ -3699,6 +3739,7 @@ def meldung_englisch(text):
         "Keine Update-Quelle konfiguriert (Optionen -> update_url).":
             "No update source configured (Options -> update_url).",
         "Bereits aktuell.": "Already up to date.",
+        "Ein Update läuft bereits.": "An update is already running.",
         "Die neue Version war fehlerhaft. Update abgebrochen, es wurde nichts geändert.":
             "The new version was faulty. Update cancelled, nothing was changed.",
         "Die Login-Anfrage ist abgelaufen. Bitte starte den Login noch einmal.":
@@ -3709,6 +3750,8 @@ def meldung_englisch(text):
     for muster, neu in (
             (r"Update-Server nicht erreichbar: (.*)", r"Update server not reachable: \1"),
             (r"Download fehlgeschlagen: (.*)", r"Download failed: \1"),
+            (r"Die Prüfsumme von (.*) stimmt nicht\. Update abgebrochen, es wurde nichts geändert\. Bitte später noch einmal versuchen\.",
+             r"The checksum of \1 does not match. Update cancelled, nothing was changed. Please try again later."),
             (r"Update konnte nicht angewendet werden \((.*)\)\. Vorheriger Stand wurde wiederhergestellt\.",
              r"The update could not be applied (\1). The previous version was restored."),
             (r"Update auf (.*) installiert\. Neustart läuft, die Seite lädt gleich neu\.",
@@ -3775,7 +3818,25 @@ def notfall_seite(inhalt, en=False):
             + inhalt + "</body></html>")
 
 
+# Nie zwei Updates gleichzeitig: Knopf, /reparieren und das selbsttaetige
+# Update schreiben sonst auf dieselben .new- und .bak-Dateien.
+UPDATE_SPERRE = threading.Lock()
+
+
 def do_update():
+    if not UPDATE_SPERRE.acquire(blocking=False):
+        return {"ok": False, "lage": "laeuft", "error": "Ein Update läuft bereits."}
+    r = None
+    try:
+        r = _do_update()
+        return r
+    finally:
+        # Nach einem Erfolg bleibt die Sperre bis zum Neustart zu.
+        if not (r and r.get("updated")):
+            UPDATE_SPERRE.release()
+
+
+def _do_update():
     chk = check_update()
     if not chk.get("ok"):
         return chk
@@ -3795,13 +3856,24 @@ def do_update():
             and re.fullmatch(r"[\w.-]+", chk["tag"]):
         rel = f"https://github.com/{chk['repo']}/releases/download/{chk['tag']}"
 
+    soll = chk.get("sha256")
+
     def grab(name):
-        if rel:
+        # Passt der Anhang am Release nicht, wird noch raw versucht. Erst wenn
+        # keine Quelle die angekuendigten Bytes liefert, ist Schluss.
+        falsch, fehler = False, None
+        for url in ([f"{rel}/{name}"] if rel else []) + [f"{base}/{name}"]:
             try:
-                return fetch_url(f"{rel}/{name}", timeout=30)
-            except Exception:
-                pass
-        return fetch_url(f"{base}/{name}", timeout=30)
+                daten = fetch_url(url, timeout=30)
+            except Exception as e:
+                fehler = e
+                continue
+            if pruefsumme_passt(daten, soll, name):
+                return daten
+            falsch = True
+        if falsch:
+            raise PruefsummeFalsch(name)
+        raise fehler
 
     try:
         blobs = {}
@@ -3811,6 +3883,11 @@ def do_update():
             blobs[name] = grab(name)
         if "eve_dashboard.py" in blobs:
             compile(blobs["eve_dashboard.py"].decode("utf-8"), "eve_dashboard.py", "exec")
+    except PruefsummeFalsch as e:
+        log_error("CN-UPD-02", "do_update", str(e))
+        return {"ok": False, "lage": "pruefsumme",
+                "error": f"Die Prüfsumme von {e} stimmt nicht. Update abgebrochen, "
+                         "es wurde nichts geändert. Bitte später noch einmal versuchen."}
     except SyntaxError:
         return {"ok": False, "error": "Die neue Version war fehlerhaft. Update abgebrochen, es wurde nichts geändert."}
     except Exception as e:
@@ -5412,6 +5489,8 @@ class Ingest(threading.Thread):
                                 self.live_alerts(ev, cname)
                                 if ev["kind"] == "ore":
                                     mined_now = True
+                for md in missions_done:
+                    schiffsgruppe_vorab(md)
                 with DB_LOCK:
                     try:
                         # Zaehler "seit Zuruecksetzen": alles, was VOR dem
@@ -5874,9 +5953,9 @@ class ChatWatch(threading.Thread):
                     continue          # noch keine ganze Zeile da
                 text = text[:schnitt + 1]
                 # Der Offset darf nur um die BYTES der fertigen Zeilen
-                # wachsen, sonst geht der Rest verloren. UTF-16-LE:
-                # zwei Bytes je Zeichen.
-                self.offsets[f] = off + len(text) * 2
+                # wachsen, sonst geht der Rest verloren. Nicht Zeichen mal
+                # zwei: ein Emoji ist EIN Zeichen, aber vier Byte.
+                self.offsets[f] = off + len(text.encode("utf-16-le"))
                 for line in text.splitlines():
                     line = line.strip().lstrip("﻿").strip()
                     cm = CHAT_LINE_RE.match(line)
@@ -6651,6 +6730,14 @@ class JobBoerse(threading.Thread):
 # ---------------------------------------------------------------- ESI (offizielles EVE-SSO, PKCE)
 SSO_AUTH = "https://login.eveonline.com/v2/oauth/authorize"
 SSO_TOKEN = "https://login.eveonline.com/v2/oauth/token"
+SSO_REVOKE = "https://login.eveonline.com/v2/oauth/revoke"
+RELOGIN_TEXT = "Login abgelaufen, bitte neu verbinden."
+
+
+class EsiRelogin(Exception):
+    """CCP nimmt das Refresh-Token nicht mehr an, nur ein neuer Login hilft."""
+    def __str__(self):
+        return RELOGIN_TEXT
 ESI_BASE = "https://esi.evetech.net/latest"
 ESI_SCOPES = ("esi-assets.read_assets.v1 esi-location.read_ship_type.v1 "
               "esi-wallet.read_character_wallet.v1 esi-location.read_online.v1 "
@@ -6685,6 +6772,50 @@ SSO_PENDING_TTL = 600
 MINING_YIELD_SKILLS = {3386: 0.05,   # Mining
                        3410: 0.05}   # Astrogeology
 ESI_UA = f"EVE-Canary/{VERSION} (https://github.com/Eve-Online-Askend/eve-canary)"
+
+# ---- ESI-Fehlerbudget
+# CCP zaehlt fehlerhafte Antworten je Anschluss und sperrt, wenn das Budget
+# aufgebraucht ist (HTTP 420). Jede Antwort sagt, wie viel noch uebrig ist.
+# Wird es knapp, fragt Canary bis zum Zuruecksetzen gar nicht mehr.
+ESI_HOSTS = {"esi.evetech.net"}
+ESI_BUDGET = {"bis": 0.0}
+ESI_BUDGET_REST = 20          # ab so wenig verbleibenden Fehlern Pause
+
+
+class EsiPause(urllib.error.URLError):
+    pass
+
+
+class EsiBudget(urllib.request.BaseHandler):
+    def http_request(self, req):
+        if req.host in ESI_HOSTS and time.time() < ESI_BUDGET["bis"]:
+            raise EsiPause("ESI-Fehlerbudget fast erschöpft, kurze Pause")
+        return req
+
+    def http_response(self, req, resp):
+        if req.host in ESI_HOSTS:
+            try:
+                rest = int(resp.headers.get("X-ESI-Error-Limit-Remain"))
+            except (TypeError, ValueError):
+                rest = None
+            if resp.code == 420 or (rest is not None and rest <= ESI_BUDGET_REST):
+                try:
+                    warte = float(resp.headers.get("X-ESI-Error-Limit-Reset") or 60)
+                except ValueError:
+                    warte = 60.0
+                ESI_BUDGET["bis"] = time.time() + min(max(warte, 1.0), 300.0)
+        return resp
+
+    https_request = http_request
+    https_response = http_response
+
+
+# Gilt fuer JEDES urlopen: auch die Aufrufe ohne eigene Kopfzeile tragen damit
+# den Canary-User-Agent statt "Python-urllib". Eine eigene Angabe am Aufruf
+# behaelt Vorrang.
+_OPENER = urllib.request.build_opener(EsiBudget())
+_OPENER.addheaders = [("User-Agent", ESI_UA)]
+urllib.request.install_opener(_OPENER)
 # Eingebaute Canary-ESI-App: so muss kein Nutzer eine eigene App registrieren,
 # er klickt nur "Mit EVE-Account verbinden". Die ID ist bei PKCE bauartbedingt
 # KEIN Geheimnis (steht beim Login ohnehin in der URL) — hier nur verschleiert
@@ -7057,7 +7188,41 @@ class Esi(threading.Thread):
                 "missing": sorted({s.split(".")[0].replace("esi-", "")
                                    for s in (req - gr)})}
 
+    def braucht_login(self, c):
+        return bool(c.get("relogin")) and c.get("relogin") == self.client_id()
+
+    def widerrufen(self, c):
+        """Token eines entfernten Charakters bei CCP ungueltig machen.
+
+        Im Hintergrund, und ein Fehlschlag haelt das Entfernen nie auf."""
+        c["entfernt"] = True      # ab jetzt wird damit nichts mehr erneuert
+        if self.braucht_login(c):
+            return None
+
+        def lauf():
+            try:
+                with self.token_lock:   # ein laufendes Erneuern abwarten
+                    rt = c.get("refresh")
+                if not rt:
+                    return
+                req = urllib.request.Request(
+                    SSO_REVOKE, data=urllib.parse.urlencode({
+                        "token_type_hint": "refresh_token", "token": rt,
+                        "client_id": self.client_id()}).encode(),
+                    headers={"Content-Type": "application/x-www-form-urlencoded",
+                             "User-Agent": ESI_UA})
+                with urllib.request.urlopen(req, timeout=10) as r:
+                    r.read()
+            except Exception as e:
+                log_error("CN-ESI-01", "widerrufen", e)
+
+        t = threading.Thread(target=lauf, daemon=True)
+        t.start()
+        return t
+
     def _access(self, c):
+        if c.get("entfernt") or self.braucht_login(c):
+            raise EsiRelogin()
         if time.time() < c.get("exp", 0) and c.get("access"):
             return c["access"]
         with self.token_lock:
@@ -7065,9 +7230,26 @@ class Esi(threading.Thread):
             # erneuert -> dann NICHT nochmal (sonst zweite Einloesung -> 400).
             if time.time() < c.get("exp", 0) and c.get("access"):
                 return c["access"]
-            tok = self._token_request({
-                "grant_type": "refresh_token", "refresh_token": c["refresh"],
-                "client_id": self.client_id()})
+            if c.get("entfernt") or self.braucht_login(c):
+                raise EsiRelogin()
+            try:
+                tok = self._token_request({
+                    "grant_type": "refresh_token", "refresh_token": c["refresh"],
+                    "client_id": self.client_id()})
+            except urllib.error.HTTPError as e:
+                try:
+                    grund = json.loads(e.read()).get("error")
+                except Exception:
+                    grund = None
+                if e.code != 400 or grund not in ("invalid_grant", "invalid_token"):
+                    raise
+                # Widerrufen oder abgelaufen: nicht alle zwei Minuten wieder
+                # einloesen. Die gespeicherten Daten des Charakters bleiben.
+                with CONFIG_LOCK:
+                    c["relogin"] = self.client_id()
+                    c["exp"] = 0
+                save_config()
+                raise EsiRelogin()
             with CONFIG_LOCK:
                 c["refresh"] = tok.get("refresh_token", c["refresh"])
                 c["access"] = tok["access_token"]
@@ -7156,6 +7338,8 @@ class Esi(threading.Thread):
                 return gesetzt, ("ESI hat abgelehnt (HTTP %s). Ist der "
                                  "Charakter im Spiel eingeloggt?"
                                  % getattr(e, "code", "?"))
+            except EsiRelogin:
+                return gesetzt, f"{name}: {RELOGIN_TEXT}"
             except Exception as e:
                 log_error("CN-ESI-01", "wegpunkte", e)
                 return gesetzt, "ESI nicht erreichbar."
@@ -7183,6 +7367,8 @@ class Esi(threading.Thread):
             if e.code in (401, 400):
                 return f"{name}: Login abgelaufen, bitte neu verbinden."
             return f"{name}: Client antwortet nicht (ist er offen und online?)."
+        except EsiRelogin:
+            return f"{name}: {RELOGIN_TEXT}"
         except Exception:
             return f"{name}: Client nicht erreichbar (offen und online?)."
 
@@ -8197,6 +8383,11 @@ class Esi(threading.Thread):
         except Exception:
             pass
         for name, c in list(self.cfg().get("chars", {}).items()):
+            if time.time() < ESI_BUDGET["bis"]:
+                break                 # Fehlerbudget: naechster Takt reicht
+            if self.braucht_login(c):
+                self.status[name] = RELOGIN_TEXT
+                continue
             try:
                 bal, _ = self._get(c, f"/characters/{c['char_id']}/wallet/")
                 c["wallet"] = bal
@@ -8223,6 +8414,8 @@ class Esi(threading.Thread):
                 try:
                     onl, _ = self._get(c, f"/characters/{c['char_id']}/online/")
                     c["online"] = bool(onl.get("online"))
+                except EsiPause:
+                    raise
                 except Exception:
                     c.pop("online", None)  # Scope fehlt/Fehler -> Log-Aktivität greift
                 # Skills + Mining Ledger (neue Scopes). Fehlt der Scope (Char noch
@@ -8240,12 +8433,16 @@ class Esi(threading.Thread):
                             ship["ship_type_id"],
                             self.ore_capacity(ship["ship_type_id"]),
                             c.get("hold_skills"))
+                except EsiPause:
+                    raise             # keine Absage, nichts verwerfen
                 except Exception:
                     c.pop("skill_bonus", None)
                     c["skills_next"] = time.time() + 1800
                 try:
                     if time.time() >= c.get("mining_next", 0):
                         self.sync_mining(name, c)
+                except EsiPause:
+                    raise
                 except Exception:
                     c.pop("esi_mining", None)
                     c.pop("mined_30d", None)
@@ -8283,6 +8480,11 @@ class Esi(threading.Thread):
                     pass
                 c["poll_ts"] = time.time()   # ESI-Stand fuer die Steckbrief-Frische
                 self.status[name] = "verbunden"
+                changed = True
+            except EsiPause:
+                break
+            except EsiRelogin:
+                self.status[name] = RELOGIN_TEXT
                 changed = True
             except urllib.error.HTTPError as e:
                 self.status[name] = f"HTTP-Fehler {e.code}" + (
@@ -12615,6 +12817,38 @@ def query_month():
     return out
 
 
+def query_gruss():
+    """Die eigenen Zahlen fuer den Neujahrsgruss. Dieselbe Rechnung wie im
+    Tab Gesamt (mit Baseline), aber nur Erz und Bounty, und die Einsaetze
+    mit einer einzigen Zaehlabfrage."""
+    pm = prices.get(CONFIG["region"])
+    m3 = isk = bounty = 0.0
+    erster = None
+    for day, _, _, kind, key, value in all_rows(kinds=["ore", "bounty"]):
+        if value <= 0:
+            continue
+        if kind == "ore":
+            i, v = ore_value(key, value, pm)
+            isk += i
+            m3 += v
+        else:
+            bounty += value
+        if erster is None or day < erster:
+            erster = day
+    einsaetze = 0
+    if erster:
+        ab = datetime.strptime(erster, "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp()
+        # Dieselben Schwellen wie ist_einsatz, ohne die Missionserkennung.
+        with DB_LOCK:
+            einsaetze = DB.execute(
+                "SELECT COUNT(*) FROM missions WHERE start_ts>=? AND "
+                "(COALESCE(dmg_out,0)>=5000 OR COALESCE(bounty,0)>=100000 "
+                "OR COALESCE(logi_out,0)>0 OR COALESCE(logi_in,0)>0)",
+                (ab,)).fetchone()[0]
+    return {"m3": round(m3), "isk": round(isk), "bounty": round(bounty),
+            "einsaetze": einsaetze, "seit": erster}
+
+
 def query_total():
     pm = prices.get(CONFIG["region"])
     t = {"ore_isk": 0.0, "m3": 0.0, "bounty": 0, "dmg_out": 0, "dmg_in": 0,
@@ -12908,7 +13142,9 @@ def state_info():
             "hinweise": hinweise_offen(),
             "esi": {"client_id": (CONFIG.get("esi") or {}).get("client_id", ""),
                     "cb": esi.redirect_uri(),
-                    "chars": [dict({"name": n, "status": esi.status.get(n, "warte auf Abgleich …"),
+                    "chars": [dict({"name": n, "status": (RELOGIN_TEXT if esi.braucht_login(c)
+                                    else esi.status.get(n, "warte auf Abgleich …")),
+                                    "relogin": esi.braucht_login(c),
                                     "ship": c.get("ship"), "wallet": c.get("wallet"),
                                     "online": bool(c.get("online"))},
                                    **esi.char_health(n, c))
@@ -16195,6 +16431,8 @@ class Handler(BaseHTTPRequestHandler):
             if view == "live":
                 data["chars"] = snapshot_live()
                 data["summary"] = query_summary()
+            elif view == "gruss":
+                data["gruss"] = query_gruss()
             elif view == "month":
                 data["days"] = query_month()
                 data["kristalle"] = query_kristalle()
@@ -17098,8 +17336,10 @@ class Handler(BaseHTTPRequestHandler):
             with CONFIG_LOCK:
                 # Ebenfalls ersetzen statt herausnehmen, siehe Esi.callback.
                 neu = dict(esi.cfg().get("chars") or {})
-                neu.pop(char, None)
+                weg = neu.pop(char, None)
                 esi.cfg()["chars"] = neu
+                if weg:
+                    esi.widerrufen(weg)
                 esi.status.pop(char, None)
                 hw_entry = (CONFIG.get("heavy_water") or {}).get(char)
                 if hw_entry and hw_entry.get("esi"):
@@ -17396,6 +17636,20 @@ header{position:relative;z-index:40}
 #toolsMenu[hidden]{display:none}
 .flagge{display:inline-flex;align-items:center;padding:4px 6px}
 .flagge svg{display:block;border-radius:2px}
+[data-kb]:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+/* Neujahrsgruss */
+#gruss{position:relative;background:var(--card);border:1px solid var(--gold);border-radius:10px;
+ padding:12px 16px;margin-bottom:12px;min-width:0}
+#gruss[hidden]{display:none}
+#gruss .gtitel{font-size:15px;font-weight:700;color:var(--gold);padding-right:36px}
+#gruss p{font-size:13px;line-height:1.5;margin:6px 0 10px;max-width:90ch}
+#gruss .sect{margin:10px 0 6px;font-size:12px}
+#gruss .gzahlen{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;margin-bottom:6px}
+#gruss .stat .v{font-size:16px}
+#gruss .sub{font-size:11px}
+#gruss .gzu{position:absolute;top:8px;right:8px;background:none;border:1px solid var(--line);
+ color:var(--dim);border-radius:6px;padding:2px 8px;cursor:pointer;font:inherit}
+#gruss .gzu:hover{color:var(--txt);border-color:var(--cyan)}
 #livebar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:12px;
  padding:8px 12px;background:var(--card);border:1px solid var(--line);border-radius:10px}
 #livebar[hidden]{display:none}
@@ -17456,6 +17710,24 @@ nav span{white-space:nowrap;flex:none}
  header .pill{padding:3px 7px}
  header h1{font-size:12px;letter-spacing:0}
  nav span{padding:7px 11px}
+}
+/* Handy: nichts darf nach rechts aus dem Bild laufen (breite Tabellen
+   schieben sich in ihrer Karte), und Kopf und Tabs bleiben flach. */
+@media (max-width:760px){
+ #grid>*{min-width:0}
+ #grid .card{overflow-x:auto}
+ html:not([data-skin=cockpit]) #grid{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:560px){
+ header{gap:4px;margin-bottom:6px}
+ header .hsep,header .hgap,header .byline{display:none}
+ header .pill{padding:3px 7px}
+ header select.pill{max-width:110px}
+ header .titelblock{flex:1 1 auto;min-width:0}
+ #grid .stats{grid-template-columns:repeat(auto-fit,minmax(96px,1fr))!important}
+ nav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;margin-bottom:8px}
+ nav span{padding:7px 10px}
+ #gruss{padding:10px 12px}
 }
 .vinfo{background:var(--inset);border:1px solid var(--line);border-radius:8px;
  padding:8px 12px;margin:10px 0}
@@ -18371,6 +18643,9 @@ html[data-skin=cockpit] #packBox svg{
 .chart .col{flex:1;display:flex;flex-direction:column;justify-content:flex-end}
 .chart .seg1{background:var(--cyan);border-radius:2px 2px 0 0}
 .chart .seg2{background:var(--green)}
+.yachse{font-size:10px;color:var(--dim);margin-top:10px}
+.chart.mitachse{margin-top:2px;border-top:1px dashed var(--line);border-bottom:1px solid var(--line)}
+.xachse{display:flex;justify-content:space-between;font-size:10px;color:var(--dim);margin-top:2px}
 .chartneg{height:44px;margin-top:2px;align-items:flex-start}
 .chartneg .col{justify-content:flex-start}
 .chartneg .segv{background:var(--red);border-radius:0 0 2px 2px;opacity:.85}
@@ -18552,6 +18827,7 @@ padding:7px 14px;border-radius:8px;cursor:pointer;margin:4px 6px 0 0}
  <span class="hsep"></span>
  <span class="pill langsel flagge" data-l="de" title="Deutsch"><svg viewBox="0 0 5 3" width="20" height="12" aria-hidden="true"><rect width="5" height="3" fill="#000"/><rect y="1" width="5" height="2" fill="#D00"/><rect y="2" width="5" height="1" fill="#FFCE00"/></svg></span><span class="pill langsel flagge" data-l="en" title="English"><svg viewBox="0 0 60 30" width="20" height="12" aria-hidden="true"><rect width="60" height="30" fill="#012169"/><path d="M0 0L60 30M60 0L0 30" stroke="#fff" stroke-width="6"/><path d="M0 0L60 30M60 0L0 30" stroke="#C8102E" stroke-width="2.5"/><rect x="25" width="10" height="30" fill="#fff"/><rect y="10" width="60" height="10" fill="#fff"/><rect x="27" width="6" height="30" fill="#C8102E"/><rect y="12" width="60" height="6" fill="#C8102E"/></svg></span>
 </header>
+<div id="gruss" hidden></div>
 <div id="loadbar" hidden><div></div></div>
 <div id="loadtxt" hidden></div>
 <nav>
@@ -18622,7 +18898,7 @@ padding:7px 14px;border-radius:8px;cursor:pointer;margin:4px 6px 0 0}
 <dialog id="beitragDlg">
  <h2>🎯 <span id="beitragTitel">Für alle beitragen</span></h2>
  <div class="hint" id="beitragText"></div>
- <textarea id="beitragBlock" rows="9" readonly
+ <textarea aria-label="Text für den Beitrag" id="beitragBlock" rows="9" readonly
    style="width:100%;margin-top:8px;font-family:monospace;font-size:11px"></textarea>
  <div class="btnrow" style="margin-top:10px">
   <a class="btn" id="beitragLink" href="#" target="_blank" rel="noopener"
@@ -18661,17 +18937,17 @@ padding:7px 14px;border-radius:8px;cursor:pointer;margin:4px 6px 0 0}
   <label><input type="checkbox" id="sndDep" checked> Sound bei leerem Asteroiden</label>
   <label><input type="checkbox" id="sndWatch" checked> Sound bei Watchlist-Treffer</label>
   <label><input type="checkbox" id="ttsAlerts"> 🔊 Sprachansagen bei Alarmen (spricht Charakter und Warnung)</label>
-  <div id="ttsVoiceRow" style="margin:2px 0 4px 22px;font-size:13px;color:var(--dim)"><span>Stimme:</span> <select id="ttsVoice" class="pill"><option value="">Standard</option></select> <span id="ttsVoiceHint" hidden style="color:var(--gold);font-size:11px"></span></div>
+  <div id="ttsVoiceRow" style="margin:2px 0 4px 22px;font-size:13px;color:var(--dim)"><span>Stimme:</span> <select aria-label="Stimme" id="ttsVoice" class="pill"><option value="">Standard</option></select> <span id="ttsVoiceHint" hidden style="color:var(--gold);font-size:11px"></span></div>
   <label><input type="checkbox" id="iskCoach"> 💸 ISK-Verlust anzeigen, wenn ein Strip Miner steht</label>
   <div style="margin-top:6px"><button class="btn" id="alertTest">🔔 Alarm testen</button>
    <span class="hint" style="margin:0 0 0 6px">löst einen Beispielalarm aus: Ton, Sprache und Banner, je nach Häkchen oben. Alarme kommen sonst nur bei einem echten Ereignis.</span></div>
   <div style="display:flex;gap:6px;align-items:center;margin-top:8px">
-   <input type="number" id="idleWarn" min="0" step="30" style="width:110px">
+   <input type="number" aria-label="Sekunden bis zur Stillstand-Warnung" id="idleWarn" min="0" step="30" style="width:110px">
    <span class="hint" style="margin:0">Sekunden ohne Erz bis zur Stillstand-Warnung (0 = aus)</span>
    <button class="btn" id="saveIdle">Speichern</button>
   </div>
   <div style="display:flex;gap:6px;align-items:center;margin-top:8px">
-   <input type="number" id="toolDelay" min="0" max="60" step="5" style="width:110px">
+   <input type="number" aria-label="Sekunden Karenz vor einer Modul-Warnung" id="toolDelay" min="0" max="60" step="5" style="width:110px">
    <span class="hint" style="margin:0">Sekunden Karenz, bevor eine Modul-Warnung erscheint (0 = sofort)</span>
    <button class="btn" id="saveToolDelay">Speichern</button>
   </div>
@@ -18683,7 +18959,7 @@ padding:7px 14px;border-radius:8px;cursor:pointer;margin:4px 6px 0 0}
   <label style="margin-top:8px"><input type="checkbox" id="eigenWarn"> Beschuss durch eigene Charaktere melden</label>
   <div class="hint">Standardmäßig aus: trifft einer deiner eigenen Charaktere einen anderen, etwa beim Ratten mit Flächenschaden, gibt es keinen Spieler-Angriff-Alarm und keine Sprachwarnung. Welche Charaktere deine sind, weiß Canary von allein, es sind die mit Logdateien auf diesem Rechner. Einschalten nur, wenn du auch Eigenbeschuss gemeldet haben willst. Gewünscht von Impa.</div>
   <div style="display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap">
-   <select id="laserOffMode" class="feld">
+   <select aria-label="Meldung bei abgeschaltetem Laser" id="laserOffMode" class="feld">
     <option value="immer">immer, bei jeder Abschaltung</option>
     <option value="rate">nur wenn die Ausbeute einbricht</option>
     <option value="leer">nur wenn gar kein Erz mehr kommt</option>
@@ -18694,7 +18970,7 @@ padding:7px 14px;border-radius:8px;cursor:pointer;margin:4px 6px 0 0}
   <div class="hint" style="margin:4px 0 0 2px"><b>immer</b> meldet jede Abschaltung, auch wenn du sofort nachzielst. <b>Bei Einbruch</b> meldet nur, wenn deine Ausbeute wirklich fällt, das ist der sinnvolle Standard. <b>Nur bei leer</b> ist am stillsten, verschweigt aber den Ausfall eines einzelnen von mehreren Lasern, weil die übrigen weiter liefern. Wie oft du am Ende etwas siehst, hängt stark von Flottengröße, Erz und Brockengröße ab.</div>
   <div class="hint" style="margin:4px 0 0 2px">Für Flotten-Miner: an kleinen Brocken schalten die Laser ständig ab, das ist normal und keine Störung. Canary meldet ohnehin nichts mehr, solange danach wieder Erz fließt. Wem es trotzdem zu oft blinkt, stellt hier zusätzlich eine Karenzzeit ein. Die Warnung bei einem echten Ratenverlust bleibt davon unberührt.</div>
   <div class="sect" style="margin-top:12px">Watchlist (Local-Chat, ein Name pro Zeile)</div>
-  <textarea id="watchlist" rows="3" placeholder="Bekannte Ganker..."></textarea>
+  <textarea aria-label="Watchlist" id="watchlist" rows="3" placeholder="Bekannte Ganker..."></textarea>
   <div class="btnrow">
    <button class="btn" id="saveWatch">Watchlist speichern</button>
    <button class="btn" id="notifPerm">Desktop-Benachrichtigungen erlauben</button>
@@ -18704,8 +18980,8 @@ padding:7px 14px;border-radius:8px;cursor:pointer;margin:4px 6px 0 0}
  <div class="optgroup" data-og="ziel">
   <div class="sect">🎯 Ziel &amp; Zähler</div>
   <div style="display:flex;gap:6px">
-   <input type="number" id="goalIsk" placeholder="ISK-Ziel, z.B. 1000000000">
-   <input type="date" id="goalDate">
+   <input type="number" aria-label="ISK-Ziel" id="goalIsk" placeholder="ISK-Ziel, z.B. 1000000000">
+   <input type="date" aria-label="Zieldatum" id="goalDate">
   </div>
   <div class="btnrow">
    <button class="btn" id="saveGoal">Ziel speichern</button>
@@ -18741,13 +19017,13 @@ padding:7px 14px;border-radius:8px;cursor:pointer;margin:4px 6px 0 0}
   Eintragedisziplin. Gesendet wird auch hier nichts: kein Wert, keine Kennung, keine Namen.</div>
   <div style="margin-top:10px"><b>Main-Charakter (für das Teilen-Bild)</b>
    <div class="hint">Welcher Name auf dem geteilten Mining-Fleet-Power-Bild steht. Automatisch = Command Ship, sonst der aktivste Miner.</div>
-   <select id="mainCharSel" class="pill" style="margin-top:4px"><option value="">Automatisch</option></select></div>
+   <select aria-label="Main-Charakter" id="mainCharSel" class="pill" style="margin-top:4px"><option value="">Automatisch</option></select></div>
   <div style="margin-top:10px"><b>Log-Ordner</b>
    <div class="hint">Findet Canary die Logs nicht von selbst, hier den Ordner <b>Gamelogs</b> eintragen.
     Unter Linux liegt der im Wine-Präfix, bei Steam etwa
     <code>~/.steam/steam/steamapps/compatdata/8500/pfx/drive_c/users/steamuser/Documents/EVE/logs/Gamelogs</code></div>
    <div class="btnrow" style="margin-top:6px">
-    <input id="logDir" style="flex:1;min-width:260px" placeholder="Pfad zum Gamelogs-Ordner">
+    <input aria-label="Log-Ordner" id="logDir" style="flex:1;min-width:260px" placeholder="Pfad zum Gamelogs-Ordner">
     <button class="btn" id="saveLogDir">Übernehmen</button>
    </div>
    <div class="hint" id="logDirStat"></div>
@@ -18765,7 +19041,7 @@ padding:7px 14px;border-radius:8px;cursor:pointer;margin:4px 6px 0 0}
   </div>
   <div class="hint" id="sprachHin" hidden></div>
   <div class="hint" id="diagStat"></div>
-  <textarea id="diagOut" rows="10" hidden readonly style="width:100%;margin-top:6px;font-family:monospace;font-size:11px"></textarea>
+  <textarea aria-label="Diagnosebericht" id="diagOut" rows="10" hidden readonly style="width:100%;margin-top:6px;font-family:monospace;font-size:11px"></textarea>
   <div class="hint" id="errBox"></div>
   <div class="hint" id="verinfo"></div>
   <div class="hint" id="updstatus"></div>
@@ -18821,7 +19097,7 @@ padding:7px 14px;border-radius:8px;cursor:pointer;margin:4px 6px 0 0}
  <p class="sub">Im Spiel den Frachtraum oder die Beute markieren, kopieren und hier einfügen. Canary rechnet für jeden Posten beides aus: was die höchste Kauforder für den Gegenstand zahlt, und was die Materialien einbringen, die beim Zerlegen herausfallen. Verglichen wird auf beiden Seiten der Sofortverkauf, sonst wäre es ein Vergleich mit Wartezeit.</p>
  <textarea id="zerIn" rows="7" style="width:100%" placeholder="Beute hier einfügen, eine Zeile je Posten, etwa: 200mm AutoCannon I&#9;9"></textarea>
  <div class="btnrow" style="margin-top:8px"><button class="btn" id="zerGo">Rechnen</button>
-  <select id="zerChar"></select>
+  <select aria-label="Charakter" id="zerChar"></select>
   <span class="sub" id="zerStat"></span></div>
  <div id="zerErg"></div>
  <div class="btnrow" style="margin-top:10px">
@@ -18834,12 +19110,12 @@ padding:7px 14px;border-radius:8px;cursor:pointer;margin:4px 6px 0 0}
  <p class="sub">Wege, die du immer wieder fliegst, einmal zusammenstellen und danach mit einem Klick als Wegpunkte in den Client schreiben. Canary setzt die Route, geflogen wird sie von dir: den Autopiloten startest du im Spiel wie sonst auch. Der Charakter muss dafür eingeloggt sein.</p>
  <div class="btnrow" style="margin-top:6px">
   <span class="sub">Charakter</span>
-  <select id="routeChar"></select>
+  <select aria-label="Charakter" id="routeChar"></select>
   <span class="sub" id="routeStat"></span>
  </div>
  <div class="btnrow" id="routeWahlZeile" style="margin-top:6px" hidden>
   <span class="sub">Route</span>
-  <select id="routeWahl"></select>
+  <select aria-label="Route" id="routeWahl"></select>
  </div>
  <div id="routeListe" style="margin-top:10px"></div>
  <div class="btnrow" style="margin-top:10px">
@@ -19069,6 +19345,19 @@ function esiHinweis(){
  const kasten=$('#esihinweis');
  if(!kasten)return;
  const chars=((state&&state.esi&&state.esi.chars)||[]);
+ const tot=chars.filter(c=>c.relogin);
+ if(tot.length){
+  // Nicht wegklickbar: ohne neuen Login kommen keine ESI-Daten mehr.
+  const en0=lang==='en';
+  const html=`<div class="esibox"><div class="txt"><b>${en0?'New EVE login needed':'Neuer EVE-Login nötig'}</b><br>
+   ${en0?'CCP no longer accepts the saved login. Your stored data is kept, but nothing new is fetched until you reconnect.'
+        :'CCP nimmt die gespeicherte Anmeldung nicht mehr an. Deine gespeicherten Daten bleiben, neue werden erst nach dem Neuverbinden abgerufen.'}
+   <div class="wer">${en0?'Affected':'Betroffen'}: ${esc(tot.map(c=>c.name).join(', '))}</div></div>
+   <div class="knoepfe"><button class="btn" id="esiHinNeu">⚙ ${en0?'Open options':'Optionen öffnen'}</button></div></div>`;
+  if(kasten.innerHTML!==html){kasten.innerHTML=html;
+   $('#esiHinNeu').onclick=()=>{syncOpts();$('#opts').showModal();};}
+  return;
+ }
  const verbunden=chars.filter(c=>c.status==='verbunden');
  const fehlt=verbunden.filter(c=>(c.missing||[]).length);
  if(!fehlt.length){kasten.innerHTML='';return;}
@@ -19349,6 +19638,9 @@ document.querySelectorAll('nav span').forEach(el=>el.onclick=()=>{
  scrollJeAnsicht[view]=window.scrollY;
  document.querySelectorAll('nav span').forEach(x=>x.classList.remove('on'));
  el.classList.add('on');view=el.dataset.v;
+ // Auf dem Handy ist die Leiste eine Wischzeile: den gewaehlten Tab zeigen.
+ const leiste=el.parentNode;
+ if(leiste.scrollWidth>leiste.clientWidth)leiste.scrollLeft=el.offsetLeft-leiste.offsetLeft-40;
  // Erst nach dem Neuzeichnen zurueckspringen, vorher ist die Seite kurz.
  // Zwei Anlaeufe: der erste faengt den schnellen Fall ab, der zweite den,
  // bei dem die Abfrage noch lief.
@@ -19725,7 +20017,7 @@ function handleAlerts(){
  const list=state.alerts||[];
  const now=Date.now()/1000;
  $('#alerts').innerHTML=list.filter(a=>now-a.ts<300).slice(-4).reverse().map(a=>{
-  const t=new Date(a.ts*1000).toLocaleTimeString();
+  const t=new Date(a.ts*1000).toLocaleTimeString(datSprache());
   // Wappen nur bauen, wenn der Pfad exakt passt. So kann ueber dieses Feld
   // keine fremde Adresse ins Bild kommen, auch nicht ueber Umwege.
   const lg=(a.logo&&/^(corporations|alliances)\\/[0-9]+$/.test(a.logo))
@@ -20197,6 +20489,10 @@ $('#cardScale').onclick=()=>{
 };
 $('#toolsBtn').onclick=e=>{e.stopPropagation();const m=$('#toolsMenu');if(m)m.hidden=!m.hidden;};
 $('#toolsMenu').addEventListener('click',()=>{$('#toolsMenu').hidden=true;});
+document.addEventListener('keydown',e=>{
+ const m=$('#toolsMenu');
+ if(e.key==='Escape'&&m&&!m.hidden){m.hidden=true;$('#toolsBtn').focus();e.preventDefault();}
+});
 document.addEventListener('click',e=>{
  if(!(e.target.closest&&e.target.closest('.hwrap'))){const m=$('#toolsMenu');if(m&&!m.hidden)m.hidden=true;}
 });
@@ -20468,7 +20764,7 @@ function missionHtml(m){
  // Fingerabdruck: ehrlich als Aehnlichkeit ausweisen, nicht als Treffer. Wer
  // "gleicht deinem Lauf vom 07.08." liest, weiss sofort, worauf das beruht.
  if(m.quelle){
-  const dt=m.wie?new Date(m.wie*1000).toLocaleDateString():'';
+  const dt=m.wie?new Date(m.wie*1000).toLocaleDateString(datSprache(),DATUM):'';
   const wo=m.quelle==='eigen'
     ? (lang==='en'?'% like your run of '+dt:'% wie dein Lauf vom '+dt)
     : (lang==='en'?'% like a shared template':'% wie eine geteilte Vorlage');
@@ -20651,7 +20947,7 @@ function routeZeichnen(){
    </div>`).join('');
   return `<div class="routebox">
   <div class="routekopf">
-   <input class="routename" data-rname="${i}" value="${esc(r.name||'')}" maxlength="40">
+   <input aria-label="Name der Route" class="routename" data-rname="${i}" value="${esc(r.name||'')}" maxlength="40">
    <span class="sub">${wpZahl(eintraege.length)}</span>
    <span class="spacer"></span>
    <button class="btn" data-rset="${i}">${en?'Set':'Setzen'}</button>
@@ -20991,7 +21287,7 @@ document.getElementById('skillGo').onclick=async()=>{
  if(r.unbekannt&&r.unbekannt.length)h+=`<div class="sub" style="margin-top:8px">${en7?'Not recognised':'Nicht erkannt'}: ${r.unbekannt.map(esc).join(', ')}</div>`;
  if(r.sortiert&&r.sortiert.length){
   h+='<div class="sect" style="margin-top:10px">'+(en7?'Re-sorted plan':'Umsortierter Plan')+(r.geaendert?'':(en7?' (already optimal)':' (war schon optimal)'))+'</div>'
-   +`<textarea id="skillSort" rows="6" style="width:100%">${esc(r.sortiert.join('\\n'))}</textarea>
+   +`<textarea aria-label="Sortierter Skillplan" id="skillSort" rows="6" style="width:100%">${esc(r.sortiert.join('\\n'))}</textarea>
    <div class="btnrow" style="margin-top:4px"><button class="btn" id="skillCopy">${en7?'Copy for import':'Für den Import kopieren'}</button>
     <span class="sub">${en7?'Same attributes back to back, prerequisites kept. Import in game via the skill plan menu.':'Gleiche Attribute hintereinander, Voraussetzungen gewahrt. Im Spiel über das Skillplan-Menü importieren.'}</span></div>`;
  }
@@ -21358,7 +21654,7 @@ function gegnerAbschnitte(x){
  html+='</div>';
  teile.forEach((t2,i)=>{
   html+='<div class="sub" style="margin-top:2px">'
-    +(teile.length>1?('<b>'+(lang==='en'?'Phase ':'Abschnitt ')+(i+1)+'</b> · '+(lang==='en'?'from ':'ab ')+new Date(t2.ab*1000).toLocaleTimeString().slice(0,5)+': '):'')
+    +(teile.length>1?('<b>'+(lang==='en'?'Phase ':'Abschnitt ')+(i+1)+'</b> · '+(lang==='en'?'from ':'ab ')+new Date(t2.ab*1000).toLocaleTimeString(datSprache(),UHRZEIT)+': '):'')
     +esc(t2.namen.join(', '))+'</div>';
  });
  if(ohne.length)html+='<div class="sub" style="margin-top:2px"><b>ohne Zeitangabe</b>: '+esc(ohne.join(', '))+'</div>';
@@ -21451,12 +21747,12 @@ function ladeBalken(c){
 
 function hwLine(hw){
  if(!hw)return lang==='en'?'set via ⛽':'per ⛽ setzen';
- const basis=hw.asof?' · Basis '+new Date(hw.asof*1000).toLocaleTimeString().slice(0,5):'';
+ const basis=hw.asof?' · Basis '+new Date(hw.asof*1000).toLocaleTimeString(datSprache(),UHRZEIT):'';
  if(hw.refill){
-  const nx=hw.next?'~'+new Date(hw.next*1000).toLocaleTimeString().slice(0,5):(lang==='en'?'soon':'in Kürze');
+  const nx=hw.next?'~'+new Date(hw.next*1000).toLocaleTimeString(datSprache(),UHRZEIT):(lang==='en'?'soon':'in Kürze');
   return (lang==='en'?'refilled (core keeps running), fresh ESI baseline ':'nachgefüllt (Kern läuft weiter), frische ESI-Basis ')+nx+basis;
  }
- if(hw.on&&hw.eta)return (lang==='en'?'lasts until ~':'reicht bis ~')+new Date(hw.eta*1000).toLocaleTimeString().slice(0,5)+(lang==='en'?'':' Uhr')+(hw.src==='esi'?(lang==='en'?' (ESI usage)':' (ESI-Verbrauch)'):'')+basis;
+ if(hw.on&&hw.eta)return (lang==='en'?'lasts until ~':'reicht bis ~')+new Date(hw.eta*1000).toLocaleTimeString(datSprache(),UHRZEIT)+(lang==='en'?'':' Uhr')+(hw.src==='esi'?(lang==='en'?' (ESI usage)':' (ESI-Verbrauch)'):'')+basis;
  return hwQuiet(hw)+basis;
 }
 // Mining-Karte eines Charakters (Erz, m³, Heavy Water, Lager, Gefahr).
@@ -21484,10 +21780,10 @@ function miningCardHtml(c){
    ${(c.tool_warns||[]).map(w=>w.drone
      ?`<div class="cardwarn drone">⚠ ${esc(w.tool)}${w.count>1?' ×'+w.count:''} abgeschaltet, Drohnen prüfen!</div>`
      :`<div class="cardwarn">⚠ ${esc(w.tool)}${w.count>1?' ×'+w.count:''} abgeschaltet, Ziel prüfen</div>`).join('')}
-   ${(c.lasers_off||[]).map(w=>`<div class="cardwarn">⛔ ${esc(w.tool)} ${lang==='en'?'off since':'aus seit'} ${new Date(w.since*1000).toLocaleTimeString().slice(0,5)}. ${lang==='en'?'Lock a new target!':'Neues Ziel erfassen!'} <span class="laserok" data-char="${esc(c.name)}" data-tool="${esc(w.tool)}">✓ ${lang==='en'?'done':'erledigt'}</span></div>`).join('')}
+   ${(c.lasers_off||[]).map(w=>`<div class="cardwarn">⛔ ${esc(w.tool)} ${lang==='en'?'off since':'aus seit'} ${new Date(w.since*1000).toLocaleTimeString(datSprache(),UHRZEIT)}. ${lang==='en'?'Lock a new target!':'Neues Ziel erfassen!'} <span class="laserok" data-char="${esc(c.name)}" data-tool="${esc(w.tool)}">✓ ${lang==='en'?'done':'erledigt'}</span></div>`).join('')}
    ${(c.kristalle&&c.kristalle.length)?(()=>{
      const frisch=c.kristall_ts&&(Date.now()/1000-c.kristall_ts)<600;
-     const inhalt='💎 '+(lang==='en'?'Crystals shattered this trip':'Kristalle zersprungen diesen Trip')+': '+c.kristalle.map(k=>esc(k[0])+' ×'+k[1]).join(', ')+(c.kristall_ts?' · '+(lang==='en'?'last at ':'zuletzt ')+new Date(c.kristall_ts*1000).toLocaleTimeString().slice(0,5):'');
+     const inhalt='💎 '+(lang==='en'?'Crystals shattered this trip':'Kristalle zersprungen diesen Trip')+': '+c.kristalle.map(k=>esc(k[0])+' ×'+k[1]).join(', ')+(c.kristall_ts?' · '+(lang==='en'?'last at ':'zuletzt ')+new Date(c.kristall_ts*1000).toLocaleTimeString(datSprache(),UHRZEIT):'');
      return frisch?`<div class="cardwarn">${inhalt}</div>`:`<div class="sub" style="margin-top:2px">${inhalt}</div>`;
    })():''}
    ${c.drones_idle?`<div class="cardwarn">🤖 Drohnen liefern gerade kein Erz (gestoppt, voll oder auf dem Rückweg).</div>`:''}
@@ -21865,18 +22161,21 @@ function renderMonth(days,kristalle,verschnitt){
  $('#grid').innerHTML=`<div class="card" style="grid-column:1/-1">
    <div class="char">Letzte 30 Tage</div>
    <div class="sub">${fmtM(sum)} ISK · ${fmt(sumM3)} m³ · Bewertung: aktuelle ${state.regions[state.region]}-Preise</div>
-   <div class="chart">${days.map(d=>{
+   <div class="yachse"><span>${fmtM(max)} ISK</span></div>
+   <div class="chart mitachse">${days.map(d=>{
      const h1=110*d.ore_isk/max, h2=110*d.bounty/max;
-     return `<div class="col" title="${d.day}: ${fmtM(d.total)} ISK">
+     return `<div class="col" title="${tagText(d.day)}: ${fmtM(d.total)} ISK">
        <div class="seg2" style="height:${h2}px"></div><div class="seg1" style="height:${h1}px"></div></div>`;}).join('')}</div>
+   <div class="xachse">${(()=>{const t=days.map(d=>d.day).sort();
+     return [...new Set([t[0],t[Math.floor((t.length-1)/2)],t[t.length-1]])].map(x=>`<span>${tagText(x)}</span>`).join('');})()}</div>
    ${(()=>{const maxV=Math.max(...days.map(d=>d.verlust||0));
      if(!(maxV>0))return '';
-     return `<div class="chart chartneg">${days.map(d=>`<div class="col" title="${d.day}: −${fmtM(d.verlust||0)} ISK ${lang==='en'?'real losses (crystals, ships)':'reale Verluste (Kristalle, Schiffe)'}"><div class="segv" style="height:${Math.round(40*(d.verlust||0)/maxV)}px"></div></div>`).join('')}</div>`;})()}
+     return `<div class="chart chartneg">${days.map(d=>`<div class="col" title="${tagText(d.day)}: −${fmtM(d.verlust||0)} ISK ${lang==='en'?'real losses (crystals, ships)':'reale Verluste (Kristalle, Schiffe)'}"><div class="segv" style="height:${Math.round(40*(d.verlust||0)/maxV)}px"></div></div>`).join('')}</div>`;})()}
    <div class="legend"><span><span class="dot" style="background:var(--cyan)"></span>Erz</span>
    <span><span class="dot" style="background:var(--green)"></span>Bounties</span>
    ${days.some(d=>d.verlust>0)?`<span><span class="dot" style="background:var(--red)"></span>${lang==='en'?'Real losses (crystals, ships)':'Reale Verluste (Kristalle, Schiffe)'}</span>`:''}</div>
-   <table>${days.slice().reverse().map(d=>
-    `<tr><td>${d.day}</td><td class="r">${fmt(d.m3)} m³</td><td class="r" title="${lang==='en'?'How often a mining module shut off at a depleted rock. Counted per module and per character: two lasers on the same rock count twice, three characters on it three times as often. The log does not say which rock it was.':'So oft hat ein Mining-Modul an einem leer gebaggerten Brocken abgeschaltet. Gezählt je Modul und je Charakter: zwei Laser am selben Brocken zählen zweimal, drei Charaktere daran dreimal so oft. Welcher Brocken es war, steht nicht im Log.'}">${fmt(d.depleted)} ${lang==='en'?'stops':'Stopps'}</td><td class="r out">${fmtM(d.dmg_out)} dmg</td><td class="r in">${d.verlust?('−'+fmtM(d.verlust)):'·'}</td><td class="r isk">${fmtM(d.total)} ISK</td></tr>`).join('')}</table>
+   <table><thead><tr><th>${lang==='en'?'Day':'Tag'}</th><th class="r">${lang==='en'?'Ore mined':'Erz gefördert'}</th><th class="r">${lang==='en'?'Depleted':'Brocken leer'}</th><th class="r">${lang==='en'?'Damage dealt':'Schaden raus'}</th><th class="r">${lang==='en'?'Losses':'Verluste'}</th><th class="r">${lang==='en'?'Total':'Gesamt'}</th></tr></thead>${days.slice().reverse().map(d=>
+    `<tr><td>${tagText(d.day)}</td><td class="r">${fmt(d.m3)} m³</td><td class="r" title="${lang==='en'?'How often a mining module shut off at a depleted rock. Counted per module and per character: two lasers on the same rock count twice, three characters on it three times as often. The log does not say which rock it was.':'So oft hat ein Mining-Modul an einem leer gebaggerten Brocken abgeschaltet. Gezählt je Modul und je Charakter: zwei Laser am selben Brocken zählen zweimal, drei Charaktere daran dreimal so oft. Welcher Brocken es war, steht nicht im Log.'}">${fmt(d.depleted)} ${lang==='en'?'stops':'Stopps'}</td><td class="r out">${fmtM(d.dmg_out)} dmg</td><td class="r in">${d.verlust?('−'+fmtM(d.verlust)):'·'}</td><td class="r isk">${fmtM(d.total)} ISK</td></tr>`).join('')}</table>
   </div>`+verschnittCard(verschnitt)+kristallCard(kristalle);
 }
 // Bergbau-Verluste je Monat und Erz (Eron Solette): der Rueckstand der
@@ -21928,7 +22227,7 @@ function renderTotal(t){
     <div class="stat" title="Der Tag mit dem höchsten ISK-Ertrag. Das Datum steht unter den Kacheln."><div class="l">Bester Tag</div><div class="v isk">${fmtM(t.best_day.isk)}</div></div>
     <div class="stat" title="Schaden, den du ausgeteilt hast, und Schaden, den du eingesteckt hast. Beides aus dem Kampflog, über den gesamten Zeitraum."><div class="l">Schaden raus/rein</div><div class="v"><span class="out">${fmtM(t.dmg_out)}</span> / <span class="in">${fmtM(t.dmg_in)}</span></div></div>
    </div>
-   <div class="sub">Bester Tag: ${t.best_day.day}</div>
+   <div class="sub">Bester Tag: ${tagText(t.best_day.day)}</div>
    <div class="sub" style="margin-top:6px">ISK gesamt = Erz-Wert + Bounties. Der Erz-Wert rechnet mit den heutigen Marktpreisen, nicht mit denen von damals. Beim Zeigen auf eine Kachel steht, was genau dahintersteckt.</div>
   </div>
   <div class="card"><div class="char">Erz-Bilanz (nach Wert)</div><table>
@@ -21998,11 +22297,11 @@ function komprimiertCard(liste){
 function besucheCard(b){
  if(!b||!b.n)return '';
  const en=lang==='en';
- const seit=b.seit?new Date(b.seit*1000).toLocaleDateString():'';
+ const seit=b.seit?new Date(b.seit*1000).toLocaleDateString(datSprache(),DATUM):'';
  const zeilen=(b.systeme||[]).slice(0,80).map(x=>
    `<tr><td>${esc(x.system)}</td><td class="r">${fmt(x.n)}</td><td class="r">${x.chars}</td>`
    +`<td class="sub">${x.station?esc(x.station):''}</td>`
-   +`<td class="sub" style="white-space:nowrap">${x.letzt?new Date(x.letzt*1000).toLocaleDateString():''}</td></tr>`).join('');
+   +`<td class="sub" style="white-space:nowrap">${x.letzt?new Date(x.letzt*1000).toLocaleDateString(datSprache(),DATUM):''}</td></tr>`).join('');
  return `<div class="card" style="grid-column:1/-1"><div class="chead" style="cursor:default">
    <span class="char">🧭 ${en?'Systems you have visited':'Wo du überall warst'}</span>
    <span class="mini" style="margin-left:auto">
@@ -22093,7 +22392,7 @@ function renderAnalyse(a){
   <div class="card"><div class="char">Spielzeit</div>
    <div class="sub">Die letzten 14 Tage, an denen du gespielt hast, gerechnet aus den Zeiten in deinen Logdateien. Tage ohne Spiel stehen nicht dazwischen, bei einer Pause liegen die Zeilen also weiter auseinander. Laufen mehrere Clients gleichzeitig, zählt die Zeit trotzdem nur einmal. In Klammern steht, was alle Clients zusammen ergeben. Die Balken sind relativ zum längsten Tag der Liste, nicht zu 24 Stunden: der helle Balken ist die Summe über alle Clients, der kräftige deine Zeit am Rechner.</div>
    <table><thead><tr><th>Tag</th><th class="r">Zeit</th></tr></thead>${ptZeilen.map(p=>
-   `<tr><td>${p.day}</td>
+   `<tr><td>${tagText(p.day)}</td>
     <td class="r">${Math.floor(p.minutes/60)}h ${p.minutes%60}m${
       (p.client_minutes&&p.client_minutes>p.minutes+1)
         ? ' <span class="sub">('+Math.floor(p.client_minutes/60)+'h '+(p.client_minutes%60)+'m '+(lang==='en'?'across clients':'über alle Clients')+')</span>'
@@ -22214,7 +22513,7 @@ function drawOverlayCanvas(d){
  const x=ffCtx; if(!x)return; const W=ffCanvas.width,H=ffCanvas.height;
  x.fillStyle='#0b0e13';x.fillRect(0,0,W,H);x.textBaseline='alphabetic';
  x.font='bold 16px sans-serif';x.fillStyle='#eaf0f7';x.textAlign='left';x.fillText('🐤 CANARY',10,24);
- x.font='12px sans-serif';x.fillStyle='#8a94a6';x.textAlign='right';x.fillText(new Date().toLocaleTimeString(),W-10,22);
+ x.font='12px sans-serif';x.fillStyle='#8a94a6';x.textAlign='right';x.fillText(new Date().toLocaleTimeString((typeof lang!=='undefined'&&lang==='en')?'en-GB':'de-DE'),W-10,22);
  x.strokeStyle='#2a313d';x.lineWidth=1;x.beginPath();x.moveTo(8,32);x.lineTo(W-8,32);x.stroke();
  if(!d){x.textAlign='left';x.fillStyle='#8a94a6';x.font='13px sans-serif';x.fillText(lang==='en'?'waiting for data ...':'warte auf Daten ...',12,58);return;}
  const now=Date.now()/1000; let y=50;
@@ -22276,7 +22575,7 @@ function drawOverlayCanvas(d){
  x.textAlign='left';x.font='11px sans-serif';
  alerts.forEach(a=>{
   x.fillStyle=(a.kind==='pvp'||a.kind==='cargo'||a.kind==='drones')?'#e8564f':'#e8c645';
-  let t='['+new Date(a.ts*1000).toLocaleTimeString()+'] '+srv(a.text); if(t.length>54)t=t.slice(0,53)+'…';
+  let t='['+new Date(a.ts*1000).toLocaleTimeString((typeof lang!=='undefined'&&lang==='en')?'en-GB':'de-DE')+'] '+srv(a.text); if(t.length>54)t=t.slice(0,53)+'…';
   x.fillText(t,10,y+4); y+=17;
  });
  if(alerts.some(a=>(a.kind==='pvp'||a.kind==='cargo'||a.kind==='drones')&&now-a.ts<45)){
@@ -22420,7 +22719,7 @@ async function overlayTick(){
   const hot=alerts.some(a=>(a.kind==='pvp'||a.kind==='cargo'||a.kind==='drones')&&now-a.ts<45);
   doc.body.classList.toggle('alarm',hot);
   doc.getElementById('ov').innerHTML=
-   `<div class="hd"><span>🐤 <b>CANARY</b></span><span>${new Date().toLocaleTimeString()}</span></div>`+
+   `<div class="hd"><span>🐤 <b>CANARY</b></span><span>${new Date().toLocaleTimeString((typeof lang!=='undefined'&&lang==='en')?'en-GB':'de-DE')}</span></div>`+
    ovChars(d).map(c=>{const [cls,txt]=ovStatus(c,d.state);
     return `<div class="row"><span class="dot ${cls}"></span>
      <span class="ovmid"><div class="nm">${esc(c.name)} <span class="sys">· ${esc(c.system)}</span></div>
@@ -22441,7 +22740,7 @@ async function overlayTick(){
      const n=gezeigt.filter(c=>(c.m3||0)>0).length;
      return `<div class="sum"><span>${n} ${n===1?'Char':'Chars'}</span>
       <span class="sv">${fmtC(m3)} m³<small>${fmtM(isk)} ISK</small></span></div>`;})()+
-   alerts.map(a=>`<div class="al ${a.kind}">[${new Date(a.ts*1000).toLocaleTimeString()}] ${esc(srv(a.text))}</div>`).join('');
+   alerts.map(a=>`<div class="al ${a.kind}">[${new Date(a.ts*1000).toLocaleTimeString((typeof lang!=='undefined'&&lang==='en')?'en-GB':'de-DE')}] ${esc(srv(a.text))}</div>`).join('');
   // Das Overlay ist ein EIGENES Dokument, tr(document.body) erreicht es nicht.
   if(lang!=='de')tr(doc.body);
  }catch(e){}
@@ -22520,7 +22819,7 @@ async function uhrListeMalen(){
  const l=d.uhr_liste||[];
  box.innerHTML=l.length?`<div class="sect">Gespeicherte Trips</div><table>
   <thead><tr><th>Wann</th><th>Wofür</th><th class="r">Dauer</th><th class="r">Erz</th><th class="r">Wert</th><th></th></tr></thead>`
-  +l.map(x=>`<tr><td>${new Date(x.end*1000).toLocaleString().slice(0,16)}</td>
+  +l.map(x=>`<tr><td>${new Date(x.end*1000).toLocaleString(datSprache(),DATZEIT)}</td>
    <td>${esc(x.label)}${x.unsicher?'<span title="Während des Trips wurde eine Sitzung zurückgesetzt (Andocken). Erz und Wert sind deshalb der Stand am Ende, nicht die Differenz." style="color:var(--gold)"> *</span>':''}</td>
    <td class="r">${uhrZeit(x.sek)}</td><td class="r">${fmt(x.m3)} m³</td>
    <td class="r isk">${fmtM(x.isk)}</td>
@@ -22536,7 +22835,7 @@ $('#uhrBtn').onclick=()=>{uhrMalen();uhrListeMalen();$('#uhrDlg').showModal();};
 /* EVE-Einstellungen. Jede schreibende Aktion sichert vorher automatisch, das
    macht der Server. Hier wird nur gefragt und angezeigt. */
 let setDaten=null, setOrdner=null;
-function setZeit(t){return new Date(t*1000).toLocaleString().slice(0,16);}
+function setZeit(t){return new Date(t*1000).toLocaleString(datSprache(),DATZEIT);}
 async function setLaden(){
  const box=$('#setInhalt'); if(!box)return;
  const en=(lang==='en');
@@ -22561,7 +22860,7 @@ async function setLaden(){
   +`<div class="sect">Ordner</div>`
   +(d.ordner.length>1
     ? `<div class="btnrow" style="align-items:center;gap:8px">
-        <select id="setOrdnerWahl">${d.ordner.map(x=>
+        <select aria-label="EVE-Einstellungsordner" id="setOrdnerWahl">${d.ordner.map(x=>
           `<option value="${esc(x.pfad)}"${x.pfad===o.pfad?' selected':''}>${esc(x.eltern)} / ${esc(x.name)}</option>`).join('')}</select>
         <span class="sub">${d.ordner.length}${en?' profiles found':' Profile gefunden'}</span></div>`
     : '')
@@ -22580,7 +22879,7 @@ async function setLaden(){
     ? '<div class="sub">Dafür braucht es mindestens zwei Charaktere im Ordner.</div>'
     : `<div class="btnrow" style="align-items:center;gap:8px;margin-top:6px">
         <span class="sub">${en?'from':'von'}</span>
-        <select id="setQuelle">${chars.map(f=>`<option value="${esc(f.datei)}">${esc(f.name||f.id)}</option>`).join('')}</select>
+        <select aria-label="Vorlage-Charakter" id="setQuelle">${chars.map(f=>`<option value="${esc(f.datei)}">${esc(f.name||f.id)}</option>`).join('')}</select>
        </div>
        <div style="margin-top:6px">${chars.map(f=>`<label style="display:inline-flex;align-items:center;gap:6px;margin-right:14px">
          <input type="checkbox" class="setZiel" value="${esc(f.datei)}"> ${esc(f.name||f.id)}</label>`).join('')}</div>
@@ -22722,6 +23021,10 @@ function renderIntel(auto,bs){
    localStorage.setItem('intelNames',JSON.stringify(intelNames));
    intelSettled=false;
    $('#intelTbl').innerHTML='';
+   if(!intelNames.length){
+    $('#intelStat').textContent=lang==='en'?'Paste at least one pilot name first.':'Bitte zuerst mindestens einen Pilotennamen einfügen.';
+    return;
+   }
    intelPoll();
   };
   $('#clipWatch').checked=!!(state&&state.clip_watch);
@@ -22962,7 +23265,7 @@ function renderBlutspur(bs){
     // Schiffsname verlinkt auf die Killmail. k.id fehlt nur bei Eintraegen,
     // die noch aus einer aelteren Fassung im Ticker liegen -> dann Klartext.
     const schiff=k.id?`<a href="https://zkillboard.com/kill/${encodeURIComponent(k.id)}/" target="_blank" rel="noopener" title="${en?'Open killmail on zKillboard':'Killmail auf zKillboard öffnen'}">${esc(k.ship)}</a>`:esc(k.ship);
-    return `<tr><td>${c[0]}</td><td>${new Date(k.ts*1000).toLocaleTimeString().slice(0,5)}</td><td>${esc(k.system)}</td><td class="r">${k.jumps!=null?k.jumps+(en?' j':' Spr.'):''}</td><td><span class="pitier" style="color:var(--${c[2]})">${c[1]}</span> ${schiff}</td><td class="r isk">${k.value?fmtM(k.value):''}</td></tr>`;}).join('')
+    return `<tr><td>${c[0]}</td><td>${new Date(k.ts*1000).toLocaleTimeString(datSprache(),UHRZEIT)}</td><td>${esc(k.system)}</td><td class="r">${k.jumps!=null?k.jumps+(en?' j':' Spr.'):''}</td><td><span class="pitier" style="color:var(--${c[2]})">${c[1]}</span> ${schiff}</td><td class="r isk">${k.value?fmtM(k.value):''}</td></tr>`;}).join('')
    +`</table></div>`;
  }
  html+=`<div class="card">${inner}</div>`;
@@ -23053,7 +23356,7 @@ async function intelPoll(){
 // ---- Verlauf / Zeitachse: chronologischer Ereignisstrom je Charakter ----
 let lastTimeline=null, tlWin=localStorage.getItem('tlWin')||'48h';
 function tlRow(it){
- const t=new Date(it.ts*1000).toLocaleTimeString().slice(0,5);
+ const t=new Date(it.ts*1000).toLocaleTimeString(datSprache(),UHRZEIT);
  if(it.kind==='live'){
   const now=lang==='en'?'now':'jetzt';
   if(it.sub==='combat'){
@@ -23092,7 +23395,7 @@ function renderTimeline(tl){
   else cut=0;   // 48h: alles Gelieferte (Server hat schon auf 48h geschnitten)
   const items=(c.items||[]).filter(it=>it.ts>=cut);
   html+=`<div class="card" style="grid-column:1/-1">
-    <div class="chead" style="cursor:default"><span class="char">${esc(c.char)}</span> <span class="sub">· ${items.length} ${lang==='en'?'events':'Ereignisse'}</span></div>
+    <div class="chead" style="cursor:default"><span class="char">${esc(c.char)}</span> <span class="sub">· ${items.length} ${lang==='en'?(items.length===1?'event':'events'):(items.length===1?'Ereignis':'Ereignisse')}</span></div>
     ${items.length?items.map(tlRow).join(''):`<div class="sub">${lang==='en'?'Nothing in this window.':'Nichts in diesem Zeitfenster.'}</div>`}</div>`;
  }
  $('#grid').innerHTML=html;
@@ -23226,7 +23529,7 @@ function renderWallet(w){
   const zeile=(x,cls)=>`<tr><td>${KAT[x.k]||x.k}</td><td class="r ${cls}">${fmtM(x.isk)}</td></tr>`;
   h0+=`<div class="card" style="grid-column:1/-1"><div class="chead">
     <span class="char">⚖️ ${en?'Income and spending':'Einnahmen und Ausgaben'}</span>
-    <span class="sub">· ${B.von?new Date(B.von*1000).toLocaleDateString():''} ${en?'to':'bis'} ${B.bis?new Date(B.bis*1000).toLocaleDateString():''}</span></div>
+    <span class="sub">· ${B.von?new Date(B.von*1000).toLocaleDateString(datSprache(),DATUM):''} ${en?'to':'bis'} ${B.bis?new Date(B.bis*1000).toLocaleDateString(datSprache(),DATUM):''}</span></div>
    <div class="stats" style="grid-template-columns:repeat(3,1fr)">
     ${kachel(en?'Income':'Einnahmen',fmtM(B.ein)+' ISK','grn',en
       ?'Everything booked into your wallet in this period, from the wallet journal via the EVE login.'
@@ -23448,14 +23751,14 @@ function raffDialog(){
    ?'Where do you refine? Canary uses it for the refine value in the ore vault. The formula is the one from EVE University and matches in-game numbers.'
    :'Wo raffinierst du? Canary rechnet damit den Mineralienwert in der Erz-Schatzkammer. Die Formel ist die von EVE University und trifft die Zahlen im Spiel.'}</p>
   <div class="btnrow" style="margin-top:8px"><span class="sub" style="min-width:110px">${en?'Facility':'Anlage'}</span>
-   <select id="raffAnlage">${Object.keys(RAFF_NAMEN).map(k=>opt(k,raffName(k,en),k===e.anlage)).join('')}</select></div>
+   <select aria-label="Raffinerie-Anlage" id="raffAnlage">${Object.keys(RAFF_NAMEN).map(k=>opt(k,raffName(k,en),k===e.anlage)).join('')}</select></div>
   <div class="btnrow" style="margin-top:6px"><span class="sub" style="min-width:110px">${en?'Security':'Sicherheit'}</span>
-   <select id="raffSec">${Object.keys(RAFF_SEC_NAMEN).map(k=>opt(k,RAFF_SEC_NAMEN[k][en?1:0],k===e.sec)).join('')}</select>
+   <select aria-label="Sicherheitsstatus" id="raffSec">${Object.keys(RAFF_SEC_NAMEN).map(k=>opt(k,RAFF_SEC_NAMEN[k][en?1:0],k===e.sec)).join('')}</select>
    <span class="sub">${en?'only counts for structures':'zählt nur bei Strukturen'}</span></div>
   <div class="btnrow" style="margin-top:6px"><span class="sub" style="min-width:110px">${en?'Implant':'Implantat'}</span>
-   <select id="raffImp">${[0,1,2,4].map(k=>opt(k,k?('RX-80'+({1:'1',2:'2',4:'4'})[k]+' (+'+k+' %)'):(en?'none':'keins'),k===e.implantat)).join('')}</select></div>
+   <select aria-label="Implantat" id="raffImp">${[0,1,2,4].map(k=>opt(k,k?('RX-80'+({1:'1',2:'2',4:'4'})[k]+' (+'+k+' %)'):(en?'none':'keins'),k===e.implantat)).join('')}</select></div>
   <div class="btnrow" style="margin-top:6px"><span class="sub" style="min-width:110px">${en?'Tax':'Abgabe'}</span>
-   <input id="raffAbgabe" type="number" min="0" max="50" step="0.1" value="${e.abgabe||0}" style="width:80px"> %
+   <input aria-label="Raffinerie-Abgabe in Prozent" id="raffAbgabe" type="number" min="0" max="50" step="0.1" value="${e.abgabe||0}" style="width:80px"> %
    <span class="sub">${en?'set by the structure owner, at NPC stations it depends on standings (5 % at zero)':'stellt der Besitzer der Struktur ein, bei NPC-Stationen hängt sie an den Standings (5 % bei null)'}</span></div>
   <div class="btnrow" style="margin-top:12px">
    <button class="btn" id="raffGo">${en?'Save':'Speichern'}</button>
@@ -23636,7 +23939,7 @@ function renderIndustrie(ind){
   const fertig=j.status==='ready', pause=j.status==='paused';
   const kl=fertig?'grn':(pause?'in':'');
   const rest=fertig?(en?'ready':'fertig'):(pause?(en?'paused':'pausiert'):jobRest(j.ende,now,en));
-  const wann=j.ende?new Date(j.ende*1000).toLocaleString():'';
+  const wann=j.ende?new Date(j.ende*1000).toLocaleString(datSprache(),DATZEIT):'';
   return `<tr><td>${esc(j.char)}${j.corp?` <span class="corpmk" title="${
     en?'Started from the corp hangar. The job belongs to the corporation, which is why it needs its own permission.'
       :'Aus dem Corphangar gestartet. Der Auftrag gehört der Corporation, deshalb braucht er eine eigene Berechtigung.'}">Corp</span>`:''}</td><td>${esc(srv(j.art))}</td>
@@ -23702,10 +24005,10 @@ function renderPlaneten(pl){
  if(!(pl.chars||[]).length){
   const msg=(pl.reconnect||[]).length
    ?(en?`Reconnect your characters for Planetary Industry in ⚙ Options (new read-only permission "planets"). ${pl.reconnect.length} char(s) waiting.`
-        :`Verbinde deine Charaktere für Planetary Industry neu (⚙ Optionen, neue Nur-Lese-Berechtigung „Planeten"). ${pl.reconnect.length} Char(s) warten.`)
+        :`Verbinde deine Charaktere für Planetare Industrie neu (⚙ Optionen, neue Nur-Lese-Berechtigung „Planeten"). ${pl.reconnect.length} Char(s) warten.`)
    :(en?'No planetary colonies found on your connected characters. Connect a character with active PI via ⚙ Options.'
         :'Keine Planeten-Kolonien auf deinen verbundenen Charakteren gefunden. Verbinde einen Char mit aktiver PI über ⚙ Optionen.');
-  $('#grid').innerHTML=`<div class="card" style="grid-column:1/-1"><b>🪐 Planetary Industry</b><div class="sub" style="margin-top:6px">${msg}</div></div>`;
+  $('#grid').innerHTML=`<div class="card" style="grid-column:1/-1"><b>🪐 ${en?'Planetary Industry':'Planetare Industrie'}</b><div class="sub" style="margin-top:6px">${msg}</div></div>`;
   return;
  }
  const asof=pl.as_of?((en?'synced ':'Abgleich vor ')+Math.max(0,Math.round((now-pl.as_of)/60))+(en?' min ago':' min')):'';
@@ -23733,7 +24036,7 @@ function renderPlaneten(pl){
       k.bau?`${fmtM(k.bau)} ${en?'construction':'Bau'}`:''].filter(Boolean).join(' · ')
    +` <b>= ${fmtM(k.summe)} ISK</b></div>`:'';
  const prodline=pl.products&&pl.products.length?`<div class="piprodline">🏭 <span class="sub">${en?'Produces':'Produziert'}:</span> ${piProdList(pl.products)}</div>`:'';
- let html=`<div class="card mfp" style="grid-column:1/-1"><div class="mfphead"><span class="mfptitle">🪐 Planetary Industry</span></div>
+ let html=`<div class="card mfp" style="grid-column:1/-1"><div class="mfphead"><span class="mfptitle">🪐 ${lang==='en'?'Planetary Industry':'Planetare Industrie'}</span></div>
    <div class="mfpmain"><span class="mfpval gold">${pl.n_col}</span><span class="mfpunit">${en?'colonies':'Kolonien'}</span>
     <span class="mfpsub">${pl.n_char} ${pl.n_char===1?'Char':'Chars'} · ${pl.n_ex}${en?' extractors':' Extraktoren'} · ${urg}${stored}</span></div>
    ${prodline}
@@ -24330,7 +24633,7 @@ function renderAbyss(a){
     <div class="stat" title="${en?`How long this run took, measured from the chat log.`:`Wie lange dieser Durchgang gedauert hat, aus dem Chatlog gemessen.`}"><div class="l">${en?'Duration':'Dauer'}</div><div class="v out">${b.sek!=null?dauerMS(b.sek):b.min} min</div></div>
     <div class="stat" title="${en?`Tier and weather of this run. Canary works both out from the enemies in the combat log; neither is written down anywhere in a log file.`:`Stufe und Wetter dieses Durchgangs. Beides erkennt Canary an den Gegnern im Kampflog, es steht nirgends ausdrücklich in einer Logdatei.`}"><div class="l">Filament</div><div class="v">${esc(nam(b))}</div></div>
    </div>
-   <div class="sub" style="margin-top:6px">${new Date(b.start*1000).toLocaleString()} · ${esc((b.chars&&b.chars.length?b.chars:[b.char||'']).join(', '))}${(b.chars&&b.chars.length>1)?` <span class="grn">(${en?'flown together':'zusammen geflogen'})</span>`:''}${b.schiff?' · '+esc(b.schiff):''}${b.klasse?' ('+esc(b.klasse)+')':''} · ${en
+   <div class="sub" style="margin-top:6px">${new Date(b.start*1000).toLocaleString(datSprache(),DATZEIT)} · ${esc((b.chars&&b.chars.length?b.chars:[b.char||'']).join(', '))}${(b.chars&&b.chars.length>1)?` <span class="grn">(${en?'flown together':'zusammen geflogen'})</span>`:''}${b.schiff?' · '+esc(b.schiff):''}${b.klasse?' ('+esc(b.klasse)+')':''} · ${en
      ?'measured by ISK per minute over the whole run, not by total yield: a long run with a lot of loot is not automatically the best. A multibox run counts as ONE run, exactly as it does in the header above.'
      :'gemessen an ISK je Minute über den ganzen Durchgang, nicht am Gesamtwert: ein langer Lauf mit viel Beute ist nicht automatisch der beste. Ein Multibox-Durchgang zählt als EIN Durchgang, genau wie in der Kopfzeile darüber.'}</div>
   </div>`:''}
@@ -24461,7 +24764,7 @@ function laufZeile(x){
  return `
    <div style="border-top:1px solid var(--line);padding:10px 0">
     <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:baseline">
-     <b>${new Date(x.start*1000).toLocaleString().slice(0,16)}</b>
+     <b>${new Date(x.start*1000).toLocaleString(datSprache(),DATZEIT)}</b>
      <span class="char" style="font-size:12px">${esc(x.char||'')}</span>
      <span class="sys">${x.system&&x.system!=='?'?'· '+esc(x.system)+' ':''}· ${x.sek!=null?dauerMS(x.sek)+' min':(x.min!=null?x.min+' min':'?')}</span>
      ${(x.zusammen&&x.zusammen.length)?`<span class="zusammen" title="${lang==='en'
@@ -24501,11 +24804,11 @@ function laufZeile(x){
      <span class="mnametoggle" data-mid="${esc(x.mid)}" style="cursor:pointer;color:var(--cyan);font-size:11px;margin-left:10px" title="Trag den Namen aus deinem Missionsjournal ein. Canary merkt sich dazu die Gegner und erkennt künftige Läufe derselben Mission von allein.">${x.label?'🔖 Name ändern':'🔖 Mission benennen'}</span></div>
     <div class="mnameedit" data-mid="${esc(x.mid)}" hidden>
      ${x.abyss?`<div class="btnrow" style="margin-top:4px;align-items:center">
-      <select class="abysstier" data-mid="${esc(x.mid)}">
+      <select aria-label="Abyss-Stufe" class="abysstier" data-mid="${esc(x.mid)}">
        <option value="">Stufe wählen</option>
        ${ABYSS_STUFEN.map((n,i)=>`<option value="${n}"${x.tier_name===i+1?' selected':''}>T${i+1} ${n}</option>`).join('')}
       </select>
-      <select class="abysswetter" data-mid="${esc(x.mid)}">
+      <select aria-label="Abyss-Wetter" class="abysswetter" data-mid="${esc(x.mid)}">
        <option value="">Wetter wählen</option>
        ${ABYSS_WETTER.map(n=>`<option value="${n}"${(x.wetter||'')===n.toLowerCase()?' selected':''}>${n}</option>`).join('')}
       </select>
@@ -24756,7 +25059,7 @@ function kompakterAbyssKopf(a, A, B, b, zeitKnoepfe, nam){
    +k(en?'Duration':'Dauer', b.sek!=null?dauerMS(b.sek):(b.min||0))
    +k('Filament', esc(nam(b)||'—'), b.klasse?esc(b.klasse):'')
  ):'';
- const iBeste=b?(new Date(b.start*1000).toLocaleString().slice(0,16)+' · '
+ const iBeste=b?(new Date(b.start*1000).toLocaleString(datSprache(),DATZEIT)+' · '
    +esc((b.chars&&b.chars.length?b.chars:[b.char||'']).join(', '))
    +(b.schiff?' · '+esc(b.schiff):'')+'. '
    +(en?'Measured as ISK per minute across the whole run, not on the total: a long run with a lot of loot is not automatically the best.'
@@ -25102,7 +25405,7 @@ function renderMissions(d){
            Stationen der Epic Arcs. Dazu steht nichts im Gamelog, Canary sieht also gar keine Mission.
            In den Tagessummen oben stecken die ISK trotzdem drin, sie haben nur keine Kampfdaten dabei.`}
       <div style="margin-top:6px">${(o.liste||[]).map(x=>
-        `${new Date(x.ts*1000).toLocaleString().slice(0,16)} · ${esc(x.char)} · <span class="isk">${fmtM(x.isk)}</span>`
+        `${new Date(x.ts*1000).toLocaleString(datSprache(),DATZEIT)} · ${esc(x.char)} · <span class="isk">${fmtM(x.isk)}</span>`
        ).join('<br>')}</div>
      </div>`;})()}
  </div>
@@ -25117,7 +25420,7 @@ function renderMissions(d){
     return `<div style="overflow-x:auto"><table>
    <thead><tr><th>Tag</th><th>Charakter</th><th class="r">Runs</th><th class="r">Bounty</th>
     <th class="r">Belohnung</th><th class="r">Zeitbonus</th><th class="r">Loot</th><th class="r">Salvage</th><th class="r">Summe</th></tr></thead>`+
-   zeig.map(x=>`<tr><td>${esc(x.tag)}</td><td>${esc(x.char)}</td>
+   zeig.map(x=>`<tr><td>${esc(tagText(x.tag))}</td><td>${esc(x.char)}</td>
     <td class="r">${x.runs}${x.mit_loot<x.runs?`<span title="${x.runs-x.mit_loot}${lang==='en'?' run(s) without loot entered':' Run(s) ohne eingetragenen Loot'}" style="color:var(--gold)"> *</span>`:''}</td>
     <td class="r grn">${x.bounty?fmtM(x.bounty):'&middot;'}</td>
     <td class="r isk">${x.reward?fmtM(x.reward):'&middot;'}</td>
@@ -25211,7 +25514,7 @@ function renderJobs(j){
      :(en?'Fetching the job list, this takes a moment after startup.':'Hole die Auftragsliste, das dauert nach dem Start einen Moment.')}</div></div>`;
   return;
  }
- const stand=new Date(j.stand*1000).toLocaleTimeString().slice(0,5);
+ const stand=new Date(j.stand*1000).toLocaleTimeString(datSprache(),UHRZEIT);
  const nf=v=>v.toLocaleString(zahlSprache(),{maximumFractionDigits:2});
  const ortKurz=x=>x.ort
    ?`${esc(x.ort)}${x.spruenge!=null?' ('+x.spruenge+' '+(en?'jumps':'Sprünge')+')':''}`
@@ -25233,7 +25536,7 @@ function renderJobs(j){
   return `<div class="jobkopf" data-erz="${esc(x.erz)}" style="cursor:pointer;border-top:1px solid var(--line);padding:9px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:baseline">
    <span style="width:14px;display:inline-block;color:var(--dim)">${offen?'▾':'▸'}</span>
    <b>${esc(x.erz)}</b>
-   <span class="sub" style="font-size:11px">${x.anzahl} ${en?'job(s)':'Auftrag/Aufträge'} · ${en?'best rate':'bester Satz'} ${nf(x.satz)} ${en?'ISK per unit':'ISK je Einheit'}${pct?` <span style="color:var(--grn,#3ddc84)">(+${pct}%)</span>`:''}${x.nur_warn?' <span style="color:var(--gold)">⚠</span>':''}${x.live_isk_h?` · <span style="color:var(--cyan)">${en?'right now':'gerade'}: +${fmtM(x.live_isk_h)} ISK/h</span>`:''}</span>
+   <span class="sub" style="font-size:11px">${x.anzahl} ${en?(x.anzahl===1?'job':'jobs'):(x.anzahl===1?'Auftrag':'Aufträge')} · ${en?'best rate':'bester Satz'} ${nf(x.satz)} ${en?'ISK per unit':'ISK je Einheit'}${pct?` <span style="color:var(--grn,#3ddc84)">(+${pct}%)</span>`:''}${x.nur_warn?' <span style="color:var(--gold)">⚠</span>':''}${x.live_isk_h?` · <span style="color:var(--cyan)">${en?'right now':'gerade'}: +${fmtM(x.live_isk_h)} ISK/h</span>`:''}</span>
    <span style="margin-left:auto">${rechts}</span>
   </div>${offen?x.jobs.map(detail).join(''):''}`;
  };
@@ -25350,7 +25653,10 @@ function pickSug(name){
 }
 async function doMarket(){
  const name=$('#mktIn').value.trim();
- if(!name)return;
+ if(!name){
+  $('#mktStat').textContent=lang==='en'?'Type an item name first.':'Bitte zuerst einen Item-Namen eingeben.';
+  $('#mktOut').innerHTML='';return;
+ }
  $('#mktStat').textContent='Suche Preise …';$('#mktOut').innerHTML='';
  let r;try{r=await post({action:'market_item',name});}catch(e){r=null;}
  if(!$('#mktOut'))return;
@@ -25997,6 +26303,27 @@ function renderSetup(){
    Weitere Sprache: zweite Tabelle anlegen und in DICTS eintragen.
 --------------------------------------------------------------------------- */
 const EN = {
+'Sekunden bis zur Stillstand-Warnung':'Seconds until the standstill warning',
+'Sekunden Karenz vor einer Modul-Warnung':'Grace seconds before a module warning',
+'Meldung bei abgeschaltetem Laser':'Alert when a laser switches off',
+'ISK-Ziel':'ISK goal',
+'Zieldatum':'Goal date',
+'Main-Charakter':'Main character',
+'Stimme':'Voice',
+'Route':'Route',
+'Diagnosebericht':'Diagnostic report',
+'EVE-Einstellungsordner':'EVE settings folder',
+'Vorlage-Charakter':'Source character',
+'Watchlist':'Watchlist',
+'Sortierter Skillplan':'Sorted skill plan',
+'Abyss-Stufe':'Abyss tier',
+'Abyss-Wetter':'Abyss weather',
+'Raffinerie-Anlage':'Refining facility',
+'Sicherheitsstatus':'Security status',
+'Implantat':'Implant',
+'Raffinerie-Abgabe in Prozent':'Refining tax in percent',
+'Name der Route':'Route name',
+'Text für den Beitrag':'Contribution text',
 // Kopfleiste & Navigation
 'Alle':'All','Alle Charaktere':'All characters','Alle einklappen':'Collapse all',
 '🧰 Werkzeuge ▾':'🧰 Tools ▾','Ansicht':'View','Rollen':'Roles','Karten':'Cards',
@@ -26690,6 +27017,9 @@ const SRV={
  'Bedrohungs-Abfrage fehlgeschlagen':'Threat lookup failed',
  'Zwischenablage nicht lesbar':'Clipboard not readable',
  'Update fehlgeschlagen':'Update failed',
+ 'Update abgelehnt, weil eine Prüfsumme nicht stimmt':'Update refused because a checksum does not match',
+ 'Ein Update läuft bereits.':'An update is already running.',
+ 'Login abgelaufen, bitte neu verbinden.':'Login expired, please reconnect.',
  'Datendatei fehlt oder ist unbrauchbar und ließ sich nicht nachladen':'Data file is missing or unusable and could not be downloaded again',
  'EVE-Einstellungen nicht lesbar oder nicht gefunden':'EVE settings not readable or not found',
  'EVE-Einstellungen nicht schreibbar':'EVE settings not writable',
@@ -26800,6 +27130,7 @@ const SRV_MUSTER=[
  [/^HTTP-Fehler (\\d+)(\\. Login abgelaufen\\? Bitte neu verbinden\\.)?$/, (m,c,l)=>'HTTP error '+c+(l?'. Login expired? Please reconnect.':'')],
  [/^Fehler: (.*)$/, 'Error: $1'],
  [/^Token-Tausch fehlgeschlagen: (.*)$/, 'Token exchange failed: $1'],
+ [/^Die Prüfsumme von (.*) stimmt nicht\\. Update abgebrochen, es wurde nichts geändert\\. Bitte später noch einmal versuchen\\.$/, 'The checksum of $1 does not match. Update cancelled, nothing was changed. Please try again later.'],
  [/^Abfrage fehlgeschlagen: (.*)$/, 'Request failed: $1'],
  [/^Mineral-Lieferauftrag \\((.*)\\), Abgabe statt Abbau$/, 'mineral delivery job ($1), hand-in instead of mining'],
  [/^mehrere Erzsorten genannt \\((.*)\\)$/, 'several ore types named ($1)'],
@@ -26851,10 +27182,10 @@ function tr(root){
   const neu = (lang === 'de') ? null : xlate(orig);
   n.nodeValue = (neu === null) ? orig : neu;
  }
- for(const el of root.querySelectorAll('[title],[placeholder]')){
-  for(const a of ['title','placeholder']){
+ for(const el of root.querySelectorAll('[title],[placeholder],[aria-label]')){
+  for(const a of ['title','placeholder','aria-label']){
    const cur = el.getAttribute(a); if(cur===null) continue;
-   const key = 'o'+a;
+   const key = a==='aria-label' ? 'oaria' : 'o'+a;
    if(el.dataset[key]===undefined){
     if(lang === 'de' || xlate(cur) === null) continue;
     el.dataset[key] = cur;
@@ -26890,7 +27221,125 @@ function setLang(l){
   tr(document.body);
  }
  gebautIn=l;
+ grussMalen(); tastbarMachen();
 }
+
+// ---------- Datum je Sprache: deutsch 27.12.2026, englisch 27/12/2026
+const DATUM={day:'2-digit',month:'2-digit',year:'numeric'};
+const UHRZEIT={hour:'2-digit',minute:'2-digit'};
+const DATZEIT={day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'};
+function datSprache(){ return lang==='en'?'en-GB':'de-DE'; }
+function tagText(s){
+ if(!/^\\d{4}-\\d\\d-\\d\\d$/.test(s||''))return s;
+ return new Date(s+'T12:00:00Z').toLocaleDateString(datSprache(),Object.assign({timeZone:'UTC'},DATUM));
+}
+
+// ---------- Neujahrsgruss, bis einschliesslich 7. Januar 2027 (lokales Datum)
+// Die gemeinsamen Zahlen sind ein fester Schnappschuss aus stats.json vom
+// 27.12.2026: Summen der Untergrenzen je Groessenklasse, also Mindestwerte.
+let grussZahlen=null, grussGeholt=false;
+function grussAn(){
+ let weg=false; try{ weg=localStorage.getItem('gruss2027')==='zu'; }catch(e){}
+ return !weg && new Date() < new Date(2027,0,8);
+}
+async function grussHolen(){
+ if(grussGeholt||!grussAn())return;
+ grussGeholt=true;
+ try{
+  const d=await (await fetch('/data?view=gruss',{cache:'no-store'})).json();
+  // Waehrend des ersten Einlesens sind die Zahlen noch halb: spaeter nochmal.
+  if(d.state&&d.state.ingesting){grussGeholt=false;return;}
+  grussZahlen=d.gruss; grussMalen();
+  // Kurz nach dem Start fehlen die Marktpreise: dann noch einmal fragen.
+  if(d.gruss&&d.gruss.m3>0&&!d.gruss.isk)grussGeholt=false;
+ }catch(e){ grussGeholt=false; }
+}
+function grussMalen(){
+ const box=$('#gruss'); if(!box)return;
+ if(!grussAn()){box.hidden=true;box.innerHTML='';return;}
+ const en=lang==='en';
+ const kachel=(wert,was,tip)=>`<div class="stat" title="${tip}"><div class="v">${wert}</div><div class="l">${was}</div></div>`;
+ const tGem=en?'Sum of the lower bounds of the size classes reported by players who share their numbers. As of 27 December 2026.'
+  :'Summe der Untergrenzen der Größenklassen, die Spieler mit eingeschaltetem Teilen gemeldet haben. Stand 27. Dezember 2026.';
+ const tDu=en?'From the Canary database on this computer. Nothing is sent.':'Aus der Canary-Datenbank auf diesem Rechner. Gesendet wird nichts.';
+ const z=grussZahlen;
+ let eigene='';
+ if(z&&(z.m3>0||z.bounty>0||z.einsaetze>0)){
+  eigene=`<div class="sect">${en?'Your numbers':'Deine Zahlen'}${z.seit?` <span class="sub">${en?'since':'seit'} ${tagText(z.seit)}</span>`:''}</div>
+   <div class="gzahlen">${kachel(fmt(z.m3)+' m³',en?'ore mined':'Erz gefördert',tDu)
+    +(z.isk>0?kachel(fmtM(z.isk)+' ISK',en?'ore value at today’s prices':'Erzwert zu heutigen Preisen',tDu):'')
+    +kachel(fmtM(z.bounty)+' ISK','Bounties',tDu)
+    +kachel(fmt(z.einsaetze),en?(z.einsaetze===1?'combat sortie':'combat sorties'):(z.einsaetze===1?'Kampf-Einsatz':'Kampf-Einsätze'),tDu)}</div>`;
+ }
+ const html=`<button type="button" class="gzu" id="grussZu" title="${en?'Hide this greeting':'Gruß ausblenden'}" aria-label="${en?'Hide this greeting':'Gruß ausblenden'}">✕</button>
+  <div class="gtitel">${en?'🐤 Happy New Year!':'🐤 Guten Rutsch ins neue Jahr!'}</div>
+  <p>${en
+   ?'Canary wishes you a happy New Year and thanks you for flying with us! Thank you for reporting bugs and missions and for sharing your numbers. Every single report made Canary a little better. o7'
+   :'Canary wünscht dir einen guten Rutsch ins neue Jahr und sagt Danke, dass du dabei bist! Danke auch fürs Melden von Fehlern und Missionen und fürs Teilen deiner Zahlen. Jede einzelne Meldung hat Canary ein Stück besser gemacht. o7'}</p>
+  <div class="sect">${en?'Together with Canary, October to 27 December 2026':'Gemeinsam mit Canary, Oktober bis 27. Dezember 2026'}</div>
+  <div class="gzahlen">${en
+    ?kachel('591 million m³','ore mined, at least',tGem)+kachel('91.1 billion ISK','ore value, at least',tGem)
+     +kachel('6,000','kills, at least',tGem)+kachel('540 million ISK','combat earnings, at least',tGem)
+    :kachel('591 Mio. m³','Erz gefördert, mindestens',tGem)+kachel('91,1 Mrd. ISK','Erzwert, mindestens',tGem)
+     +kachel('6.000','Abschüsse, mindestens',tGem)+kachel('540 Mio. ISK','im Kampf verdient, mindestens',tGem)}</div>
+  <div class="sub">${en
+    ?'Minimum figures, only from players who switched on sharing their numbers.'
+    :'Mindestwerte, nur von Spielern, die das Teilen ihrer Zahlen eingeschaltet haben.'}</div>
+  ${eigene}`;
+ box.hidden=false;
+ if(box.dataset.html===html)return;
+ box.dataset.html=html; box.innerHTML=html;
+ $('#grussZu').onclick=()=>{try{localStorage.setItem('gruss2027','zu');}catch(e){}
+  box.hidden=true;box.innerHTML='';delete box.dataset.html;};
+}
+
+// ---------- Tastatur: alles Anklickbare, das kein Knopf ist, erreichbar machen
+const TASTBAR='nav span[data-v], span.pill:not(.srv), .esiForget, .mfprank, .chead.pihead, .kompkopf, .uhrweg, .setAuf,'
+ +' .mloottoggle, .mreopen, .mnametoggle, .jobkopf, .klick, .vitog, .sortpf, .hidepf, .hwset, .verchip .neu,'
+ +' .optgroup[data-og] > .sect:first-child, .mchar, .tlchip, .zeigChar, .agrp, .fnotiz, .cpy, [data-ekexp],'
+ +' [data-ekweg], [data-ekzurueck], [data-kktab], [data-raff], [data-rdel], [data-rup], [data-rdown], [data-rdock],'
+ +' [data-rset], [data-rsysdel], [data-tripweg], [data-tripweiter], [data-esihint], .mclose, .mmerge, .mfrageja,'
+ +' .mfragenein, .feldcopy, .abystake, .atage, .imode, .laserok';
+function tastbarMachen(){
+ for(const el of document.querySelectorAll(TASTBAR)){
+  if(/^(BUTTON|A|INPUT|SELECT|TEXTAREA|LABEL)$/.test(el.tagName))continue;
+  if(!el.hasAttribute('data-kb')){
+   el.setAttribute('data-kb','1');
+   el.setAttribute('role','button');
+   el.tabIndex=0;
+   if(el.classList.contains('flagge'))el.setAttribute('aria-label',el.getAttribute('title')||el.dataset.l);
+  }
+  // Nur bei Aenderung schreiben, sonst ruft sich der Beobachter selbst.
+  if(el.matches('.langsel, .modesel, .rolef, .imode')){
+   const an=String(el.classList.contains('on'));
+   if(el.getAttribute('aria-pressed')!==an)el.setAttribute('aria-pressed',an);
+  }
+ }
+}
+document.addEventListener('keydown',e=>{
+ const el=e.target;
+ if((e.key==='Enter'||e.key===' ')&&el&&el.hasAttribute&&el.hasAttribute('data-kb')){
+  e.preventDefault(); el.click();
+ }
+});
+// Viele Bereiche werden im Takt neu gezeichnet. Ohne das Folgende spraenge der
+// Fokus dabei jedes Mal an den Seitenanfang.
+let fokusEl=null, fokusSchluessel='';
+const schluesselVon=el=>[el.tagName,el.id,el.classList[0]||'',JSON.stringify(el.dataset)].join('|');
+document.addEventListener('focusin',e=>{
+ const el=e.target;
+ if(el.hasAttribute&&el.hasAttribute('data-kb')){fokusEl=el;fokusSchluessel=schluesselVon(el);}
+ else fokusEl=null;
+});
+document.addEventListener('mousedown',()=>{fokusEl=null;},true);
+new MutationObserver(()=>{
+ tastbarMachen();
+ if(fokusEl&&!fokusEl.isConnected&&document.activeElement===document.body){
+  const neu=[...document.querySelectorAll('[data-kb]')].find(x=>schluesselVon(x)===fokusSchluessel);
+  if(neu)neu.focus({preventScroll:true});
+ }
+}).observe(document.body,{childList:true,subtree:true});
+
 let tickBusy=false,tickErneut=false;
 async function tick(){
  // Laeuft schon eine Abfrage, wird der Wunsch GEMERKT statt verworfen. Vorher
@@ -26974,6 +27423,7 @@ async function tick(){
    else renderTotal(d.total);
   }
   if(lang!=='de')tr(document.body);   // frisch gerenderte Teile nachuebersetzen
+  grussHolen();
  }catch(e){}
  finally{
   tickBusy=false;

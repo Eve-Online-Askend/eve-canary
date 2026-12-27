@@ -2,11 +2,11 @@
 
 **Der Kanarienvogel im Bergwerk**: ein lokales Live-Dashboard für EVE Online.
 Es liest die Spiel-Logs deines Clients, warnt bevor es teuer wird, und zeigt
-live, was dein Abend wirklich bringt. Alles auf deinem eigenen Rechner, ohne
+live, was dein Abend wirklich bringt. Läuft auf deinem eigenen Rechner, ohne
 Konto, ohne Cloud.
 
-*A local live dashboard for EVE Online, reading your game logs. Everything
-stays on your machine. The dashboard speaks German and English, the homepage
+*A local live dashboard for EVE Online, reading your game logs. Your statistics
+stay on your machine. The dashboard speaks German and English, the homepage
 also French and Russian.*
 
 **Homepage & Details:** https://eve-online-askend.github.io/eve-canary/ ·
@@ -42,9 +42,12 @@ also French and Russian.*
   Downtime-Countdown, Flottensumme. Dazu ein Always-on-top-Mini-Overlay.
 - 📦 **Beute-Rechner & ISKray**: Frachtraum vorher gegen nachher, und ein
   Preisrechner für alles, was sich kopieren lässt.
-- 🔒 **Alles lokal und EULA-konform**: liest nur die Text-Logs des Clients,
-  Client-Sprache egal, kein Konto nötig. Der EVE-Login ist optional und
-  schaltet nur Zusatzdaten frei (Wallet, Bestände, Planeten).
+- 🔒 **Lokal und EULA-konform**: Grundlage sind die Text-Logs des Clients,
+  Client-Sprache egal, kein Konto nötig. Geschrieben wird nur auf deinen Klick
+  (EVE-Einstellungen kopieren oder zurückspielen). Der EVE-Login ist optional,
+  bringt Zusatzdaten (Wallet, Bestände, Planeten) und kann auf Klick Fenster
+  öffnen und Wegpunkte setzen. Was nach außen geht, steht in der
+  [Installationsanleitung](README_INSTALL.md).
 
 ## Installation
 
@@ -70,7 +73,7 @@ Handarbeit-Variante: [README_INSTALL.md](README_INSTALL.md).
 Der Versions-Chip im Kopf zeigt, ob du aktuell bist. Ein Klick installiert,
 Canary startet sich selbst neu, auch das OBS-Overlay lädt sich danach von
 allein. Wer mag, schaltet in den Optionen das Auto-Update ein, dann hält sich
-Canary selbst aktuell. Geladen wird nur aus den Releases dieses Repositorys,
+Canary selbst aktuell. Geladen wird nur aus diesem Repository,
 und der neue Code wird vor dem Einspielen geprüft.
 
 ## Mitmachen

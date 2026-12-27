@@ -6,6 +6,6 @@
   "_grenze": "Die Fracht kommt über ESI und hängt bis zu eine Stunde nach. Der Gegenstand muss im aktiven Schiff liegen. Sicher ist der Weg über den eingefügten Frachtraum-Text bei einer Mission.",
   "_c": "c = Genauigkeit in Prozent. Ein Missionsgegenstand ist ein starker Beleg, aber er bleibt bis zur Abgabe im Laderaum liegen. Beginnst du in der Zeit eine andere Mission, zeigt der Gegenstand noch die alte. Deshalb 90 statt 95, damit Funk-Signaturen gewinnen.",
 
-  "Port Rolette Residents": {"m": "Enemies Abound (1 von 5)", "c": 90},
+  "Port Rolette Residents": {"m": "Enemies Abound (1 of 5)", "c": 90},
   "The Damsel": {"m": "The Damsel in Distress", "c": 90}
 }

@@ -100,7 +100,9 @@ done
 # aus, als haette das Update nichts bewirkt.
 ALT=""
 if command -v lsof >/dev/null 2>&1; then
-  ALT="$(lsof -ti tcp:8765 2>/dev/null || true)"
+  # Nur wer auf dem Port LAUSCHT. Ohne die Einschraenkung steht auch der
+  # Browser mit offenem Dashboard in der Liste und wuerde mit beendet.
+  ALT="$(lsof -ti tcp:8765 -sTCP:LISTEN 2>/dev/null || true)"
 elif command -v fuser >/dev/null 2>&1; then
   ALT="$(fuser 8765/tcp 2>/dev/null | tr -d ' ' || true)"
 fi

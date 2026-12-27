@@ -1,5 +1,27 @@
 [
  {
+  "v": "3.5.6",
+  "d": "2026-12-27",
+  "de": [
+   "Guten Rutsch! Oben im Dashboard sagt Canary Danke und zeigt, was alle zusammen und du selbst damit geschafft haben.",
+   "Updates werden vor dem Einspielen mit Prüfsummen kontrolliert.",
+   "„Charakter entfernen“ widerruft jetzt auch den EVE-Login bei CCP.",
+   "Canary beachtet das Fehlerlimit der EVE-Schnittstelle und sagt dir, wenn ein neuer Login nötig ist.",
+   "Bedienung mit der Tastatur und am Handy verbessert, der Verlauf über 30 Tage hat jetzt Spaltenköpfe und Achsen.",
+   "Beim Teilen der Zahlen wird nur noch der letzte volle Monat gemeldet.",
+   "Homepage und Anleitung beschreiben genauer, was Canary ändern kann und wohin es sich verbindet."
+  ],
+  "en": [
+   "Happy New Year! At the top of the dashboard Canary says thank you and shows what everyone together and you yourself have done with it.",
+   "Updates are verified with checksums before they are installed.",
+   "“Remove character” now also revokes the EVE login at CCP.",
+   "Canary respects the error limit of the EVE interface and tells you when you need to log in again.",
+   "Better keyboard and phone usability, and the 30 day history now has column headers and axes.",
+   "Shared numbers now always refer to the last full month.",
+   "Homepage and guide describe more precisely what Canary can change and where it connects to."
+  ]
+ },
+ {
   "v": "3.5.5",
   "d": "2026-12-27",
   "de": [

@@ -337,8 +337,8 @@ header.eng .missionCta{margin-left:auto}
     <p data-i18n="f13.p">Spots gank packs before they find you. Canary reads the public killmail
     stream, clusters who keeps killing together in your regions and gives each pack a score,
     a hunting ground and a last-seen time. A known pack member showing up in your local triggers
-    an instant spoken warning, and known gank groups get flagged by name. Public data only,
-    nothing leaves your machine.</p></div>
+    an instant spoken warning, and known gank groups get flagged by name. Public data only: for this
+    Canary queries killmail.stream, zKillboard and ESI. Off until you switch it on.</p></div>
   <div class="card"><div class="ico">⚡</div>
     <h3 data-i18n="f9.t">Mining Fleet Power</h3>
     <p data-i18n="f9.p">A single hashrate-style number for your whole fleet's mining output in
@@ -396,9 +396,7 @@ header.eng .missionCta{margin-left:auto}
     can pin your own note to every filament.</p></div>
   <div class="card"><div class="ico">🔑</div>
     <h3 data-i18n="f8.t">EVE login (optional)</h3>
-    <p data-i18n="f8.p">With the official EVE login Canary also shows ship, wallet, portrait
-    and cargo hold. Everything it fetches is read only, the sole exception opens an info
-    window in your own client as a shortcut. No setup, revocable at any time.</p></div>
+    <p data-i18n="f8.p">With the official EVE login Canary also shows ship, wallet, portrait and cargo hold. It reads this data. When you click, it can also write to your client: open a market or info window, or set a route as waypoints, which replaces the old route. It never starts the autopilot. No setup, revocable at any time.</p></div>
 </div>
 
 <section id="thanksWrap" hidden>
@@ -469,25 +467,13 @@ header.eng .missionCta{margin-left:auto}
 <ul>
   <li data-i18n="pv1">Canary runs entirely on your machine at <code>localhost:8765</code>.
       There is no server, no account and no sign up.</li>
-  <li data-i18n="pv2">It only reads the text files your EVE client writes itself. Nothing is
-      modified, nothing is automated, nothing is sent to the game.</li>
+  <li data-i18n="pv2">From the EVE client Canary reads the text logs it writes itself, and the clipboard if you switch on auto scan. It automates nothing. It writes only when you click: to the EVE settings files (copying settings between characters or restoring a backup, with a backup first and blocked while EVE is running) and, with the EVE login, to the client (waypoints and opening windows).</li>
   <li data-i18n="pv3">Statistics live in a local database next to the program.
       Uninstalling means deleting a folder.</li>
-  <li data-i18n="pv4">The only outbound requests are public ones: market prices, and for the
-      threat traffic light the pilot names you look up yourself.</li>
-  <li data-i18n="pv5">With the optional EVE login your credentials stay local. Canary never
-      sees your password, the login runs on the official EVE login page. The permissions it
-      asks for are all read only, except for one that only opens an info window in your own
-      client.</li>
-  <li data-i18n="pv6">Once a day Canary fetches two empty files from GitHub, one named after
-      the day and one after the month. Nothing is sent along: no identifier, no name, no
-      game data. GitHub only counts how often those files were served, which is how the
-      installation counts on this page come about. You can switch it off in the options.</li>
-  <li data-i18n="pv7">Sharing your ore yields is a separate switch and is <b>off unless you turn it
-      on</b>. With it on, Canary fetches one more empty file once a month whose name carries the
-      size band of last month's yield. Again nothing is sent: no exact figure, no identifier, no
-      names, no characters, no locations. Only the order of magnitude is revealed, and it feeds the
-      combined total on this page.</li>
+  <li data-i18n="pv4">This goes out (and as with any internet request, the other side sees your IP address):<ul><li><b>GitHub:</b> update check, updates, missing data files, the gank group list and the counting files described below.</li><li><b>EVE ESI (CCP):</b> server status, system danger, job board, market prices, names of systems and items, and pilot names to look up (attackers, speakers in local, scanned lists, your own characters). With the EVE login also your character data.</li><li><b>zKillboard:</b> pilot IDs for the threat traffic light; with Blood Trail on, the kills of your regions.</li><li><b>killmail.stream:</b> only with Blood Trail on, with a random queue ID.</li><li><b>market.fuzzwork.co.uk:</b> item IDs and region, for prices.</li><li><b>images.evetech.net:</b> your browser loads portraits, logos and icons by their ID.</li></ul></li>
+  <li data-i18n="pv5">With the optional EVE login your credentials stay local. Canary never sees your password, the login runs on the official EVE login page. With all permissions but two, Canary only reads. The two exceptions act only on your click: opening a market or info window, and writing waypoints into your character's route, which replaces the old route.</li>
+  <li data-i18n="pv6">Canary fetches an empty file from GitHub once a day, named after the day, and one once a month, named after the month. Nothing is sent along: no identifier, no name, no game data. GitHub only counts how often those files were served, which is how the installation counts on this page come about. You can switch it off in the options.</li>
+  <li data-i18n="pv7">Sharing your ore yields and your combat figures are two separate switches, both <b>off unless you turn them on</b>. With one on, Canary fetches further empty files once a month whose names carry the size band of last month. Again nothing is sent: no exact figure, no identifier, no names, no characters, no locations. Only the order of magnitude is revealed, and it feeds the combined totals on this page.</li>
 </ul>
 
 <h2 data-i18n="h.trouble">If something goes wrong</h2>
@@ -615,7 +601,7 @@ const LANGS = {
     'f7.t': 'Historie',
     'f7.p': '30 Tage, Gesamt und Analyse: bester Tag, Effizienz, Spielzeit, Erz-Bilanz nach Wert. Bleibt lokal in einer Datenbank, auch wenn EVE die Logs längst gelöscht hat.',
     'f8.t': 'EVE-Login (optional)',
-    'f8.p': 'Mit dem offiziellen EVE-Login zeigt Canary zusätzlich Schiff, Wallet, Portrait und den Laderaum. Fast alles davon ist nur lesend, einzige Ausnahme ist das Öffnen eines Info-Fensters im eigenen Client als Abkürzung. Ohne Setup, jederzeit widerrufbar.',
+    'f8.p': 'Mit dem offiziellen EVE-Login zeigt Canary zusätzlich Schiff, Wallet, Portrait und den Laderaum. Diese Daten liest es. Auf deinen Klick kann es auch in deinen Client schreiben: ein Markt- oder Info-Fenster öffnen oder eine Route als Wegpunkte setzen, was die alte Route ersetzt. Den Autopiloten startet es nie. Ohne Setup, jederzeit widerrufbar.',
     'f9.t': 'Mining Fleet Power',
     'f9.p': 'Eine einzige Zahl für die Förderleistung deiner ganzen Flotte in m³/min, wie eine Hashrate, mit Rang von Prospektor bis Rorqual-Overlord. ESI-verifiziert gegen das EVE-Mining-Ledger, unfälschbar, und mit einem Klick als Bild teilbar.',
     'f10.t': 'Command-Ship-Flotte',
@@ -625,7 +611,7 @@ const LANGS = {
     'f12.t': 'Planetary Industry',
     'f12.p': 'Alle Kolonien über all deine Charaktere in einer Ansicht, sortiert nach dem, was zuerst nachgefüllt werden muss, mit Alarm, bevor ein Extraktor ausläuft. Zeigt, was jeder Planet herstellt (Tier P0 bis P4), den gelagerten ISK-Wert je Kolonie und das Planetenbild. Direkt aus der ESI, ohne Tabellen.',
     'f13.t': 'Blutspur',
-    'f13.p': 'Erkennt Gank-Rudel, bevor sie dich finden. Canary liest den öffentlichen Killmail-Strom, gruppiert, wer in deinen Regionen wiederholt gemeinsam tötet, und gibt jedem Rudel einen Score, ein Jagdgebiet und eine Zuletzt-gesehen-Zeit. Taucht ein bekanntes Rudel-Mitglied in deinem Local auf, gibt es sofort eine Sprachwarnung, bekannte Gank-Gruppen werden namentlich markiert. Nur öffentliche Daten, nichts verlässt deinen Rechner.',
+    'f13.p': 'Erkennt Gank-Rudel, bevor sie dich finden. Canary liest den öffentlichen Killmail-Strom, gruppiert, wer in deinen Regionen wiederholt gemeinsam tötet, und gibt jedem Rudel einen Score, ein Jagdgebiet und eine Zuletzt-gesehen-Zeit. Taucht ein bekanntes Rudel-Mitglied in deinem Local auf, gibt es sofort eine Sprachwarnung, bekannte Gank-Gruppen werden namentlich markiert. Nur öffentliche Daten: dafür fragt Canary killmail.stream, zKillboard und ESI ab. Aus, bis du es einschaltest.',
     'f14.t': 'Steckbrief',
     'f14.p': 'Ein Steckbrief je Charakter: Portrait, Corp, Schiff und Vermögen auf einen Blick. Daneben zeigt ein Sechs-Achsen-Radar, worin dieser Charakter wirklich stark ist, Mining, Missionen, PvP, Kampfkraft, relativ zu deinem stärksten eigenen Charakter.',
     'f16.t': 'Abyss-Berater',
@@ -652,12 +638,12 @@ const LANGS = {
     'mined.intro': 'Canary-Piloten, die in den Optionen die Freigabe eingeschaltet haben, melden einmal im Monat, in welche Größenklasse ihr Ertrag fiel. Keine genauen Zahlen, keine Namen, nichts darüber, wer oder wo. Die Summen unten zählen von jeder Klasse nur die Untergrenze, die echte Menge liegt also höher, nie niedriger.',
     'h.privacy': 'Deine Daten bleiben bei dir',
     pv1: 'Canary läuft komplett auf deinem Rechner unter <code>localhost:8765</code>. Es gibt keinen Server, kein Konto und keine Anmeldung.',
-    pv2: 'Es liest nur die Textdateien, die dein EVE-Client selbst schreibt. Nichts wird verändert, nichts automatisiert, nichts an das Spiel gesendet.',
+    pv2: 'Vom EVE-Client liest Canary die Textlogs, die er selbst schreibt, und bei eingeschaltetem Auto-Scan die Zwischenablage. Es automatisiert nichts. Geschrieben wird nur auf deinen Klick: in die EVE-Einstellungsdateien (Einstellungen zwischen Charakteren kopieren oder eine Sicherung zurückspielen, vorher wird gesichert, bei laufendem EVE gesperrt) und mit EVE-Login in den Client (Wegpunkte und Fenster öffnen).',
     pv3: 'Statistiken liegen in einer lokalen Datenbank neben dem Programm. Deinstallieren heißt Ordner löschen.',
-    pv4: 'Nach außen gehen nur öffentliche Abfragen: Marktpreise, und bei der Bedrohungs-Ampel die Pilotennamen, die du selbst nachschlägst.',
-    pv5: 'Beim optionalen EVE-Login bleiben die Zugangsdaten lokal. Canary sieht dein Passwort nie, der Login läuft über die offizielle EVE-Login-Seite. Die angefragten Rechte sind bis auf eines rein lesend, die einzige Ausnahme öffnet nur ein Info-Fenster im eigenen Client.',
-    pv6: 'Einmal am Tag holt Canary zwei leere Dateien von GitHub, eine benannt nach dem Tag, eine nach dem Monat. Mitgesendet wird nichts: keine Kennung, kein Name, keine Spieldaten. GitHub zählt nur, wie oft diese Dateien ausgeliefert wurden, daraus entstehen die Installationszahlen auf dieser Seite. In den Optionen abschaltbar.',
-    pv7: 'Die Freigabe der Erz-Erträge ist ein eigener Schalter und <b>standardmäßig aus</b>. Ist er an, holt Canary einmal im Monat eine weitere leere Datei, deren Name die Größenklasse des Vormonats-Ertrags trägt. Auch hier wird nichts gesendet: keine genaue Zahl, keine Kennung, keine Namen, keine Charaktere, keine Orte. Verraten wird allein die Größenordnung, und daraus entsteht die gemeinsame Gesamtmenge auf dieser Seite.',
+    pv4: 'Das geht nach außen (und wie bei jeder Abfrage im Internet sieht die Gegenseite deine IP-Adresse):<ul><li><b>GitHub:</b> Update-Prüfung, Updates, fehlende Datendateien, die Liste der Gank-Gruppen und die unten beschriebenen Zähldateien.</li><li><b>EVE ESI (CCP):</b> Serverstatus, Gefahrenlage der Systeme, Job-Börse, Marktpreise, Namen von Systemen und Gegenständen und Pilotennamen zum Nachschlagen (Angreifer, Sprecher im Local, gescannte Listen, deine eigenen Charaktere). Mit EVE-Login auch deine Charakterdaten.</li><li><b>zKillboard:</b> Piloten-IDs für die Bedrohungs-Ampel; bei eingeschalteter Blutspur die Kills deiner Regionen.</li><li><b>killmail.stream:</b> nur bei eingeschalteter Blutspur, mit einer zufälligen Warteschlangen-Kennung.</li><li><b>market.fuzzwork.co.uk:</b> Gegenstands-IDs und Region, für Preise.</li><li><b>images.evetech.net:</b> dein Browser lädt Portraits, Logos und Icons über ihre ID.</li></ul>',
+    pv5: 'Beim optionalen EVE-Login bleiben die Zugangsdaten lokal. Canary sieht dein Passwort nie, der Login läuft über die offizielle EVE-Login-Seite. Mit allen Rechten bis auf zwei liest Canary nur. Die zwei Ausnahmen wirken nur auf deinen Klick: ein Markt- oder Info-Fenster öffnen und Wegpunkte in die Route deines Charakters schreiben, was die alte Route ersetzt.',
+    pv6: 'Canary holt von GitHub einmal am Tag eine leere Datei, benannt nach dem Tag, und einmal im Monat eine, benannt nach dem Monat. Mitgesendet wird nichts: keine Kennung, kein Name, keine Spieldaten. GitHub zählt nur, wie oft diese Dateien ausgeliefert wurden, daraus entstehen die Installationszahlen auf dieser Seite. In den Optionen abschaltbar.',
+    pv7: 'Die Freigabe der Erz-Erträge und die der Kampfzahlen sind zwei eigene Schalter, beide <b>standardmäßig aus</b>. Ist einer an, holt Canary einmal im Monat weitere leere Dateien, deren Namen die Größenklasse des Vormonats tragen. Auch hier wird nichts gesendet: keine genaue Zahl, keine Kennung, keine Namen, keine Charaktere, keine Orte. Verraten wird allein die Größenordnung, und daraus entstehen die gemeinsamen Gesamtmengen auf dieser Seite.',
     'h.trouble': 'Wenn etwas klemmt',
     'trouble.p': 'Canary meldet Probleme mit einem kurzen Code. Der steht im Konsolenfenster und in den Optionen unter „System &amp; Daten“. Dort gibt es den Knopf <b>🩺 Diagnose kopieren</b>, der einen Bericht in die Zwischenablage legt, den du direkt weiterschicken kannst. Der Bericht enthält keine Charakternamen und keine Zugangsdaten.',
     'th.code': 'Code', 'th.meaning': 'Bedeutung',
@@ -667,7 +653,7 @@ const LANGS = {
     e4: 'Interner Fehler. Den bitte melden.',
     'trouble.more': 'Die vollständige Liste steht in der <a href="https://github.com/Eve-Online-Askend/eve-canary/blob/main/README_INSTALL.md">Installationsanleitung</a>.',
     'h.req': 'Voraussetzungen',
-    'h.downloads': 'Downloads', 'dl.loading': 'Download-Zahlen werden geladen …',
+    'h.downloads': 'Downloads',
     'partner.t': 'EVE Canary ist jetzt Partner von Markee Dragon',
     'partner.p': 'Offizieller EVE-Online-Händler für PLEX, Omega und Spielzeit. Mit dem Code <b>canary</b> im Checkout sparst du 3 Prozent, und ein Teil der Bestellung fließt zurück in die Arbeit an Canary. Canary selbst bleibt wie immer kostenlos und lokal.',
     'partner.cta': 'Zum Shop',
@@ -676,7 +662,7 @@ const LANGS = {
     'h.thanks': 'Danke',
     'thanks.intro': 'Canary ist besser geworden, weil Leute ihre Zeit gegeben haben: Streamer, die es neben dem Spiel gezeigt haben, Spieler, die jahrelange Logbestände herausgerückt haben, Tester, die unbequeme Fehler gemeldet haben statt einfach zu deinstallieren. Hinter jedem Namen hier steckt eine Änderung im Werkzeug.',
     'thanks.cta': 'Du hast geholfen und stehst nicht dabei? <a href="https://github.com/Eve-Online-Askend/eve-canary/issues">Melde dich</a>, dann kommst du auf die Liste.',
-    'h.mission': 'Bring Canary deine Missionen bei', 'mission.intro': 'Canary erkennt eine Mission an den Gegnern im Log. Das scheitert bei Missionen, die man ohne einen einzigen Schuss abschliessen kann, und bei Missionen mit voellig generischen Gegnern. Der NPC-Funk im Local ist das fehlende Stueck: er ist je Mission einmalig und sagt sogar, wann eine Mission fertig ist. Fuege deinen hier ein, dann lernt Canary sie.', 'mission.name': 'Missionsname (genau so, wie der Agent sie nennt)', 'mission.lvl': 'Stufe', 'mission.fac': 'Gegner-Fraktion', 'mission.paste': 'Local-Chat hier einfuegen. Alles ausser den NPC-Zeilen wird vor dem Absenden entfernt, Pilotennamen verlassen deinen Browser nie.', 'mission.send': 'Als GitHub-Ticket senden', 'mission.copy': 'Lieber Text kopieren', 'cta.mission': 'Mission melden und Canary beibringen', 'cta.discord': 'Discord beitreten', 'install.copy': 'Kopieren', 'h.changelog': 'Was ist neu', 'cl.loading': 'Versionsverlauf wird geladen …',
+    'cta.mission': 'Mission melden und Canary beibringen', 'cta.discord': 'Discord beitreten', 'install.copy': 'Kopieren', 'h.changelog': 'Was ist neu', 'cl.loading': 'Versionsverlauf wird geladen …',
     r1: 'Windows oder Linux, EVE Online installiert (unter Linux über Steam/Proton oder Wine)',
     r2: 'Python 3, wird unter Windows vom Installer bei Bedarf mitinstalliert',
     r3: 'Im EVE-Client aktiviertes Spielprotokoll, für die Systemanzeige zusätzlich das Chatprotokoll',
@@ -720,7 +706,7 @@ const LANGS = {
     'f7.t': 'Historique',
     'f7.p': '30 jours, total et analyse : meilleure journée, efficacité, temps de jeu, bilan du minerai par valeur. Conservé dans une base locale, même quand EVE a effacé les journaux depuis longtemps.',
     'f8.t': 'Connexion EVE (facultative)',
-    'f8.p': 'Avec la connexion EVE officielle, Canary affiche aussi le vaisseau, le portefeuille, le portrait et la soute. Tout cela est en lecture seule, à une exception près qui se contente d\'ouvrir une fenêtre d\'info dans votre propre client. Sans configuration, révocable à tout moment.',
+    'f8.p': 'Avec la connexion EVE officielle, Canary affiche aussi le vaisseau, le portefeuille, le portrait et la soute. Ces données, il les lit. Sur votre clic, il peut aussi écrire dans votre client : ouvrir une fenêtre de marché ou d\'info, ou définir un itinéraire en points de passage, ce qui remplace l\'ancien. Il ne lance jamais le pilote automatique. Sans configuration, révocable à tout moment.',
     'f9.t': 'Mining Fleet Power',
     'f9.p': 'Un seul chiffre pour le rendement minier de toute votre flotte en m³/min, comme un hashrate, avec un rang de Prospecteur à Rorqual Overlord. Vérifié par ESI via le registre minier d\'EVE, infalsifiable, et partageable en image en un clic.',
     'f10.t': 'Flotte du vaisseau de commandement',
@@ -730,7 +716,7 @@ const LANGS = {
     'f12.t': 'Planetary Industry',
     'f12.p': 'Toutes vos colonies sur tous vos personnages dans une seule vue, triées par ce qu\'il faut réamorcer en premier, avec une alerte avant qu\'un extracteur n\'expire. Montre ce que chaque planète produit (niveau P0 à P4), la valeur en ISK stockée par colonie et l\'image de la planète. Directement depuis l\'ESI, sans tableur.',
     'f13.t': 'Blood Trail',
-    'f13.p': 'Repère les meutes de gankers avant qu\'elles ne vous trouvent. Canary lit le flux public de killmails, regroupe ceux qui tuent ensemble de façon répétée dans vos régions et donne à chaque meute un score, un territoire de chasse et une heure de dernière observation. Si un membre connu d\'une meute apparaît dans votre local, une alerte vocale se déclenche aussitôt, les groupes de gankers connus sont signalés par leur nom. Données publiques uniquement, rien ne quitte votre machine.',
+    'f13.p': 'Repère les meutes de gankers avant qu\'elles ne vous trouvent. Canary lit le flux public de killmails, regroupe ceux qui tuent ensemble de façon répétée dans vos régions et donne à chaque meute un score, un territoire de chasse et une heure de dernière observation. Si un membre connu d\'une meute apparaît dans votre local, une alerte vocale se déclenche aussitôt, les groupes de gankers connus sont signalés par leur nom. Données publiques uniquement : pour cela, Canary interroge killmail.stream, zKillboard et ESI. Désactivé tant que vous ne l\'activez pas.',
     'f14.t': 'Fiche perso',
     'f14.p': 'Une fiche par personnage : portrait, corp, vaisseau et fortune en un coup d\'oeil. À côté, un radar à six axes montre dans quoi ce personnage excelle vraiment, minage, missions, PvP, puissance de combat, comparé à votre personnage le plus fort.',
     'f16.t': 'Conseiller Abyss',
@@ -757,12 +743,12 @@ const LANGS = {
     'mined.intro': 'Les pilotes Canary qui ont activé le partage dans les options signalent une fois par mois dans quelle tranche se situait leur récolte. Aucun chiffre exact, aucun nom, rien sur qui ni où. Les totaux ci-dessous ne comptent que la borne inférieure de chaque tranche, la quantité réelle est donc supérieure, jamais inférieure.',
     'h.privacy': 'Vos données restent chez vous',
     pv1: 'Canary tourne entièrement sur votre machine sur <code>localhost:8765</code>. Il n\'y a ni serveur, ni compte, ni inscription.',
-    pv2: 'Il lit uniquement les fichiers texte que votre client EVE écrit lui-même. Rien n\'est modifié, rien n\'est automatisé, rien n\'est envoyé au jeu.',
+    pv2: 'Du client EVE, Canary lit les journaux texte que celui-ci écrit lui-même, et le presse-papiers si vous activez le scan automatique. Il n\'automatise rien. Il n\'écrit que sur votre clic : dans les fichiers de réglages EVE (copier des réglages entre personnages ou restaurer une sauvegarde, avec sauvegarde préalable, bloqué tant qu\'EVE tourne) et, avec la connexion EVE, dans le client (points de passage et ouverture de fenêtres).',
     pv3: 'Les statistiques vivent dans une base locale à côté du programme. Désinstaller revient à supprimer un dossier.',
-    pv4: 'Les seules requêtes sortantes sont publiques : les prix du marché et, pour le feu tricolore, les noms de pilotes que vous consultez vous-même.',
-    pv5: 'Avec la connexion EVE facultative, vos identifiants restent en local. Canary ne voit jamais votre mot de passe, la connexion se fait sur la page de connexion officielle d\'EVE. Les autorisations demandées sont toutes en lecture seule, sauf une qui se contente d\'ouvrir une fenêtre d\'info dans votre propre client.',
-    pv6: 'Une fois par jour, Canary récupère sur GitHub deux fichiers vides, l\'un nommé d\'après le jour, l\'autre d\'après le mois. Rien n\'est envoyé : aucun identifiant, aucun nom, aucune donnée de jeu. GitHub compte seulement le nombre de fois où ces fichiers ont été servis, et c\'est de là que viennent les nombres d\'installations affichés ici. Désactivable dans les options.',
-    pv7: 'Le partage des récoltes de minerai est un réglage distinct, <b>désactivé par défaut</b>. Activé, Canary récupère une fois par mois un fichier vide de plus dont le nom porte la tranche de taille de la récolte du mois précédent. Là encore rien n\'est envoyé : aucun chiffre exact, aucun identifiant, aucun nom, aucun personnage, aucun lieu. Seul l\'ordre de grandeur est révélé, et il alimente le total commun de cette page.',
+    pv4: 'Voici ce qui sort (et comme pour toute requête sur Internet, le destinataire voit votre adresse IP) :<ul><li><b>GitHub :</b> vérification et téléchargement des mises à jour, fichiers de données manquants, liste des groupes de gankers et fichiers de comptage décrits plus bas.</li><li><b>EVE ESI (CCP) :</b> état du serveur, dangerosité des systèmes, bourse aux jobs, prix du marché, noms de systèmes et d\'objets, et noms de pilotes à consulter (attaquants, personnes qui parlent en local, listes scannées, vos propres personnages). Avec la connexion EVE, aussi les données de vos personnages.</li><li><b>zKillboard :</b> identifiants de pilotes pour le feu tricolore ; avec Blood Trail activé, les kills de vos régions.</li><li><b>killmail.stream :</b> seulement avec Blood Trail activé, avec un identifiant de file aléatoire.</li><li><b>market.fuzzwork.co.uk :</b> identifiants d\'objets et région, pour les prix.</li><li><b>images.evetech.net :</b> votre navigateur charge portraits, logos et icônes par leur identifiant.</li></ul>',
+    pv5: 'Avec la connexion EVE facultative, vos identifiants restent en local. Canary ne voit jamais votre mot de passe, la connexion se fait sur la page officielle d\'EVE. Avec toutes les autorisations sauf deux, Canary ne fait que lire. Les deux exceptions n\'agissent que sur votre clic : ouvrir une fenêtre de marché ou d\'info, et écrire des points de passage dans l\'itinéraire de votre personnage, ce qui remplace l\'ancien.',
+    pv6: 'Canary récupère sur GitHub un fichier vide une fois par jour, nommé d\'après le jour, et un une fois par mois, nommé d\'après le mois. Rien n\'est envoyé : aucun identifiant, aucun nom, aucune donnée de jeu. GitHub compte seulement le nombre de fois où ces fichiers ont été servis, et c\'est de là que viennent les nombres d\'installations affichés ici. Désactivable dans les options.',
+    pv7: 'Le partage des récoltes de minerai et celui des chiffres de combat sont deux réglages distincts, <b>désactivés par défaut</b>. Si l\'un est activé, Canary récupère une fois par mois d\'autres fichiers vides dont le nom porte la tranche de taille du mois précédent. Là encore rien n\'est envoyé : aucun chiffre exact, aucun identifiant, aucun nom, aucun personnage, aucun lieu. Seul l\'ordre de grandeur est révélé, et il alimente les totaux communs de cette page.',
     'h.trouble': 'En cas de problème',
     'trouble.p': 'Canary signale les problèmes avec un code court. Il apparaît dans la fenêtre de console et dans les options sous « System &amp; Data ». Vous y trouverez le bouton <b>🩺 Copy diagnostics</b>, qui place un rapport dans le presse-papiers que vous pouvez transmettre directement. Le rapport ne contient aucun nom de personnage ni identifiant.',
     'th.code': 'Code', 'th.meaning': 'Signification',
@@ -772,7 +758,7 @@ const LANGS = {
     e4: 'Erreur interne. Merci de la signaler.',
     'trouble.more': 'La liste complète se trouve dans le <a href="https://github.com/Eve-Online-Askend/eve-canary/blob/main/README_INSTALL.md">guide d\'installation</a>.',
     'h.req': 'Prérequis',
-    'h.downloads': 'Téléchargements', 'dl.loading': 'Chargement des téléchargements …',
+    'h.downloads': 'Téléchargements',
     'partner.t': 'EVE Canary est désormais partenaire de Markee Dragon',
     'partner.p': 'Boutique officielle EVE Online pour le PLEX, Omega et le temps de jeu. Avec le code <b>canary</b> au paiement, vous économisez 3 pour cent, et une partie de la commande revient au travail sur Canary. Canary lui-même reste gratuit et local, comme toujours.',
     'partner.cta': 'Vers la boutique',
@@ -781,7 +767,7 @@ const LANGS = {
     'h.thanks': 'Merci',
     'thanks.intro': 'Canary s\'est amélioré parce que des gens ont donné de leur temps : des streameurs qui l\'ont montré à côté du jeu, des joueurs qui ont confié des années de logs, des testeurs qui ont signalé les bugs gênants au lieu de simplement désinstaller. Derrière chaque nom ici se cache un changement dans l\'outil.',
     'thanks.cta': 'Vous avez aidé et vous n\'êtes pas dans la liste ? <a href="https://github.com/Eve-Online-Askend/eve-canary/issues">Écrivez-moi</a> et vous y serez.',
-    'h.mission': 'Apprends tes missions à Canary', 'mission.intro': 'Canary reconnaît une mission grâce aux ennemis du journal. Cela échoue pour les missions terminables sans tirer, et pour celles aux ennemis génériques. Le dialogue PNJ dans local est la pièce manquante. Colle le tien ici.', 'mission.name': 'Nom de la mission', 'mission.lvl': 'Niveau', 'mission.fac': 'Faction ennemie', 'mission.paste': 'Colle ton chat local ici. Tout sauf les lignes PNJ est supprimé avant envoi, les noms de pilotes ne quittent jamais ton navigateur.', 'mission.send': 'Envoyer comme ticket GitHub', 'mission.copy': 'Copier le texte', 'cta.mission': 'Signaler une mission', 'cta.discord': 'Rejoindre le Discord', 'install.copy': 'Copier', 'h.changelog': 'Nouveautés', 'cl.loading': 'Chargement de l\'historique …',
+    'cta.mission': 'Signaler une mission', 'cta.discord': 'Rejoindre le Discord', 'install.copy': 'Copier', 'h.changelog': 'Nouveautés', 'cl.loading': 'Chargement de l\'historique …',
     r1: 'Windows ou Linux avec EVE Online installé (sous Linux via Steam/Proton ou Wine)',
     r2: 'Python 3, installé automatiquement par l\'installateur Windows s\'il manque',
     r3: 'Journalisation activée dans le client EVE, plus la journalisation du chat pour l\'affichage du système',
@@ -825,7 +811,7 @@ const LANGS = {
     'f7.t': 'История',
     'f7.p': '30 дней, всё время и анализ: лучший день, эффективность, время в игре, баланс руды по стоимости. Хранится в локальной базе, даже если EVE давно удалила логи.',
     'f8.t': 'Вход через EVE (по желанию)',
-    'f8.p': 'С официальным входом EVE Canary дополнительно показывает корабль, кошелёк, портрет и трюм. Всё это только для чтения, единственное исключение открывает информационное окно в вашем собственном клиенте, для удобства. Без настройки, доступ отзывается в любой момент.',
+    'f8.p': 'С официальным входом EVE Canary дополнительно показывает корабль, кошелёк, портрет и трюм. Эти данные он читает. По вашему щелчку он может и записывать в ваш клиент: открыть окно рынка или информации либо задать маршрут путевыми точками, что заменяет прежний маршрут. Автопилот он никогда не запускает. Без настройки, доступ отзывается в любой момент.',
     'f9.t': 'Mining Fleet Power',
     'f9.p': 'Единое число для добывающей мощи всего вашего флота в м³/мин, как хешрейт, с рангом от старателя до Rorqual Overlord. Проверено через ESI по журналу добычи EVE, подделать нельзя, и делится картинкой в один клик.',
     'f10.t': 'Флот командного корабля',
@@ -835,7 +821,7 @@ const LANGS = {
     'f12.t': 'Planetary Industry',
     'f12.p': 'Все ваши колонии по всем персонажам в одном виде, отсортированные по тому, что нужно перезарядить первым, с оповещением до истечения экстрактора. Показывает, что производит каждая планета (уровень от P0 до P4), хранимую стоимость в ISK по колонии и изображение планеты. Прямо из ESI, без таблиц.',
     'f13.t': 'Blood Trail',
-    'f13.p': 'Обнаруживает банды ганкеров до того, как они найдут вас. Canary читает открытый поток килмейлов, группирует тех, кто регулярно убивает вместе в ваших регионах, и присваивает каждой банде счёт, охотничью территорию и время последнего появления. Если известный участник банды появляется в вашем Local, срабатывает мгновенное голосовое предупреждение, известные группы ганкеров помечаются по названию. Только открытые данные, ничего не покидает ваш компьютер.',
+    'f13.p': 'Обнаруживает банды ганкеров до того, как они найдут вас. Canary читает открытый поток килмейлов, группирует тех, кто регулярно убивает вместе в ваших регионах, и присваивает каждой банде счёт, охотничью территорию и время последнего появления. Если известный участник банды появляется в вашем Local, срабатывает мгновенное голосовое предупреждение, известные группы ганкеров помечаются по названию. Только открытые данные: для этого Canary обращается к killmail.stream, zKillboard и ESI. Выключено, пока вы сами не включите.',
     'f14.t': 'Профиль',
     'f14.p': 'Профиль для каждого персонажа: портрет, корпорация, корабль и состояние с первого взгляда. Рядом радар из шести осей показывает, в чём этот персонаж действительно силён: добыча, миссии, PvP, боевая мощь, относительно вашего самого сильного персонажа.',
     'f16.t': 'Советник по Abyss',
@@ -862,12 +848,12 @@ const LANGS = {
     'mined.intro': 'Пилоты Canary, включившие обмен в настройках, раз в месяц сообщают, в какой диапазон попала их добыча. Ни точных чисел, ни имён, ничего о том, кто и где. Итоги ниже считают только нижнюю границу каждого диапазона, поэтому реальный объём выше, а не ниже.',
     'h.privacy': 'Ваши данные остаются у вас',
     pv1: 'Canary работает целиком на вашем компьютере по адресу <code>localhost:8765</code>. Нет ни сервера, ни учётной записи, ни регистрации.',
-    pv2: 'Он читает только текстовые файлы, которые пишет сам клиент EVE. Ничего не изменяется, ничего не автоматизируется, в игру ничего не отправляется.',
+    pv2: 'Из клиента EVE Canary читает текстовые логи, которые тот пишет сам, а при включённом автосканировании также буфер обмена. Он ничего не автоматизирует. Запись происходит только по вашему щелчку: в файлы настроек EVE (копирование настроек между персонажами или восстановление копии, сначала создаётся резервная копия, при запущенной EVE заблокировано) и, при входе EVE, в клиент (путевые точки и открытие окон).',
     pv3: 'Статистика хранится в локальной базе рядом с программой. Удаление сводится к удалению папки.',
-    pv4: 'Наружу уходят только открытые запросы: рыночные цены и, для светофора угроз, имена пилотов, которые вы проверяете сами.',
-    pv5: 'При необязательном входе EVE ваши данные остаются локальными. Canary никогда не видит ваш пароль, вход проходит на официальной странице входа EVE. Все запрашиваемые права только для чтения, кроме одного, которое лишь открывает информационное окно в вашем собственном клиенте.',
-    pv6: 'Раз в день Canary скачивает с GitHub два пустых файла: один назван по дню, другой по месяцу. Ничего не отправляется: ни идентификатора, ни имени, ни игровых данных. GitHub считает лишь, сколько раз эти файлы были выданы, отсюда и берутся числа установок на этой странице. Отключается в настройках.',
-    pv7: 'Публикация добычи руды это отдельный переключатель, <b>по умолчанию выключенный</b>. Если он включён, Canary раз в месяц скачивает ещё один пустой файл, в имени которого стоит диапазон объёма добычи за прошлый месяц. И здесь ничего не отправляется: ни точного числа, ни идентификатора, ни имён, ни персонажей, ни мест. Раскрывается только порядок величины, из него и складывается общий итог на этой странице.',
+    pv4: 'Вот что уходит наружу (и, как при любом запросе в интернете, получатель видит ваш IP-адрес):<ul><li><b>GitHub:</b> проверка и загрузка обновлений, недостающие файлы данных, список групп ганкеров и счётные файлы, описанные ниже.</li><li><b>EVE ESI (CCP):</b> статус сервера, опасность систем, биржа заказов, рыночные цены, названия систем и предметов, а также имена пилотов для проверки (нападающие, говорящие в Local, отсканированные списки, ваши персонажи). При входе EVE также данные ваших персонажей.</li><li><b>zKillboard:</b> ID пилотов для светофора угроз; при включённом Blood Trail убийства в ваших регионах.</li><li><b>killmail.stream:</b> только при включённом Blood Trail, со случайным идентификатором очереди.</li><li><b>market.fuzzwork.co.uk:</b> ID предметов и регион, для цен.</li><li><b>images.evetech.net:</b> ваш браузер загружает портреты, логотипы и значки по их ID.</li></ul>',
+    pv5: 'При необязательном входе EVE ваши данные для входа остаются локальными. Canary никогда не видит ваш пароль, вход проходит на официальной странице EVE. Со всеми правами, кроме двух, Canary только читает. Два исключения срабатывают только по вашему щелчку: открыть окно рынка или информации и записать путевые точки в маршрут персонажа, что заменяет прежний маршрут.',
+    pv6: 'Canary скачивает с GitHub пустой файл раз в день, названный по дню, и ещё один раз в месяц, названный по месяцу. Ничего не отправляется: ни идентификатора, ни имени, ни игровых данных. GitHub считает лишь, сколько раз эти файлы были выданы, отсюда и берутся числа установок на этой странице. Отключается в настройках.',
+    pv7: 'Публикация добычи руды и боевых показателей это два отдельных переключателя, оба <b>по умолчанию выключены</b>. Если один включён, Canary раз в месяц скачивает ещё пустые файлы, в именах которых стоит диапазон за прошлый месяц. И здесь ничего не отправляется: ни точного числа, ни идентификатора, ни имён, ни персонажей, ни мест. Раскрывается только порядок величины, из него и складываются общие итоги на этой странице.',
     'h.trouble': 'Если что-то пошло не так',
     'trouble.p': 'Canary сообщает о проблемах коротким кодом. Он появляется в окне консоли и в настройках в разделе «System &amp; Data». Там есть кнопка <b>🩺 Copy diagnostics</b>, которая копирует отчёт в буфер обмена, и его можно сразу переслать. В отчёте нет ни имён персонажей, ни учётных данных.',
     'th.code': 'Код', 'th.meaning': 'Значение',
@@ -877,7 +863,7 @@ const LANGS = {
     e4: 'Внутренняя ошибка. Пожалуйста, сообщите о ней.',
     'trouble.more': 'Полный список есть в <a href="https://github.com/Eve-Online-Askend/eve-canary/blob/main/README_INSTALL.md">руководстве по установке</a>.',
     'h.req': 'Требования',
-    'h.downloads': 'Загрузки', 'dl.loading': 'Загрузка чисел …',
+    'h.downloads': 'Загрузки',
     'partner.t': 'EVE Canary теперь партнёр Markee Dragon',
     'partner.p': 'Официальный магазин EVE Online: PLEX, Omega и игровое время. С кодом <b>canary</b> при оформлении заказа вы экономите 3 процента, а часть суммы возвращается в работу над Canary. Сам Canary, как и прежде, остаётся бесплатным и локальным.',
     'partner.cta': 'В магазин',
@@ -886,7 +872,7 @@ const LANGS = {
     'h.thanks': 'Спасибо',
     'thanks.intro': 'Canary стал лучше, потому что люди тратили своё время: стримеры показывали его рядом с игрой, игроки передавали логи за годы, тестировщики сообщали о неудобных ошибках вместо того, чтобы просто удалить программу. За каждым именем здесь стоит изменение в инструменте.',
     'thanks.cta': 'Помогли, но вас тут нет? <a href="https://github.com/Eve-Online-Askend/eve-canary/issues">Напишите</a>, и вы попадёте в список.',
-    'h.mission': 'Научите Canary своим миссиям', 'mission.intro': 'Canary распознаёт миссию по врагам в логе. Это не работает для миссий без боя и для миссий с обычными врагами. Реплики NPC в локале решают проблему. Вставьте свои здесь.', 'mission.name': 'Название миссии', 'mission.lvl': 'Уровень', 'mission.fac': 'Фракция врага', 'mission.paste': 'Вставьте локальный чат. Всё кроме строк NPC удаляется до отправки, имена пилотов не покидают браузер.', 'mission.send': 'Отправить как тикет GitHub', 'mission.copy': 'Скопировать текст', 'cta.mission': 'Сообщить о миссии', 'cta.discord': 'Присоединиться к Discord', 'install.copy': 'Скопировать', 'h.changelog': 'Что нового', 'cl.loading': 'Загрузка истории версий …',
+    'cta.mission': 'Сообщить о миссии', 'cta.discord': 'Присоединиться к Discord', 'install.copy': 'Скопировать', 'h.changelog': 'Что нового', 'cl.loading': 'Загрузка истории версий …',
     r1: 'Windows или Linux с установленной EVE Online (на Linux через Steam/Proton или Wine)',
     r2: 'Python 3, установщик для Windows ставит его сам, если он отсутствует',
     r3: 'Включённое ведение журнала в клиенте EVE, а также журнал чата для отображения системы',
