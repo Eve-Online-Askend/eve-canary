@@ -6,6 +6,7 @@
  "_schwellen": "Verglichen wird mit Jaccard-Ähnlichkeit. Es braucht mindestens 4 gemeinsame Gegnertypen UND 65 Prozent Ähnlichkeit, siehe FP_MIN_GEMEINSAM und FP_MIN_AEHNLICH in eve_dashboard.py. Die Genauigkeit ist auf 88 gedeckelt, damit ein eindeutiger Gegnername oder Funk immer vorgeht.",
  "_aufnahme": "Nur mit Beleg. Vor der Aufnahme prüfen, ob die Vorlage einen bereits erkannten Lauf umbenennen würde. Eine Fehlerkennung ist schlimmer als keine Erkennung.",
  "vorlagen": [
+  {"m": "Attack of the Drones", "g": ["alvus ruler", "atomizer alvum", "bomber alvum", "crippler alvatis", "defeater alvatis", "dismantler alvior", "enforcer alvatis", "marauder alvior", "siege alvatis", "strain decimator alvi", "strain infester alvi", "supreme alvus parasite"], "n": 1, "q": "Meldung über das Formular, GitHub Issue 15, 19.09.2026"},
   {
    "m": "Enemies Abound (1 of 5)",
    "g": [

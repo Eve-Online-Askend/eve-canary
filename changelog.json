@@ -1,5 +1,29 @@
 [
  {
+  "v": "3.5.5",
+  "d": "2026-12-27",
+  "de": [
+   "Die englische Oberfläche ist jetzt durchgehend englisch: Dialoge, Warnungen, Mouseover, Infokästen, Optionen und Meldungen.",
+   "Das OBS-Overlay gibt es auch auf Englisch. Schon eingerichtete Quellen bleiben unverändert.",
+   "Deutsche Texte mit echten Umlauten.",
+   "Ein Update am Log-Parser löscht keinen Verlauf mehr, den es nicht neu berechnen kann. Vorher legt Canary eine Sicherung an.",
+   "Missionsbelohnungen verschwinden nicht mehr, wenn kurz danach ein Gürtelkampf kam.",
+   "Die Kampf-Bilanz zählt Salvage mit.",
+   "Die Erz-Bilanz zeigt alle Sorten.",
+   "Die Mission „Attack of the Drones“ wird auch in einer weiteren Zusammenstellung erkannt."
+  ],
+  "en": [
+   "The English interface is now English throughout: dialogs, warnings, tooltips, info boxes, options and messages.",
+   "The OBS overlay is available in English. Sources you already set up stay as they are.",
+   "German texts now use proper umlauts.",
+   "A log parser update no longer deletes history it cannot recalculate. Canary makes a backup first.",
+   "Mission rewards no longer disappear when a belt fight followed shortly after.",
+   "The combat summary now includes salvage.",
+   "The ore summary shows all ore types.",
+   "The mission “Attack of the Drones” is also recognised with another enemy mix."
+  ]
+ },
+ {
   "v": "3.5.4",
   "d": "2026-12-27",
   "de": [

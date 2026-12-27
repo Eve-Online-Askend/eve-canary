@@ -27,7 +27,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "3.5.4"
+VERSION = "3.5.5"
 
 # Das Canary-Logo als eingebettetes Bild. Bewusst in der Datei und nicht
 # als Extra-Datei: Canary ist EIN Python-Skript, und der Ladebildschirm
@@ -74,29 +74,29 @@ BACKUP_DIR = APP_DIR / "backups"
 ERROR_HELP = {
     "CN-LOG-01": "Kein Log-Ordner eingestellt",
     "CN-LOG-02": "Log-Ordner existiert nicht",
-    "CN-LOG-03": "Log-Ordner enthaelt keine Gamelogs",
+    "CN-LOG-03": "Log-Ordner enthält keine Gamelogs",
     "CN-LOG-04": "Logdatei nicht lesbar (Rechte/Sperre)",
     "CN-LOG-05": "Fehler beim Einlesen der Logs",
-    "CN-CHAT-01": "Chatlogs nicht lesbar (Systemanzeige faellt aus)",
-    "CN-CHAT-02": "NPC-Funk aus aelteren Chatlogs nicht lesbar (Missionserkennung eingeschraenkt)",
+    "CN-CHAT-01": "Chatlogs nicht lesbar (Systemanzeige fällt aus)",
+    "CN-CHAT-02": "NPC-Funk aus älteren Chatlogs nicht lesbar (Missionserkennung eingeschränkt)",
     "CN-DB-01": "Datenbankfehler",
-    "CN-DB-02": "Einsatz mit unmoeglicher Dauer verworfen",
-    "CN-DB-03": "Einsatz umschloss mehrere Abyss-Durchgaenge, verworfen",
-    "CN-DB-04": "Spalte liess sich nicht anlegen, beim naechsten Start wird es erneut versucht",
+    "CN-DB-02": "Einsatz mit unmöglicher Dauer verworfen",
+    "CN-DB-03": "Einsatz umschloss mehrere Abyss-Durchgänge, verworfen",
+    "CN-DB-04": "Spalte ließ sich nicht anlegen, beim nächsten Start wird es erneut versucht",
     "CN-NET-01": "Marktpreise nicht abrufbar",
     "CN-NET-02": "EVE-Serverstatus nicht abrufbar",
     "CN-NET-03": "System-Gefahrenlage nicht abrufbar",
     "CN-NET-04": "Freelance-Jobs nicht abrufbar",
-    "CN-NET-05": "Abruf von GitHub fehlgeschlagen (Zaehlmarke, Statistik, Gank-Liste)",
+    "CN-NET-05": "Abruf von GitHub fehlgeschlagen (Zählmarke, Statistik, Gank-Liste)",
     "CN-ESI-01": "ESI-Abfrage fehlgeschlagen",
     "CN-INTEL-01": "Bedrohungs-Abfrage fehlgeschlagen",
     "CN-CLIP-01": "Zwischenablage nicht lesbar",
     "CN-UPD-01": "Update fehlgeschlagen",
-    "CN-DATA-01": "Datendatei fehlt oder ist unbrauchbar und liess sich nicht nachladen",
+    "CN-DATA-01": "Datendatei fehlt oder ist unbrauchbar und ließ sich nicht nachladen",
     "CN-SET-01": "EVE-Einstellungen nicht lesbar oder nicht gefunden",
     "CN-SET-02": "EVE-Einstellungen nicht schreibbar",
     "CN-CFG-01": "Einstellungen nicht speicherbar",
-    "CN-CFG-02": "config.json war nicht lesbar, Canary laeuft mit Vorgaben",
+    "CN-CFG-02": "config.json war nicht lesbar, Canary läuft mit Vorgaben",
     "CN-SRV-01": "Interner Serverfehler",
     "CN-SRV-02": "IPv6-Lauscher nicht startbar (localhost bleibt langsam, dann 127.0.0.1 nutzen)",
 }
@@ -1943,7 +1943,7 @@ def load_config():
             except OSError:
                 CONFIG_GESPERRT = True
                 log_error("CN-CFG-02", "load_config",
-                          f"{e} (keine Kopie moeglich, es wird nichts gespeichert)")
+                          f"{e} (keine Kopie möglich, es wird nichts gespeichert)")
     if not cfg.get("log_dir"):
         d = find_log_dir()
         cfg["log_dir"] = str(d) if d else ""
@@ -1981,7 +1981,7 @@ def save_config(cfg=None):
                 time.sleep(0.02)
         if data is None:
             log_error("CN-CFG-01", "save_config",
-                      "Serialisierung fehlgeschlagen (nebenlaeufige Mutation)")
+                      "Serialisierung fehlgeschlagen (nebenläufige Mutation)")
             return
         try:
             tmp = CONFIG_PATH.with_suffix(".tmp")
@@ -2188,7 +2188,7 @@ try:
                       "AND (loot_text IS NULL OR TRIM(loot_text)='')").rowcount
     DB.commit()
     if _weg:
-        print(f"{_weg} Einsatz/Einsaetze mit unmoeglicher Dauer entfernt")
+        print(f"{_weg} Einsatz/Einsätze mit unmöglicher Dauer entfernt")
 except sqlite3.OperationalError:
     pass
 # v2.28: Topf-Verlauf der Freelance-Jobs. Jede Abfrage legt den Reststand je
@@ -2592,7 +2592,7 @@ def munition_aus_kristallen():
         DB.commit()
     meta_set("kristall_munition_weg", "1")
     if weg:
-        print(f"Aufgeraeumt: {weg} Eintraege waren Laser-Munition, "
+        print(f"Aufgeräumt: {weg} Einträge waren Laser-Munition, "
               "kein Mining-Kristall.")
 
 
@@ -2669,7 +2669,7 @@ def abyss_bloecke_aufraeumen():
             with DB_LOCK:
                 DB.executemany("DELETE FROM missions WHERE mid=?", [(x,) for x in weg])
                 DB.commit()
-            print(f"Aufgeraeumt: {len(weg)} Einsatz-Block(s) entfernt, die mehrere "
+            print(f"Aufgeräumt: {len(weg)} Einsatz-Block(s) entfernt, die mehrere "
                   "Abyss-Durchgaenge umschlossen.", flush=True)
         # Erst NACH dem Durchlauf merken. Bricht er mit einer Ausnahme ab,
         # bleibt die Marke ungesetzt und der naechste Start versucht es
@@ -2687,8 +2687,40 @@ def rebuild_if_needed():
     erfasst, ohne Doppelzaehlung (daily startet leer). Baseline bleibt erhalten."""
     if meta_get("parse_ver") == PARSE_VER:
         return
+    # Ab welchem Tag je Charakter noch Logs da sind. Nur ab dort laesst sich
+    # neu rechnen, alles davor waere nach dem Loeschen fuer immer weg.
+    ab = {}
+    d = ingest.log_dir()
+    if d and d.exists():
+        for p in d.glob("*.txt"):
+            m = CHAR_FILE_RE.match(p.name)
+            if not m:
+                continue
+            if (CONFIG.get("mode") == "fresh"
+                    and p.stat().st_mtime < float(CONFIG.get("install_ts") or 0)):
+                continue            # wird nicht gelesen, also nicht loeschen
+            tag = f"{p.name[:4]}-{p.name[4:6]}-{p.name[6:8]}"
+            ab[m.group(1)] = min(tag, ab.get(m.group(1), tag))
     with DB_LOCK:
-        DB.execute("DELETE FROM daily")
+        vorhanden = DB.execute("SELECT 1 FROM daily LIMIT 1").fetchone()
+    if vorhanden:
+        if not ab:
+            return                  # Ordner fehlt gerade: beim naechsten Start
+        try:
+            # Eigener Name, damit die normale Rotation sie nicht wegraeumt.
+            BACKUP_DIR.mkdir(exist_ok=True)
+            with DB_LOCK:
+                DB.commit()
+                DB.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+                shutil.copy2(DB_PATH, BACKUP_DIR / f"vor_rebuild_{PARSE_VER}.db")
+        except Exception as e:
+            log_error("CN-DB-01", "rebuild: Sicherung", e)
+            return                  # ohne Sicherung wird nichts geloescht
+    with DB_LOCK:
+        # "lost" (entgangene ISK) entsteht nur live und bleibt deshalb stehen.
+        for cid, tag in ab.items():
+            DB.execute("DELETE FROM daily WHERE char_id=? AND day>=? "
+                       "AND kind!='lost'", (cid, tag))
         DB.execute("DELETE FROM files")
         # Die Baseline-Offsets MUESSEN mit weg. Sie sind ein Abbild der
         # Tageswerte zum Zeitpunkt des Zuruecksetzens, und nach einem
@@ -2698,7 +2730,9 @@ def rebuild_if_needed():
         # Uhrzeit des Zuruecksetzens bleiben stehen, und der Ingest baut die
         # Offsets beim Neu-Einlesen aus den Logs wieder auf: jedes Ereignis,
         # das VOR dem Zuruecksetzen liegt, landet dort. Beim Audit gefunden.
-        DB.execute("DELETE FROM baseline_offsets")
+        for cid, tag in ab.items():
+            DB.execute("DELETE FROM baseline_offsets WHERE char_id=? AND day>=? "
+                       "AND kind!='lost'", (cid, tag))
         DB.execute("INSERT OR REPLACE INTO meta VALUES('parse_ver', ?)", (PARSE_VER,))
         DB.commit()
     print("Parser aktualisiert: Logs werden einmalig neu eingelesen …")
@@ -2773,14 +2807,14 @@ def _spannt_abyss(m):
         if ein is None or raus is None:
             continue
         if a <= ein + 60 and b >= raus - 60 and (raus - ein) < (b - a) - 60:
-            return ("Einsatz umschliesst einen ganzen Abyss-Durchgang "
+            return ("Einsatz umschließt einen ganzen Abyss-Durchgang "
                     f"({int(raus - ein)} s in {int(b - a)} s), nicht gespeichert")
     if (b - a) > ABYSS_MAX_S:
         try:
             enemies = m.get("enemies") or []
             if ist_abyss(m.get("system") or "", enemies):
-                return (f"Abyss-Einsatz ueber {int((b - a) / 60)} min, laenger als "
-                        "im Spiel moeglich, nicht gespeichert")
+                return (f"Abyss-Einsatz über {int((b - a) / 60)} min, länger als "
+                        "im Spiel möglich, nicht gespeichert")
         except Exception:
             pass
     return None
@@ -3133,7 +3167,7 @@ def auto_update_pruefen():
         # Der Neustart kommt eine Sekunde spaeter, der Hinweis geht also nur
         # noch raus, wenn gerade jemand hinsieht. Wichtiger ist die Konsole:
         # dort steht hinterher, warum sich die Version geaendert hat.
-        print(f"Automatisches Update auf {ziel} installiert, Neustart laeuft.")
+        print(f"Automatisches Update auf {ziel} installiert, Neustart läuft.")
         try:
             alerts.push("update", "Canary",
                         f"Automatisches Update auf {ziel}. Canary startet neu.")
@@ -3576,7 +3610,7 @@ def pruefe_daten():
         kaputt.append(name)
     DATEN_STATUS["geprueft"] = True
     if not kaputt:
-        print("Selbstpruefung: alle Datendateien vollstaendig.", flush=True)
+        print("Selbstprüfung: alle Datendateien vollständig.", flush=True)
         return
 
     base = (CONFIG.get("update_url") or "").rstrip("/")
@@ -3618,7 +3652,7 @@ def pruefe_daten():
             continue
         daten_uebernehmen(name)
         DATEN_STATUS["repariert"].append(name)
-        print(f"Selbstpruefung: {name} fehlte und wurde nachgeladen.", flush=True)
+        print(f"Selbstprüfung: {name} fehlte und wurde nachgeladen.", flush=True)
 
 
 def check_update():
@@ -3646,7 +3680,46 @@ NOTFALL_KNOPF = (
     "font-weight:700;cursor:pointer")
 
 
-def notfall_banner():
+def seite_englisch(headers):
+    """Sprache fuer die Seiten, die ohne Skript auskommen muessen (Login,
+    Reparatur). Erst der Cookie, den die Oberflaeche setzt, sonst die
+    Browsersprache. Ohne beides bleibt es Deutsch."""
+    cookie = headers.get("Cookie") or ""
+    m = re.search(r"(?:^|;)\s*uiLang=(de|en)\b", cookie)
+    if m:
+        return m.group(1) == "en"
+    sprache = (headers.get("Accept-Language") or "").strip().lower()
+    return bool(sprache) and not sprache.startswith("de")
+
+
+def meldung_englisch(text):
+    """Die Server-Meldungen, die auf diesen Seiten landen, auf Englisch."""
+    text = str(text or "")
+    fest = {
+        "Keine Update-Quelle konfiguriert (Optionen -> update_url).":
+            "No update source configured (Options -> update_url).",
+        "Bereits aktuell.": "Already up to date.",
+        "Die neue Version war fehlerhaft. Update abgebrochen, es wurde nichts geändert.":
+            "The new version was faulty. Update cancelled, nothing was changed.",
+        "Die Login-Anfrage ist abgelaufen. Bitte starte den Login noch einmal.":
+            "The login request expired. Please start the login again.",
+    }
+    if text in fest:
+        return fest[text]
+    for muster, neu in (
+            (r"Update-Server nicht erreichbar: (.*)", r"Update server not reachable: \1"),
+            (r"Download fehlgeschlagen: (.*)", r"Download failed: \1"),
+            (r"Update konnte nicht angewendet werden \((.*)\)\. Vorheriger Stand wurde wiederhergestellt\.",
+             r"The update could not be applied (\1). The previous version was restored."),
+            (r"Update auf (.*) installiert\. Neustart läuft, die Seite lädt gleich neu\.",
+             r"Update to \1 installed. Restarting."),
+            (r"Token-Tausch fehlgeschlagen: (.*)", r"Token exchange failed: \1")):
+        if re.fullmatch(muster, text, re.S):
+            return re.sub(muster, neu, text, count=1, flags=re.S)
+    return text
+
+
+def notfall_banner(en=False):
     """Update-Hinweis, den PYTHON in die Seite schreibt, nicht das Skript.
 
     Der Grund steht in der Versionsgeschichte zu 1.96.0: ein einziger
@@ -3666,18 +3739,23 @@ def notfall_banner():
     if not UPDATE_INFO.get("available"):
         return ""
     neu = html_escape(str(UPDATE_INFO.get("latest") or "?"))
+    t = (lambda de, eng: eng if en else de)
     return (
         '<form method="post" action="/reparieren" '
         'style="margin:0;padding:9px 14px;background:#e8c645;color:#101418;'
         'font:600 13px/1.4 \'Segoe UI\',system-ui,sans-serif;display:flex;'
         'gap:12px;align-items:center;flex-wrap:wrap">'
-        '<span>Neue Version <b>' + neu + '</b> verfuegbar '
-        '(installiert: ' + html_escape(VERSION) + ').</span>'
+        '<span>' + t('Neue Version', 'New version') + ' <b>' + neu + '</b> '
+        + t('verfügbar (installiert: ', 'available (installed: ')
+        + html_escape(VERSION) + ').</span>'
         '<button type="submit" style="padding:5px 14px;border:0;border-radius:7px;'
         'background:#101418;color:#e8c645;font:inherit;cursor:pointer">'
-        'Jetzt aktualisieren</button>'
-        '<span style="opacity:.75;font-weight:400">Dieser Hinweis kommt vom '
-        'Server und funktioniert auch, wenn die Oberflaeche streikt.</span>'
+        + t('Jetzt aktualisieren', 'Update now') + '</button>'
+        '<span style="opacity:.75;font-weight:400">'
+        + t('Dieser Hinweis kommt vom Server und funktioniert auch, wenn die '
+            'Oberfläche streikt.',
+            'This notice comes from the server and works even if the interface '
+            'fails.') + '</span>'
         '</form>')
 
 
@@ -3686,9 +3764,11 @@ def html_escape(t):
             .replace(">", "&gt;").replace('"', "&quot;"))
 
 
-def notfall_seite(inhalt):
-    return ("<!DOCTYPE html><html lang=\"de\"><head><meta charset=\"utf-8\">"
-            "<title>EVE Canary reparieren</title></head>"
+def notfall_seite(inhalt, en=False):
+    return ("<!DOCTYPE html><html lang=\"" + ("en" if en else "de") + "\">"
+            "<head><meta charset=\"utf-8\"><title>"
+            + ("Repair EVE Canary" if en else "EVE Canary reparieren")
+            + "</title></head>"
             "<body style=\"" + NOTFALL_CSS + "\">"
             "<img src=\"" + LOGO_DATA_URI + "\" alt=\"EVE Canary\" width=\"72\" "
             "height=\"72\" style=\"display:block;margin:0 auto 6px\">"
@@ -5456,7 +5536,7 @@ class Ingest(threading.Thread):
             if ev["key"] == "flagged":
                 alerts.push("fahndung", cname,
                             f"{cname}: Mit Kampf-Markierung unterwegs, du bist "
-                            "hier fuer andere frei angreifbar!")
+                            "hier für andere frei angreifbar!")
             elif (ev["key"] == "facpolice"
                   and (ev.get("wer") or "").lower() == (cname or "").lower()):
                 alerts.push("fahndung", cname,
@@ -6111,7 +6191,7 @@ def erz_aus_jobtext(name, beschreibung=""):
         return basen
     text = name or ""
     if "compressed" in text.lower():
-        return None, "Lieferauftrag fuer komprimiertes Erz"
+        return None, "Lieferauftrag für komprimiertes Erz"
     basen = suche(text)
     if not basen:
         # Mineral-Lieferauftraege ("(M) Pyerite") sind KEIN Abbau: geliefert
@@ -6136,7 +6216,7 @@ def erz_aus_jobtext(name, beschreibung=""):
         # deshalb hier gegen die EXAKTEN Schluessel pruefen.
         if variante in set(ORE_TYPES.keys()):
             return variante, None
-        return None, "unbekannte Stufe %s fuer %s" % (stufe, basis)
+        return None, "unbekannte Stufe %s für %s" % (stufe, basis)
     return basis, None
 
 
@@ -6309,7 +6389,7 @@ def wegpunkt_lesen(x, name2id, schoen):
     if isinstance(x, str):
         x = {"sys": x}
     if not isinstance(x, dict):
-        return None, "Ungueltiger Wegpunkt."
+        return None, "Ungültiger Wegpunkt."
     sysname = str(x.get("sys") or "").strip()
     if sysname.lower() not in name2id:
         return None, "Unbekanntes System: %s" % (sysname or "?")[:30]
@@ -6318,7 +6398,7 @@ def wegpunkt_lesen(x, name2id, schoen):
         try:
             st = int(x["station"])
         except (TypeError, ValueError):
-            return None, "Ungueltige Station."
+            return None, "Ungültige Station."
         # Nur der NPC-Bereich. Eine fremde Nummer wuerde als Wegpunkt
         # irgendwo landen, und das faellt erst im Client auf.
         if not (ST_MIN <= st <= ST_MAX):
@@ -6351,7 +6431,7 @@ def routen_pruefen(roh):
     wird hier alles begrenzt und jeder Systemname gegen die Sternenkarte
     gehalten. Rueckgabe: (saubere Liste, Fehlertext oder None)."""
     if not isinstance(roh, list):
-        return None, "Ungueltige Daten."
+        return None, "Ungültige Daten."
     if len(roh) > MAX_ROUTEN:
         return None, "Mehr als %d Routen gehen nicht." % MAX_ROUTEN
     name2id, _, _, _, schoen = _ort_index()
@@ -6361,7 +6441,7 @@ def routen_pruefen(roh):
             continue
         systeme = [x for x in (r.get("systeme") or []) if x]
         if len(systeme) > MAX_WEGPUNKTE:
-            return None, ("Eine Route fasst hoechstens %d Wegpunkte."
+            return None, ("Eine Route fasst höchstens %d Wegpunkte."
                           % MAX_WEGPUNKTE)
         sauber = []
         for x in systeme:
@@ -7071,7 +7151,7 @@ class Esi(threading.Thread):
             except urllib.error.HTTPError as e:
                 if self.scope_fehlt(e):
                     return gesetzt, ("Diesem Charakter fehlt die Berechtigung "
-                                     "fuer Wegpunkte. Einmal in den Optionen "
+                                     "für Wegpunkte. Einmal in den Optionen "
                                      "neu verbinden.")
                 return gesetzt, ("ESI hat abgelehnt (HTTP %s). Ist der "
                                  "Charakter im Spiel eingeloggt?"
@@ -7099,7 +7179,7 @@ class Esi(threading.Thread):
         except urllib.error.HTTPError as e:
             if e.code == 403:
                 return (f"{name} muss einmal neu verbunden werden "
-                        "(neue Berechtigung 'Fenster oeffnen' noetig).")
+                        "(neue Berechtigung 'Fenster öffnen' nötig).")
             if e.code in (401, 400):
                 return f"{name}: Login abgelaufen, bitte neu verbinden."
             return f"{name}: Client antwortet nicht (ist er offen und online?)."
@@ -8674,7 +8754,7 @@ class PackIntel(threading.Thread):
         emap = load_json("eve_map.json", None)
         if not emap or not emap.get("systems"):
             log_error("CN-PACK-02", "load_map",
-                      "eve_map.json fehlt oder ist leer (Update unvollstaendig?)")
+                      "eve_map.json fehlt oder ist leer (Update unvollständig?)")
             time.sleep(60)
             return
         systems = {int(k): v for k, v in emap["systems"].items()}
@@ -9858,48 +9938,54 @@ body.eng #dt b{font-size:11px}
 <div class="cu"><input id="url" readonly><button id="cp">Kopieren</button></div>
 <div class="ch"><b>So kommt es in OBS</b>
 <ol>
-<li>Oben einstellen, was im Bild stehen soll. Was du aenderst, siehst du sofort
+<li>Oben einstellen, was im Bild stehen soll. Was du änderst, siehst du sofort
 darunter.</li>
-<li><b>Kopieren</b> druecken.</li>
+<li><b>Kopieren</b> drücken.</li>
 <li>In OBS unter <b>Quellen</b> auf <b>+</b>, dann <b>Browser</b>.</li>
-<li>Die Adresse in das Feld <b>URL</b> einfuegen. Breite <code>380</code>,
-Hoehe <code>220</code> passen fuer senkrecht, fuer waagerecht eher
+<li>Die Adresse in das Feld <b>URL</b> einfügen. Breite <code>380</code>,
+Höhe <code>220</code> passen für senkrecht, für waagerecht eher
 <code>900</code> mal <code>130</code>. Mit <b>Kompakt</b> reichen
 <code>300</code> mal <code>180</code>.</li>
 <li>Den Haken bei <b>Quelle abschalten, wenn nicht sichtbar</b> herausnehmen.
-Sonst faengt das Overlay bei jedem Szenenwechsel von vorn an.</li>
+Sonst fängt das Overlay bei jedem Szenenwechsel von vorn an.</li>
 </ol>
 <p style="margin:9px 0 0"><b>Gut zu wissen</b></p>
 <ol>
-<li>Es laeuft nur auf deinem Rechner. OBS holt das Bild von
-<code>localhost</code>, von aussen kommt niemand an die Adresse.</li>
-<li>Der <b>Standort ist absichtlich aus</b>. Wer ihn einschaltet, verraet im
+<li>Es läuft nur auf deinem Rechner. OBS holt das Bild von
+<code>localhost</code>, von außen kommt niemand an die Adresse.</li>
+<li>Der <b>Standort ist absichtlich aus</b>. Wer ihn einschaltet, verrät im
 Stream, in welchem System er steht.</li>
 <li>Zum Einrichten ohne laufendes EVE den Haken bei <b>Beispielwerte</b>
 setzen. Eine Zeile im Bild sagt dann deutlich, dass es keine echten Zahlen
 sind. <span class="warnung">Vor dem Stream wieder herausnehmen.</span></li>
 <li>Jeder Charakter bekommt seine eigene Marke: <b>MINING</b>, <b>MISSION</b>
-oder <b>PVP</b>. Wer foerdert, bleibt beim Erz, auch wenn er nebenbei eine
-Ratte wegschiesst.</li>
+oder <b>PVP</b>. Wer fördert, bleibt beim Erz, auch wenn er nebenbei eine
+Ratte wegschießt.</li>
 <li>Steht hinter der Stundenrate ein <b>+ESI</b>, dann stecken
 Missionsbelohnungen aus dem Wallet-Journal mit drin. Die Zahl stimmt, kommt
-aber bis zu eine Stunde spaeter, denn so lange braucht ESI. Ohne sie waere
+aber bis zu eine Stunde später, denn so lange braucht ESI. Ohne sie wäre
 die Rate eines Missionsfliegers nur seine Bounty, und das ist knapp ein
 Drittel des Einkommens.</li>
 <li>Wirkt das Bild <b>unscharf</b>, dann zieh die Quelle nicht in der Szene
-groesser. Setz stattdessen in den Eigenschaften der Browser-Quelle
-<b>Breite und Hoehe</b> hoeher und dreh hier die <b>Groesse</b> auf. Dann
-rendert der Browser gleich gross und es bleibt scharf.</li>
-<li>Soll es <b>wenig Platz</b> wegnehmen, nimm <b>Kompakt</b>. Das raeumt
-zuerst die Abstaende weg und schrumpft erst danach die Beschriftungen, die
-grossen Zahlen bleiben lesbar. Wer es klein UND scharf will, kombiniert
-Kompakt mit doppelter Quellengroesse und <b>Groesse 2</b>.</li>
+größer. Setz stattdessen in den Eigenschaften der Browser-Quelle
+<b>Breite und Höhe</b> höher und dreh hier die <b>Größe</b> auf. Dann
+rendert der Browser gleich groß und es bleibt scharf.</li>
+<li>Soll es <b>wenig Platz</b> wegnehmen, nimm <b>Kompakt</b>. Das räumt
+zuerst die Abstände weg und schrumpft erst danach die Beschriftungen, die
+großen Zahlen bleiben lesbar. Wer es klein UND scharf will, kombiniert
+Kompakt mit doppelter Quellengröße und <b>Größe 2</b>.</li>
 </ol>
-<p style="margin:9px 0 0">Diese Leiste erscheint nur hier. In OBS haengen
+<p style="margin:9px 0 0">Diese Leiste erscheint nur hier. In OBS hängen
 Parameter an der Adresse, dort ist sie nie zu sehen.</p></div>
 </div><div id="uhr" hidden></div><div id="dt" hidden></div><div id="w"></div><div id="sum" hidden></div><div id="mk" hidden><img alt="" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAJA0lEQVR42u1ZCVCTZxqmo3ZROzu729HdlSCChoCAeCvhSALkwl7WKq3b7ro7u6PW7a7TqlPHqrVbzwqiqIgBBA8iHggi9xGhRK4kgqwiSAghd8JNwHZbfff9/xwiQl2peOzwzTzz//zfn8zzfO/7Pt+bDweH0TE6Rsfo+L8YoWkVv+GVtfyBJ9HF8KWG0jCpUcmXGrvwvjtMZmzB6zWci+WVq/7Iyaia9MIQ51xtCOBJ9Klh1a3fcyX6Cm6VdjevvCWcV9K4mFtUR+OJbrvzi+8s4JYp38O5r/kyQym/uvU7rkSXHlYqD3luxPnFjV5IPG9JTZueW6nZysmpofzP0cqp+X2YRLuZJzOpULQorLTJ95kRd13xsQOvTLUeV7wbie8IviCeMNzvYl8U/yKsUrOFe93Uw8cr61DyKyNKnnW6YByvSneSV93aFPqtfO7T+l5uSaM3r9pUh2mVEpZRNW5kilQoGsuTGVK5WKDcgpuvD/3mqw7yZL8PTemBzZ3ZrNqOLGZheyZT2JbJOmDKYG02pDP+ornEfKP+bMjrD4uQz+XfaP+RX6V7Z0QEYAEe58qMZayzJROHeqcwiu6oPkePb03zg9ZLftCby4C+PBb05VuRF2z/uzubqVNdZPLIehLVUzCqap7UsGFknOZayypeTauWXXT7d0O9U3eSTtNd9KsmyZMC6NCWRgczIYIkz3pwtaI3j3XPeJmx7+uI1Y48seLtESGPNkjhXDd1sMWK4KHewZRZZUz162lNWwzGC/NBl+wLygQPKN3lDPlfOsG1va5Qc8QD5Em+oDu/EHqyg6AnKwA6Li0EU8ocaDox69jI+bxEn8CT6uMGmxMfob/WIlyYZEiZC9pTXqBKcAdVHBXkMdOh+CsKFGx3smDbFEj7fGrtuQ0uublfOJlFKEp+bDr5LgFlrLeped9GytNf/YJbU3H1e4Kzb0wZdOUFnldJEgILEVU8FRqOusHVHU5QuH2KXUDuVkrHrFmL38w9FBJ9dB01umCbE5TvdiY/o0bc3f0R/HBwk7k7YsPWa1vXOT41AexKzS50ncTB5iRRM71aBNT7qjhi1RHx7qAQuENHBh3hT8KUuhCaUdzNw1SlCy1wya+cAwJ3/9VnZ/FXKBCjUntwGrTv8YP7a1bA/U9Wwv0da+E/EZ8q27/57IOfTd6Zt9IBXUcZWtLEGmz+zjFahI24GlPn1iFX0J6bj4XJIN2HBN53pi8GzQkaVETOLMjb6X2iMdbdoE6gguL4dGiM8IQf/r4UBYRbsDoc7q37AO5tX3O/fff68J/n+zm1XrhDdvlHCccOnDu50Wec4jjNQJKPt5C/Ee3+gPgAdKYvAt2pmSiEEEslYTwwD4yr+FC3NBikYQFQ+xYDGt4NgeZwLuhXhkHHx+Hm+rXvzx5+8Zar/4YFnD3Y3M0jnssJ8kQECPIl/6JA15UAcsX7rBHos4F8xsR7Aug+V+igT/ICzfqF0P5eMPQuD4W7K6wID4XeFex7xmUhmdVvMgKWzKCOGf7GJdEe4FRp9w021xhLK1DF08j0kX4zFRRJsx8Qzh0goB+6Li8G3UlPUBOROEGF7jUBcPd9NiIU+sJDf2xbHiJseCfY+yntvLrznHLVPwY+r4j0mq6Ko91TowAifRTHqdCR7gd9OVaiOY+iNysQTGd9ydTRWFOoWTADrqJDiTe7gOyftJbbbzPdB82E3Npfc0rkvCe3UJkpi1um+vPA5w0xtL324o23XCv3TgV18rwBxIMQgdCROh+0STSy0DUEcOVVKEC8k0I6EYHMLZRPhuRR2szExbw+jBQyZGEdPCRA+LnPq80CmtFG3iag7rAr6fs3YzzBnB1Iku+54gf6015kqlhSxt1+L93vAkX4fhFuaPnbnAxH17qNH7IWSxUsjkQnHYYAfTIK+Kz/s1tHPZeRqZNgSR9iVYl0IDYwYuclRFTudwO90NfiOARh68oT98SzW9GuFvKYPgSyt1C2/3QfplyGXAqf3IUqNHs4ldoj9sIVMl26MgNVXWiJRD5rEmlWS7QIqY50QQFOJES4E9cedLVbpk0E0T4QbYSNPO7I5uRPXSc9hscGFJD45LuwWBnOqdKdI1f+FGNSVyajvrdfkfZimnRcWgCGM95kWhBFaSdnvYp3OoM8djopQoktA2G3Rf0EZH/hHPXYhazUnkYRG588AhmSyaH5/54kTWC+huQre/vZo90mrWLMmf7QdmEu1BycAWXYeZLYY7mWIxqOUS15/yXFjsLtlO9TNk1z/ikO0976kwNHZlCxi+/4D8tKM/YHjeu4wsh62B6DoPuyH7SdnwftF+aRkeglI2Ldea3RsT0jPtON/m8440U2b00YEaLhqzngVvDYbkDUsIgtNZjoEafHPjH5DR/6vNJ2mXGK2EHNmdi7py4AY/IszGUPcgcm6qCvH3FbZOxCrPfEc9PZ2dB2bg62E172FloeS6t7bBZUaePYldpDw1p9hTDgI0PKPJkq0VuGfY9MIbAC73XJc2RdWUEIhhVBsm7imhnU8kgvhNEgmjk9kjdn+WO9eJAOhnb83eolbkO2Cmw8egmRGsyh+bdoz+zIpehw0MTWy0EiMoVsjRz+6rLtGWb8FdaVtggIKyaiWLrPx23o4tXEYgQSHZ71KIjyn4h1I7KlkOGMj1UAjRRDiGvFdCIE1EbPHLRF4H4rD8Tcbw3JufHb53JqVy5gTOi8ElRIrLilZ7KAqBtbWulOekF9jMcjLURobu1krszQwilTrnquZ6bXk0LG64Rzc/sL0CZ62gu/B623KW7m4f6feaPkzi/xaKUST/xiXoiDX3GE7/hmgWd+fxHd+JPTll6t6YFCe9OWVzuJJzFU8CW65EW74sY4vCjjWuSs8QqBR546nnAfD3L/sAnQpjJXkgVbfIcedt3YzEfbDIhOeXHI20ZZpK8jRiKHiID+lA/566wnh9UtOsKYwCuVs5ZUGzrx+H315OB3X9x/gJRFzSFE5GkwCr3ZmD4ZTNIi2aL6peyCmxSHl2GII+c4KgSeuZ14gqdODWa/lP+KEu2b7dhyZkFCzCb6GIfRMTpGx+h46cd/AeoX1FMbXGL0AAAAAElFTkSuQmCC"><span>EVE CANARY</span><em>eve-online-askend.github.io/eve-canary</em></div>
 <script>
 const P = new URLSearchParams(location.search);
+// Sprache kommt aus der Adresse (?lang=en), Standard bleibt Deutsch, damit
+// bestehende OBS-Quellen sich nicht aendern. `lang` liest auch zahlSprache().
+const lang = P.get('lang') === 'en' ? 'en' : 'de';
+const T = (de, en) => lang === 'en' ? en : de;
+// Ohne weitere Parameter ist die Seite die Einrichtung.
+const EINRICHTEN = [...P.keys()].every((k) => k === 'lang');
 // Steckt die Seite im Dashboard-Dialog? Dann traegt der Dialog den Rahmen.
 if (window.self !== window.top) document.body.classList.add('imrahmen');
 const an = (k, vor) => { const v = P.get(k); return v === null ? vor : v !== '0'; };
@@ -10131,9 +10217,9 @@ function rechts(c) {
     // Beide Richtungen sind AUSGESCHRIEBEN: "923 / Schaden - 604 rein" liess
     // die Zuschauer raetseln, was welche Zahl ist (Feedback von Askend aus
     // einem echten Stream).
-    if (isk > 0 && raus > 0) unten.push(fmtC(raus) + ' Schaden raus');
-    else if (raus > 0) unten.push('Schaden raus');
-    if (rein > 0) unten.push(fmtC(rein) + ' Schaden rein');
+    if (isk > 0 && raus > 0) unten.push(fmtC(raus) + T(' Schaden raus', ' damage out'));
+    else if (raus > 0) unten.push(T('Schaden raus', 'damage out'));
+    if (rein > 0) unten.push(fmtC(rein) + T(' Schaden rein', ' damage in'));
     // Bis v1.95 gab es hier nie eine Stundenrate: sie wurde ausschliesslich
     // aus dem Erz gerechnet. Ein Missionsflieger sah also immer nichts.
     if (iskH(c)) unten.push(fmtM(iskH(c)) + '/h');
@@ -10146,8 +10232,8 @@ function rechts(c) {
   // mit ein paar Minuten Verzug, ISK-Werte sind zKillboards Preisrechnung.
   const kk = (c.kills || 0) + (c.pvp_kills || 0);
   if (kk > 0) unten.push(kk + (kk === 1 ? ' Kill' : ' Kills'));
-  if (c.kill_isk > 0) unten.push(fmtM(c.kill_isk) + ' zerstört');
-  if (c.verlust_isk > 0) unten.push(fmtM(c.verlust_isk) + ' verloren');
+  if (c.kill_isk > 0) unten.push(fmtM(c.kill_isk) + T(' zerstört', ' destroyed'));
+  if (c.verlust_isk > 0) unten.push(fmtM(c.verlust_isk) + T(' verloren', ' lost'));
   let gross = '';
   if (isk > 0) gross = fmtM(isk);
   else if (kampf && raus > 0) gross = fmtC(raus);
@@ -10165,18 +10251,23 @@ function fuellBalken(c) {
   if (!f) return '';
   const cls = f.pct >= 95 ? 'hb-bad' : f.pct >= 80 ? 'hb-warn' : 'hb-ok';
   const alt = f.gemessen
-    ? 'Zuletzt mit der EVE-Anmeldung abgeglichen vor '
-      + Math.round((Date.now() / 1000 - f.gemessen) / 60) + ' min. '
-    : 'Nur aus den Gamelogs geschätzt. ';
-  const tip = fmt(Math.round(f.m3)) + ' von ' + fmt(f.cap) + ' m³ ('
+    ? T('Zuletzt mit der EVE-Anmeldung abgeglichen vor ', 'Last checked with the EVE login ')
+      + Math.round((Date.now() / 1000 - f.gemessen) / 60) + T(' min. ', ' min ago. ')
+    : T('Nur aus den Gamelogs geschätzt. ', 'Estimated from the game logs only. ');
+  const tip = fmt(Math.round(f.m3)) + T(' von ', ' of ') + fmt(f.cap) + ' m³ ('
     + Math.round(f.pct) + '%). ' + alt
     + (f.ueber
-        ? 'Die Zählung lag über dem Laderaum, es wurde also ohne Logzeile '
-          + 'abgeladen. Gezeigt wird deshalb die gemessene Zahl.'
+        ? T('Die Zählung lag über dem Laderaum, es wurde also ohne Logzeile '
+            + 'abgeladen. Gezeigt wird deshalb die gemessene Zahl.',
+            'The count was above the hold size, so something was unloaded without '
+            + 'a log line. The measured number is shown instead.')
         : !f.gemessen
-        ? 'Ohne Messung ist der ganze Balken blass gezeichnet.'
-        : 'Satt gezeichnet ist der gemessene Teil, blass der aus den '
-          + 'Gamelogs dazugezählte.');
+        ? T('Ohne Messung ist der ganze Balken blass gezeichnet.',
+            'Without a measurement the whole bar is drawn faded.')
+        : T('Satt gezeichnet ist der gemessene Teil, blass der aus den '
+            + 'Gamelogs dazugezählte.',
+            'The solid part is measured, the faded part is counted on top '
+            + 'from the game logs.'));
   // Zwei Streifen uebereinander: der blasse ist der ganze Stand, der satte
   // der gemessene Teil davon. Beide liegen auf left:0, der zweite malt
   // ueber den ersten. Braucht kein eigenes CSS.
@@ -10196,38 +10287,88 @@ function zustand(c) {
     // Missionsfliegen ist er Alltag, jede Ratte schiesst: dauerrot wuerde
     // den Alarm entwerten, deshalb dort nur GELB. Beim Audit entschieden.
     const r = rolle(c);
-    return [(r && r[0] === 'pve') ? 'warn' : 'bad', 'UNTER BESCHUSS'];
+    return [(r && r[0] === 'pve') ? 'warn' : 'bad', T('UNTER BESCHUSS', 'UNDER FIRE')];
   }
-  if (c.cargo_full) return ['bad', 'FRACHTRAUM VOLL'];
+  if (c.cargo_full) return ['bad', T('FRACHTRAUM VOLL', 'CARGO FULL')];
   const tw = c.tool_warns || [];
-  if (tw.length) return ['warn', esc(String(tw[0].tool).toUpperCase()) + ' AUS'];
-  if (c.drones_idle) return ['warn', 'DROHNEN OHNE ERZ'];
+  if (tw.length) return ['warn', esc(String(tw[0].tool).toUpperCase()) + T(' AUS', ' OFF')];
+  if (c.drones_idle) return ['warn', T('DROHNEN OHNE ERZ', 'DRONES WITHOUT ORE')];
   return ['ok', ''];
 }
 
 
+// Die festen Texte der Einrichtung auf Englisch.
+function obsEnglisch() {
+  document.documentElement.lang = 'en';
+  document.title = 'EVE Canary OBS overlay';
+  document.querySelector('#cfg .ct').textContent = 'OBS setup';
+  document.getElementById('cp').textContent = 'Copy';
+  document.querySelector('#cfg .ch').innerHTML = `<b>How to add it to OBS</b>
+<ol>
+<li>Choose above what should be in the picture. Every change shows below right away.</li>
+<li>Press <b>Copy</b>.</li>
+<li>In OBS under <b>Sources</b> press <b>+</b>, then <b>Browser</b>.</li>
+<li>Paste the address into the <b>URL</b> field. Width <code>380</code>,
+height <code>220</code> suit vertical, for horizontal rather
+<code>900</code> by <code>130</code>. With <b>Compact</b>
+<code>300</code> by <code>180</code> is enough.</li>
+<li>Untick <b>Shutdown source when not visible</b>.
+Otherwise the overlay starts over at every scene change.</li>
+</ol>
+<p style="margin:9px 0 0"><b>Good to know</b></p>
+<ol>
+<li>It only runs on your computer. OBS gets the picture from
+<code>localhost</code>, nobody can reach the address from outside.</li>
+<li>The <b>location is off on purpose</b>. If you turn it on, your stream
+shows which system you are in.</li>
+<li>To set it up without EVE running, tick <b>Show sample values</b>.
+A line in the picture then says clearly that these are not real numbers.
+<span class="warnung">Untick it again before you stream.</span></li>
+<li>Every character gets its own tag: <b>MINING</b>, <b>MISSION</b>
+or <b>PVP</b>. Whoever is mining stays on ore, even when shooting a rat
+on the side.</li>
+<li>A <b>+ESI</b> behind the hourly rate means that mission rewards from the
+wallet journal are included. The number is correct but arrives up to one hour
+late, because that is how long ESI takes. Without them a mission runner's rate
+would only be the bounty, and that is barely a third of the income.</li>
+<li>If the picture looks <b>blurry</b>, do not stretch the source in the scene.
+Instead raise <b>width and height</b> in the browser source properties and
+turn up <b>Size</b> here. The browser then renders at full size and it
+stays sharp.</li>
+<li>If it should take <b>little space</b>, use <b>Compact</b>. It removes the
+gaps first and only then shrinks the labels, the big numbers stay readable.
+For small AND sharp, combine Compact with double source size and
+<b>Size 2</b>.</li>
+</ol>
+<p style="margin:9px 0 0">This panel only appears here. In OBS the address has
+parameters, so it is never visible there.</p>`;
+}
+
 // Ohne Parameter ist das hier die Einrichtung, mit Parametern das fertige
 // Overlay. Eine Adresse, kein zweites Menue, und in OBS taucht die Leiste
 // nie auf, weil dort immer Parameter dranhaengen.
-if (!location.search) {
+if (EINRICHTEN) {
+  if (lang === 'en') obsEnglisch();
   const F = [
-    ['dir', 'Ausrichtung', 'wahl', [['v', 'senkrecht'], ['h', 'waagerecht']]],
-    ['modus', 'Aufteilung', 'wahl', [['', 'je Charakter'], ['art', 'je Tätigkeit']]],
-    ['bg', 'Hintergrund', 'wahl', [['', 'halb durchsichtig'], ['clear', 'sehr dezent'], ['dark', 'voll']]],
-    ['scale', 'Groesse', 'zahl', [1, 0.6, 3, 0.1]],
-    ['hold', 'Erzladeraum als Balken', 'ja', 1],
-    ['kompakt', 'Kompakt (schmale Quelle)', 'ja', 0],
-    ['max', 'Chars hoechstens', 'zahl', [0, 0, 20, 1]],
+    ['dir', T('Ausrichtung', 'Direction'), 'wahl', [['v', T('senkrecht', 'vertical')], ['h', T('waagerecht', 'horizontal')]]],
+    ['modus', T('Aufteilung', 'Layout'), 'wahl', [['', T('je Charakter', 'per character')], ['art', T('je Tätigkeit', 'per activity')]]],
+    ['bg', T('Hintergrund', 'Background'), 'wahl', [['', T('halb durchsichtig', 'half transparent')], ['clear', T('sehr dezent', 'very faint')], ['dark', T('voll', 'solid')]]],
+    ['scale', T('Größe', 'Size'), 'zahl', [1, 0.6, 3, 0.1]],
+    ['hold', T('Erzladeraum als Balken', 'Ore hold as a bar'), 'ja', 1],
+    ['kompakt', T('Kompakt (schmale Quelle)', 'Compact (narrow source)'), 'ja', 0],
+    ['max', T('Chars höchstens', 'Max characters'), 'zahl', [0, 0, 20, 1]],
     ['status', 'Status PvE/PvP/Mining', 'ja', 1],
-    ['ship', 'Schiff', 'ja', 1],
-    ['esi', 'ESI-Haken je Charakter', 'ja', 1],
-    ['iskh', 'ISK pro Stunde', 'ja', 1],
-    ['sum', 'Flottensumme', 'ja', 1],
-    ['warn', 'Warnungen', 'ja', 1],
-    ['brand', 'Markenzeile Eve Canary', 'ja', 1],
-    ['dt', 'Downtime-Countdown', 'ja', 1],
-    ['uhr', 'Stoppuhr zeigen', 'ja', 1],
-    ['sys', 'Standort zeigen', 'ja', 0],\n    ['idle', 'Hinweis wenn niemand fliegt', 'ja', 1],\n    ['demo', 'Beispielwerte zeigen', 'ja', 0]
+    ['ship', T('Schiff', 'Ship'), 'ja', 1],
+    ['esi', T('ESI-Haken je Charakter', 'ESI tick per character'), 'ja', 1],
+    ['iskh', T('ISK pro Stunde', 'ISK per hour'), 'ja', 1],
+    ['sum', T('Flottensumme', 'Fleet total'), 'ja', 1],
+    ['warn', T('Warnungen', 'Warnings'), 'ja', 1],
+    ['brand', T('Markenzeile Eve Canary', 'Eve Canary brand line'), 'ja', 1],
+    ['dt', T('Downtime-Countdown', 'Downtime countdown'), 'ja', 1],
+    ['uhr', T('Stoppuhr zeigen', 'Show stopwatch'), 'ja', 1],
+    ['sys', T('Standort zeigen', 'Show location'), 'ja', 0],
+    ['idle', T('Hinweis wenn niemand fliegt', 'Notice when nobody is flying'), 'ja', 1],
+    ['demo', T('Beispielwerte zeigen', 'Show sample values'), 'ja', 0]
   ];
   const box = document.getElementById('cg');
   box.innerHTML = F.map(([k, txt, art, v]) => {
@@ -10240,6 +10381,7 @@ if (!location.search) {
   }).join('');
   function bau() {
     const q = [];
+    if (lang === 'en') q.push('lang=en');
     for (const el of box.querySelectorAll('[data-k]')) {
       const k = el.dataset.k;
       if (el.type === 'checkbox') { const vor = F.find((f) => f[0] === k)[3];
@@ -10254,15 +10396,17 @@ if (!location.search) {
       else if (el.tagName === 'SELECT' && el.value) q.push(k + '=' + el.value);
     }
     document.getElementById('url').value = location.origin + '/obs'
-      + (q.length ? '?' + q.join('&') : '?v=1');
+      // Nur die Sprache waere wieder die Einrichtung, deshalb dann mit v=1.
+      + (q.some((x) => x !== 'lang=en') ? '?' + q.join('&')
+         : '?' + ['v=1', ...q].join('&'));
   }
   box.addEventListener('input', bau);
   document.getElementById('cp').onclick = async () => {
     const f = document.getElementById('url');
     try { await navigator.clipboard.writeText(f.value);
-      document.getElementById('cp').textContent = 'kopiert'; }
+      document.getElementById('cp').textContent = T('kopiert', 'copied'); }
     catch (e) { f.select(); }
-    setTimeout(() => { document.getElementById('cp').textContent = 'Kopieren'; }, 1800);
+    setTimeout(() => { document.getElementById('cp').textContent = T('Kopieren', 'Copy'); }, 1800);
   };
   document.getElementById('cfg').hidden = false;
   bau();
@@ -10280,7 +10424,7 @@ function downtime() {
   box.hidden = false;
   box.classList.toggle('nah', min <= 15);
   const h = Math.floor(min / 60), m = min % 60;
-  box.innerHTML = 'Downtime in <b>' + (h ? h + ' Std ' : '') + m + ' min</b>';
+  box.innerHTML = 'Downtime in <b>' + (h ? h + T(' Std ', ' h ') : '') + m + ' min</b>';
 }
 
 // Beispielwerte fuer die Einrichtung in OBS. Damit laesst sich Groesse und
@@ -10356,12 +10500,12 @@ function kaesten(chars) {
     const d = a[k];
     if (!d.n) continue;                       // leere Kaesten sind nur Hoehe
     zugeordnet += d.n;
-    const unten = [d.n + (d.n === 1 ? ' Pilot' : ' Piloten')];
+    const unten = [d.n + (d.n === 1 ? ' Pilot' : T(' Piloten', ' pilots'))];
     if (k === 'mining' && d.m3h) unten.push(fmt(d.m3h) + ' m³/h');
-    if (k !== 'mining' && d.schaden) unten.push(fmtC(d.schaden) + ' Schaden');
+    if (k !== 'mining' && d.schaden) unten.push(fmtC(d.schaden) + T(' Schaden', ' damage'));
     if (d.kills) unten.push(d.kills + (d.kills === 1 ? ' Kill' : ' Kills'));
-    if (d.zerstoert) unten.push(fmtM(d.zerstoert) + ' zerstört');
-    if (d.verloren) unten.push(fmtM(d.verloren) + ' verloren');
+    if (d.zerstoert) unten.push(fmtM(d.zerstoert) + T(' zerstört', ' destroyed'));
+    if (d.verloren) unten.push(fmtM(d.verloren) + T(' verloren', ' lost'));
     teile.push('<div class="tk k-' + k + '"><span>'
       + '<div class="kopf">' + namen[k] + '</div>'
       + '<div class="unter">' + unten.join(' &middot; ') + '</div></span>'
@@ -10370,13 +10514,13 @@ function kaesten(chars) {
       + '</span></div>');
   }
   if (teile.length > 1 && ZEIG.sum)
-    teile.push('<div class="tk"><span><div class="kopf" style="color:#9fb0c4">GESAMT</div>'
+    teile.push('<div class="tk"><span><div class="kopf" style="color:#9fb0c4">' + T('GESAMT', 'TOTAL') + '</div>'
       + '<div class="unter">' + chars.length
-      + (chars.length === 1 ? ' Charakter' : ' Charaktere')
+      + (chars.length === 1 ? T(' Charakter', ' character') : T(' Charaktere', ' characters'))
       // Wenn nicht jeder einer Taetigkeit zugeordnet ist, gehoert das dazu:
       // sonst zaehlt man die Piloten in den Kaesten darueber zusammen und
       // kommt auf eine andere Zahl als hier.
-      + (zugeordnet < chars.length ? ', ' + zugeordnet + ' in den Kästen' : '')
+      + (zugeordnet < chars.length ? ', ' + zugeordnet + T(' in den Kästen', ' in the boxes') : '')
       + '</div></span>'
       + '<span class="zahl">' + fmtM(summe)
       + (rate ? '<small>' + fmtM(rate) + '/h</small>' : '') + '</span></div>');
@@ -10434,10 +10578,12 @@ function zeichne(d) {
   if (!chars.length) {
     document.getElementById('w').innerHTML = an('idle', true)
       ? '<div class="z leer"><span class="pkt warn"></span><span>'
-        + '<div class="nm">Canary bereit</div>'
+        + '<div class="nm">' + T('Canary bereit', 'Canary ready') + '</div>'
         + '<div class="sub">' + ((d.chars || []).length
-            ? 'kein Charakter aktiv, sobald du fliegst erscheint er hier'
-            : 'noch kein Charakter erkannt, EVE starten') + '</div></span></div>'
+            ? T('kein Charakter aktiv, sobald du fliegst erscheint er hier',
+                'no character active, one appears here as soon as you fly')
+            : T('noch kein Charakter erkannt, EVE starten',
+                'no character found yet, start EVE')) + '</div></span></div>'
       : '';
     document.getElementById('sum').hidden = true;
     return;
@@ -10448,8 +10594,10 @@ function zeichne(d) {
     if (an('demo', false)) {
       document.getElementById('w').insertAdjacentHTML('beforeend',
         '<div class="z leer"><span class="pkt warn"></span><span>'
-        + '<div class="sub">Beispielwerte zum Einrichten, nicht aus dem Spiel. '
-        + 'Zum Beenden demo aus der Adresse entfernen.</div></span></div>');
+        + '<div class="sub">' + T('Beispielwerte zum Einrichten, nicht aus dem Spiel. '
+        + 'Zum Beenden demo aus der Adresse entfernen.',
+          'Sample values for setup, not from the game. '
+          + 'Remove demo from the address to end.') + '</div></span></div>');
     }
     return;
   }
@@ -10483,8 +10631,10 @@ function zeichne(d) {
   if (an('demo', false)) {
     document.getElementById('w').insertAdjacentHTML('beforeend',
       '<div class="z leer"><span class="pkt warn"></span><span>'
-      + '<div class="sub">Beispielwerte zum Einrichten, nicht aus dem Spiel. '
-      + 'Zum Beenden demo aus der Adresse entfernen.</div></span></div>');
+      + '<div class="sub">' + T('Beispielwerte zum Einrichten, nicht aus dem Spiel. '
+      + 'Zum Beenden demo aus der Adresse entfernen.',
+          'Sample values for setup, not from the game. '
+          + 'Remove demo from the address to end.') + '</div></span></div>');
   }
   const box = document.getElementById('sum');
   // Frueher hing die ganze Zeile an m3 > 0. Wer Missionen flog oder PvP,
@@ -10915,7 +11065,7 @@ def diagnose_text():
         L.append("  ACHTUNG: kein einziges Muster hat gegriffen — Client-Sprache")
         L.append("  vermutlich noch nicht abgedeckt. Die Zeilen unten helfen dabei.")
     if UNKNOWN_NOTIFY:
-        L.append(f"\nUnerkannte Meldungen ({len(UNKNOWN_NOTIFY)}, fuer Sprachunterstuetzung):")
+        L.append(f"\nUnerkannte Meldungen ({len(UNKNOWN_NOTIFY)}, für Sprachunterstützung):")
         for t in list(UNKNOWN_NOTIFY)[-30:]:
             L.append(f"  · {t}")
     # Local-Namen, die die Karte nicht kennt. Der Abyss-Platzhalter
@@ -10923,7 +11073,7 @@ def diagnose_text():
     # System in der Karte und wird faelschlich als Abyss gezaehlt.
     fremd = sorted(UNBEKANNTE_ORTE.items(), key=lambda x: -x[1])[:8]
     if fremd:
-        L.append("\nUnbekannte Local-Namen (als Abyss gezaehlt):")
+        L.append("\nUnbekannte Local-Namen (als Abyss gezählt):")
         for n, k in fremd:
             L.append(f"  {n!r} x{k}")
     if not ERRORS:
@@ -12505,7 +12655,7 @@ def query_total():
         isk, vol = ore_value(ore, units, pm)
         ores.append({"ore": ore, "units": units, "m3": round(vol), "isk": round(isk)})
     ores.sort(key=lambda o: -o["isk"])
-    ores = ores[:15]
+    # Alle Sorten: eine gekuerzte Liste ergab eine andere Summe als die Kopfzahl.
     return {"ore_isk": round(t["ore_isk"]), "m3": round(t["m3"]), "bounty": t["bounty"],
             "total_isk": round(t["ore_isk"] + t["bounty"]), "units": t["units"],
             "days_active": len(t["days"]), "dmg_out": t["dmg_out"], "dmg_in": t["dmg_in"],
@@ -12864,14 +13014,29 @@ def query_mission_history(limit=40, nur_mids=None):
     # KEINE EINZIGE retten. Statt sie stumm zu verschlucken, werden sie unten
     # ausgewiesen: dann sieht man, dass die ISK da sind und nur kein Kampf dazu.
     offen = []
+    zeile = {x[0]: x for x in rows}
+
+    def sichtbar(mid_):
+        r = zeile[mid_]
+        gegner = json.loads(r[13] or "[]")
+        mission = (({"selbst": True} if (r[21] or "").strip() else None)
+                   or beste_mission(
+                       detect_mission(gegner, r[16] or "", loot_namen(r[15])),
+                       fingerprint_mission(gegner)))
+        return ist_einsatz(mission, detect_site(gegner), r[5], r[8], r[19], r[20])
+
     for jchar, jts, jref, jamt in jrows:
-        best_mid, best_gap = None, None
+        passend = []
         for mid_, mchar, mst, met in cand:
             if mchar != jchar or jts < mst - 300:
                 continue
             gap = jts - (met or mst)           # Belohnung faellt nach Kampfende
-            if -300 <= gap <= 3600 and (best_gap is None or abs(gap) < best_gap):
-                best_gap, best_mid = abs(gap), mid_
+            if -300 <= gap <= 3600:
+                passend.append((abs(gap), mid_))
+        # Die naechstliegende Zeile, die auch ANGEZEIGT wird. Sonst haengt die
+        # Belohnung an einer ausgefilterten Belt-Ratte und ist verschwunden.
+        best_mid = next((m_ for _, m_ in sorted(passend, key=lambda x: x[0])
+                         if sichtbar(m_)), None)
         if best_mid is None:
             offen.append({"char": jchar, "ts": int(jts), "isk": jamt or 0})
             continue
@@ -15141,7 +15306,7 @@ def query_pve_bilanz(chars=None, tage=30):
         rows = DB.execute(
             "SELECT char, start_ts, end_ts, bounty, loot_isk, kills, dmg_out, "
             "dmg_in, system, label, mid, enemies, dialog, loot_text, "
-            "logi_out, logi_in FROM missions "
+            "logi_out, logi_in, salvage_isk FROM missions "
             "WHERE end_ts >= start_ts ORDER BY start_ts").fetchall()
         jrows = DB.execute(
             "SELECT char, ts, ref_type, amount FROM journal").fetchall()
@@ -15171,7 +15336,7 @@ def query_pve_bilanz(chars=None, tage=30):
             "abyss": 0, "best": None})
 
     for (char, st, et, bounty, loot, kills, do, di, sysn, label, mid,
-         ej, dialog, loot_text, lo, li) in rows:
+         ej, dialog, loot_text, lo, li, salvage) in rows:
         if not char or (nur and char not in nur):
             continue
         if seit and (st or 0) < seit:
@@ -15195,8 +15360,9 @@ def query_pve_bilanz(chars=None, tage=30):
         dauer = max(0.0, (et or 0) - (st or 0))
         e["runs"] += 1
         e["bounty"] += bounty or 0
-        e["loot"] += loot or 0
-        e["mit_loot"] += 1 if (loot or 0) > 0 else 0
+        beute = (loot or 0) + (salvage or 0)     # wie in der Liste darunter
+        e["loot"] += beute
+        e["mit_loot"] += 1 if beute > 0 else 0
         e["kills"] += kills or 0
         e["dmg_out"] += do or 0
         e["dmg_in"] += di or 0
@@ -15215,7 +15381,7 @@ def query_pve_bilanz(chars=None, tage=30):
             e["abyss"] += 1
         # Beste Runde: nach ISK je Minute, wie im Abyss-Bereich. Ein langer
         # Lauf mit viel Beute ist nicht automatisch der bessere.
-        wert = (bounty or 0) + (loot or 0)
+        wert = (bounty or 0) + beute
         if dauer >= 60 and wert > 0:
             pm = wert / (dauer / 60.0)
             if not e["best"] or pm > e["best"]["isk_min"]:
@@ -15782,7 +15948,7 @@ def query_jobs():
         det = jobboerse.details.get(j.get("id")) or {}
         # Die Zuordnung ist im Thread vorgerechnet: 310 Jobs mal alle Erznamen
         # im 2-Sekunden-Takt zu vergleichen waere purer Verschleiss.
-        erz, grund = jobboerse.erze.get(j.get("id")) or (None, "noch nicht geprueft")
+        erz, grund = jobboerse.erze.get(j.get("id")) or (None, "noch nicht geprüft")
         r, p = j.get("reward") or {}, j.get("progress") or {}
         basis = {
             "jobname": (j.get("name") or "")[:90],
@@ -16156,15 +16322,22 @@ class Handler(BaseHTTPRequestHandler):
             qs = urllib.parse.parse_qs(self.path.split("?", 1)[1] if "?" in self.path else "")
             err = esi.callback(qs.get("code", [""])[0], qs.get("state", [""])[0])
             ok = err is None
+            en = seite_englisch(self.headers)
+            if en and err:
+                err = meldung_englisch(err)
             self._send("<html><head><meta charset='utf-8'><title>EVE Canary</title></head>"
                        "<body style='font-family:sans-serif;background:#101418;color:#dfe7ef;"
                        "text-align:center;padding-top:90px'><div style='font-size:42px'>"
                        + ("<img src='" + LOGO_DATA_URI + "' alt='EVE Canary' width='64' "
                           "height='64' style='display:block;margin:0 auto'>"
                           if ok else "⚠️") + "</div><h2>"
-                       + ("Charakter verbunden!" if ok else "Login fehlgeschlagen")
-                       + "</h2><p>" + (err or "Du kannst dieses Fenster schließen. "
-                       "Canary gleicht Laderaum und Wallet ab jetzt automatisch ab.")
+                       + (("Character connected!" if ok else "Login failed") if en
+                          else ("Charakter verbunden!" if ok else "Login fehlgeschlagen"))
+                       + "</h2><p>" + (err or (
+                           "You can close this window. From now on Canary syncs "
+                           "cargo hold and wallet automatically." if en else
+                           "Du kannst dieses Fenster schließen. "
+                           "Canary gleicht Laderaum und Wallet ab jetzt automatisch ab."))
                        + "</p></body></html>", "text/html; charset=utf-8")
         elif p == "/sprachbeitrag.txt":
             self._send(sprachbeitrag(), "text/plain; charset=utf-8")
@@ -16184,33 +16357,41 @@ class Handler(BaseHTTPRequestHandler):
             # die Oberflaeche gar nicht mehr laeuft. Siehe notfall_banner().
             refresh_update_info()
             chk = check_update()
+            en = seite_englisch(self.headers)
+            t = (lambda de, eng: eng if en else de)
             if chk.get("ok") and chk.get("available"):
-                txt = ("<h2>Neue Version " + html_escape(str(chk.get("latest")))
-                       + " verfuegbar</h2><p>Installiert ist "
+                neu = html_escape(str(chk.get("latest")))
+                txt = ("<h2>" + t("Neue Version " + neu + " verfügbar",
+                                  "New version " + neu + " available")
+                       + "</h2><p>" + t("Installiert ist ", "Installed: ")
                        + html_escape(VERSION) + ".</p>")
-                knopf = ('<form method="post" action="/reparieren">'
-                         '<button type="submit" style="' + NOTFALL_KNOPF + '">'
-                         'Jetzt aktualisieren</button></form>')
+                knopf = t("Jetzt aktualisieren", "Update now")
             elif chk.get("ok"):
-                txt = ("<h2>Alles aktuell</h2><p>Du hast bereits Version "
+                txt = ("<h2>" + t("Alles aktuell", "Up to date") + "</h2><p>"
+                       + t("Du hast bereits Version ", "You already have version ")
                        + html_escape(VERSION) + ".</p>")
-                knopf = ('<form method="post" action="/reparieren">'
-                         '<button type="submit" style="' + NOTFALL_KNOPF + '">'
-                         'Trotzdem neu laden</button></form>')
+                knopf = t("Trotzdem neu laden", "Download again anyway")
             else:
-                txt = ("<h2>Update-Server nicht erreichbar</h2><p>"
-                       + html_escape(str(chk.get("error") or "")) + "</p>")
-                knopf = ('<form method="post" action="/reparieren">'
-                         '<button type="submit" style="' + NOTFALL_KNOPF + '">'
-                         'Nochmal versuchen</button></form>')
+                grund = chk.get("error") or ""
+                txt = ("<h2>" + t("Update-Server nicht erreichbar",
+                                  "Update server not reachable") + "</h2><p>"
+                       + html_escape(meldung_englisch(grund) if en else str(grund))
+                       + "</p>")
+                knopf = t("Nochmal versuchen", "Try again")
+            knopf = ('<form method="post" action="/reparieren">'
+                     '<button type="submit" style="' + NOTFALL_KNOPF + '">'
+                     + knopf + '</button></form>')
             self._send(notfall_seite(
                 txt + knopf + '<p style="opacity:.6;margin-top:26px;font-size:12px">'
-                'Diese Seite kommt ohne JavaScript aus und funktioniert auch, '
-                'wenn das Dashboard leer bleibt.</p>'),
+                + t('Diese Seite kommt ohne JavaScript aus und funktioniert auch, '
+                    'wenn das Dashboard leer bleibt.',
+                    'This page needs no JavaScript and works even when the '
+                    'dashboard stays empty.') + '</p>', en),
                 "text/html; charset=utf-8")
         else:
             # Der Update-Hinweis wird hier eingesetzt, nicht vom Skript gebaut.
-            self._send(PAGE.replace("<!--NOTFALL-->", notfall_banner()),
+            self._send(PAGE.replace("<!--NOTFALL-->",
+                                    notfall_banner(seite_englisch(self.headers))),
                        "text/html; charset=utf-8")
 
     def _do_POST(self):
@@ -16227,19 +16408,31 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 pass
             r = do_update()
+            en = seite_englisch(self.headers)
+            t = (lambda de, eng: eng if en else de)
+            meldung = str(r.get("message") or "")
+            fehler = str(r.get("error") or "")
+            if en:
+                meldung, fehler = meldung_englisch(meldung), meldung_englisch(fehler)
             if r.get("ok") and r.get("updated"):
-                txt = ("<h2>Aktualisiert</h2><p>" + html_escape(str(r.get("message") or ""))
-                       + "</p><p>Canary startet sich neu. Warte ein paar Sekunden "
-                       "und rufe dann <b>localhost:8765</b> auf.</p>")
+                txt = ("<h2>" + t("Aktualisiert", "Updated") + "</h2><p>"
+                       + html_escape(meldung) + "</p><p>"
+                       + t("Canary startet sich neu. Warte ein paar Sekunden und "
+                           "rufe dann <b>localhost:8765</b> auf.",
+                           "Canary is restarting. Wait a few seconds, then open "
+                           "<b>localhost:8765</b>.") + "</p>")
             elif r.get("ok"):
-                txt = ("<h2>Nichts zu tun</h2><p>"
-                       + html_escape(str(r.get("message") or "Bereits aktuell.")) + "</p>")
+                txt = ("<h2>" + t("Nichts zu tun", "Nothing to do") + "</h2><p>"
+                       + html_escape(meldung or t("Bereits aktuell.", "Already up to date."))
+                       + "</p>")
             else:
-                txt = ("<h2>Hat nicht geklappt</h2><p>"
-                       + html_escape(str(r.get("error") or "")) + "</p>"
-                       "<p>Dann hilft der Installer von der Canary-Seite. "
-                       "Einstellungen und Daten bleiben dabei erhalten.</p>")
-            return self._send(notfall_seite(txt), "text/html; charset=utf-8")
+                txt = ("<h2>" + t("Hat nicht geklappt", "That did not work") + "</h2><p>"
+                       + html_escape(fehler) + "</p><p>"
+                       + t("Dann hilft der Installer von der Canary-Seite. "
+                           "Einstellungen und Daten bleiben dabei erhalten.",
+                           "Use the installer from the Canary website instead. "
+                           "Settings and data are kept.") + "</p>")
+            return self._send(notfall_seite(txt, en), "text/html; charset=utf-8")
         # Zweite Sperre gegen CSRF: alle Aktionen kommen als JSON und muessen das
         # auch sagen. Ein Formular oder ein no-cors-fetch von einer fremden Seite
         # kann nur text/plain, multipart oder urlencoded schicken; fuer
@@ -16564,9 +16757,9 @@ class Handler(BaseHTTPRequestHandler):
             # Beenden alles ueberschreiben: dann lieber gar nicht erst.
             if eve_laeuft():
                 self._send(json.dumps({"ok": False, "msg":
-                    "EVE laeuft gerade. Der Client schreibt seine Einstellungen "
-                    "beim Beenden und wuerde alles ueberschreiben. Bitte erst "
-                    "EVE schliessen."}))
+                    "EVE läuft gerade. Der Client schreibt seine Einstellungen "
+                    "beim Beenden und würde alles überschreiben. Bitte erst "
+                    "EVE schließen."}))
                 return
             if was == "kopieren":
                 quelle = str(body.get("quelle") or "")
@@ -18345,9 +18538,9 @@ padding:7px 14px;border-radius:8px;cursor:pointer;margin:4px 6px 0 0}
  <span class="hwrap"><span class="pill" id="toolsBtn" title="Overlay, OBS Overlay, Stoppuhr und EVE-Einstellungen">🧰 Werkzeuge ▾</span>
   <div id="toolsMenu" hidden>
    <span class="pill" id="ovToggle" title="Always-on-top Mini-Overlay (Chrome, Edge, Firefox)">◱ Overlay</span>
-   <span class="pill" id="obsBtn" title="Overlay fuer OBS einrichten: Aussehen waehlen, Adresse kopieren, in OBS als Browser-Quelle einfuegen. Mit Anleitung.">🎥 OBS Overlay</span>
-   <span class="pill" id="uhrBtn" title="Stoppuhr fuer eine Aktivitaet: starten, pausieren, am Ende als Trip speichern. Zaehlt mit, wieviel in der Zeit gefoerdert wurde.">⏱ Stoppuhr</span>
-   <span class="pill" id="setBtn" title="EVE-Einstellungen sichern, wiederherstellen und das UI eines Charakters auf andere uebertragen. Alpha.">💾 EVE-Einstellungen</span>
+   <span class="pill" id="obsBtn" title="Overlay für OBS einrichten: Aussehen wählen, Adresse kopieren, in OBS als Browser-Quelle einfügen. Mit Anleitung.">🎥 OBS Overlay</span>
+   <span class="pill" id="uhrBtn" title="Stoppuhr für eine Aktivität: starten, pausieren, am Ende als Trip speichern. Zählt mit, wieviel in der Zeit gefördert wurde.">⏱ Stoppuhr</span>
+   <span class="pill" id="setBtn" title="EVE-Einstellungen sichern, wiederherstellen und das UI eines Charakters auf andere übertragen. Alpha.">💾 EVE-Einstellungen</span>
    <span class="pill" id="zerBtn" title="Beute einfügen: Canary sagt je Posten, ob Zerlegen oder Verkaufen mehr bringt.">♻ Zerlegen?</span>
    <span class="pill" id="routeBtn" title="Routen speichern und mit einem Klick als Wegpunkte in den Client schreiben.">🧭 Routen</span>
    <span class="pill" id="skillBtn" title="Skillplan aus dem Spiel einfügen: zeigt, welche Attribute der Plan wirklich braucht, und sortiert ihn auf Wunsch nach Attribut-Paaren um.">🎓 Skillplan</span>
@@ -18411,8 +18604,8 @@ padding:7px 14px;border-radius:8px;cursor:pointer;margin:4px 6px 0 0}
      die Zahlen sagen, was am meisten bringt, aber nicht, warum man es
      trotzdem nicht fliegt. Bewusst ein eigenes Fenster: die Abyss-Tabelle
      wird im Zwei-Sekunden-Takt neu gezeichnet, ein Textfeld mitten darin
-     wuerde beim Tippen wegspringen. Denselben Fehler hatte der Knopf
-     "Fuer alle beitragen" (Savox76, 05.09.2026). -->
+     würde beim Tippen wegspringen. Denselben Fehler hatte der Knopf
+     "Für alle beitragen" (Savox76, 05.09.2026). -->
 <dialog id="fnotizDlg">
  <h2>📝 <span id="fnotizTitel">Notiz</span></h2>
  <div class="hint" id="fnotizWas"></div>
@@ -18590,25 +18783,25 @@ padding:7px 14px;border-radius:8px;cursor:pointer;margin:4px 6px 0 0}
 </dialog>
 
 <!-- Belt-Auswertung. Bewusst ein eigener Dialog im festen HTML und NICHT im
-     Grid: die Live-Ansicht baut sich alle zwei Sekunden neu auf und wuerde ein
+     Grid: die Live-Ansicht baut sich alle zwei Sekunden neu auf und würde ein
      Eingabefeld darin samt Inhalt wegwerfen. -->
 <dialog id="setDlg">
  <h2>💾 EVE-Einstellungen <span class="alphabanner" style="font-size:11px">ALPHA</span></h2>
  <p class="sub">EVE legt sein Fensterlayout je Charakter in einer Datei ab, dazu
  die Konto- und Grafikeinstellungen. Canary kann den ganzen Ordner sichern,
- zurueckspielen und das Layout eines Charakters auf andere uebertragen.
+ zurückspielen und das Layout eines Charakters auf andere übertragen.
  <b>EVE muss dabei geschlossen sein</b>, der Client schreibt seine Einstellungen
- erst beim Beenden und wuerde sonst alles ueberschreiben.</p>
+ erst beim Beenden und würde sonst alles überschreiben.</p>
  <div id="setInhalt"></div>
  <div style="text-align:right;margin-top:10px"><button class="btn" id="setZu">Schließen</button></div>
 </dialog>
 
 <dialog id="uhrDlg">
  <h2>⏱ Stoppuhr</h2>
- <p class="sub">Fuer eine einzelne Aktivitaet: einen Belt, eine Runde Abyss, ein
- Event. Beim Speichern haelt Canary fest, wie lange es lief und wieviel in der
- Zeit gefoerdert wurde. Das ist etwas anderes als die Trips, die Canary selbst
- am Abdocken zaehlt.</p>
+ <p class="sub">Für eine einzelne Aktivität: einen Belt, eine Runde Abyss, ein
+ Event. Beim Speichern hält Canary fest, wie lange es lief und wieviel in der
+ Zeit gefördert wurde. Das ist etwas anderes als die Trips, die Canary selbst
+ am Abdocken zählt.</p>
  <div id="uhrAn"></div>
  <div id="uhrListe" style="margin-top:12px"></div>
  <div style="text-align:right;margin-top:10px"><button class="btn" id="uhrZu">Schließen</button></div>
@@ -18856,6 +19049,16 @@ const ESI_WAS={
  profil:'Porträt, Kontostand und Schiff',
  timeline:'die ESI-Ereignisse im Verlauf',
  abyss:'das geflogene Schiff je Durchgang'};
+const ESI_WAS_EN={
+ industrie:'manufacturing, research and how long they take',
+ planeten:'colonies, extractors and expiry times',
+ vault:'ore stock in the stations',
+ wallet:'wallet journal and market transactions',
+ live:'ship, balance, cargo hold, Heavy Water',
+ missionen:'rewards and time bonuses from the journal, ship in the abyss',
+ profil:'portrait, balance and ship',
+ timeline:'the ESI events in the timeline',
+ abyss:'the ship flown in each run'};
 // Markierung an den Tabs auffrischen. Drei Zustaende: gebraucht und verbunden,
 // gebraucht und NICHT verbunden, gebraucht aber ein Char muss neu verbunden
 // werden (fehlender Scope, z.B. nach dem Industrie-Update).
@@ -18918,7 +19121,7 @@ function esiTabs(){
   let m=el.querySelector('.esitab');
   if(!art){if(m)m.remove();return;}
   if(!m){m=document.createElement('span');m.className='esitab';el.appendChild(m);}
-  const was=ESI_WAS[el.dataset.v]||'';
+  const was=(en?ESI_WAS_EN:ESI_WAS)[el.dataset.v]||'';
   let kl,titel;
   if(!verbunden.length){
    kl='aus';
@@ -18968,7 +19171,7 @@ document.querySelectorAll('#opts input[name=misskopf]').forEach(
 $('#saveLogDir').onclick=async()=>{
  const st=$('#logDirStat');st.textContent='Prüfe …';st.style.color='';
  const r=await post({action:'log_dir',path:$('#logDir').value});
- st.textContent=r.msg||'';st.style.color=r.ok?'var(--green)':'var(--red)';
+ st.textContent=srv(r.msg||'');st.style.color=r.ok?'var(--green)':'var(--red)';
  if(r.ok){if(r.state)state=r.state;tick();}};
 $('#logDir').onkeydown=e=>{if(e.key==='Enter')$('#saveLogDir').click();};
 document.querySelectorAll('#opts input[name=skin]').forEach(r=>r.onchange=()=>{
@@ -19207,7 +19410,7 @@ function previewVoice(){
 
 $('#gear').onclick=()=>{syncOpts();$('#opts').showModal();};
 $('#close').onclick=()=>$('#opts').close();
-$('#reset').onclick=async()=>{if(confirm('Auswertung ab jetzt neu starten? Alte Daten bleiben gespeichert, werden aber ausgeblendet.')){await post({action:'reset'});tick();syncOpts();}};
+$('#reset').onclick=async()=>{if(confirm(lang==='en'?'Restart the evaluation from now? Old data stays stored but is hidden.':'Auswertung ab jetzt neu starten? Alte Daten bleiben gespeichert, werden aber ausgeblendet.')){await post({action:'reset'});tick();syncOpts();}};
 $('#unreset').onclick=async()=>{await post({action:'clear_baseline'});tick();syncOpts();};
 $('#backup').onclick=async()=>{const r=await post({action:'backup'});
  alert((lang==='en'?'Backup: ':'Sicherung: ')+r.file);};
@@ -19290,12 +19493,12 @@ $('#laserOffMode').onchange=async()=>{await post({action:'laser_off_mode',modus:
 $('#esiLogin').onclick=async()=>{
  const r=await post({action:'esi_login'});
  if(r.url)window.open(r.url,'_blank');
- else alert(r.error||'Login konnte nicht gestartet werden.');
+ else alert(srv(r.error||'Login konnte nicht gestartet werden.'));
 };
 $('#checkUpd').onclick=async()=>{
  $('#updstatus').textContent='Prüfe …';$('#doUpd').hidden=true;
  const r=await post({action:'check_update'});
- if(!r.ok){$('#updstatus').textContent=r.error;return;}
+ if(!r.ok){$('#updstatus').textContent=srv(r.error);return;}
  const enU=(lang==='en');
  if(r.available){$('#updstatus').textContent=(enU?'New version available: ':'Neue Version verfügbar: ')+r.latest+(enU?' (installed: ':' (installiert: ')+r.current+')';$('#doUpd').hidden=false;}
  else $('#updstatus').textContent=(enU?'You have the latest version (':'Du hast die aktuellste Version (')+r.current+').';
@@ -19313,8 +19516,8 @@ $('#doUpd').onclick=async()=>{
       ? (enU2?('Update to '+(r.latest||'')+' installed. Restarting, the page reloads in a moment.')
              :('Update auf '+(r.latest||'')+' installiert. Neustart läuft, die Seite lädt gleich neu.'))
      : r.lage==='aktuell' ? (enU2?'Already up to date.':'Bereits aktuell.')
-     : (r.message||''))
-  : r.error;
+     : srv(r.message||''))
+  : srv(r.error);
  if(r.ok&&r.updated)setTimeout(()=>location.reload(),4000);
 };
 document.querySelectorAll('#opts input[name=mode]').forEach(r=>r.onchange=()=>post({action:'mode',mode:r.value}));
@@ -19417,12 +19620,13 @@ function syncOpts(){
  // Aufgetretene Fehlercodes auflisten, damit man sie schicken kann
  const errs=state.errors||[];
  $('#errBox').innerHTML=errs.length
-  ? '<b style="color:var(--red)">Aufgetretene Fehler:</b><br>'+errs.map(e=>
-     esc(e.code)+(e.n>1?' ×'+e.n:'')+' &middot; '+esc(e.help)).join('<br>')
-    +'<br>Mit „🩺 Diagnose kopieren" den vollen Bericht holen und schicken.'
+  ? '<b style="color:var(--red)">'+(lang==='en'?'Errors that occurred:':'Aufgetretene Fehler:')+'</b><br>'+errs.map(e=>
+     esc(e.code)+(e.n>1?' ×'+e.n:'')+' &middot; '+esc(srv(e.help))).join('<br>')
+    +(lang==='en'?'<br>Use "🩺 Copy diagnostics" to get the full report and send it.'
+      :'<br>Mit „🩺 Diagnose kopieren" den vollen Bericht holen und schicken.')
   : '';
- $('#baseinfo').textContent=state.baseline_day?('Aktive Baseline: zählt seit '+state.baseline_day+' (UTC).'):'Keine Baseline aktiv.';
- $('#loginfo').textContent='Log-Ordner: '+(state.log_dir||'nicht gefunden!')+' · Dateien: '+state.progress.done+'/'+state.progress.total;
+ $('#baseinfo').textContent=state.baseline_day?(lang==='en'?'Active baseline: counting since '+state.baseline_day+' (UTC).':'Aktive Baseline: zählt seit '+state.baseline_day+' (UTC).'):'Keine Baseline aktiv.';
+ $('#loginfo').textContent='Log-Ordner: '+(state.log_dir||(lang==='en'?'not found!':'nicht gefunden!'))+' · Dateien: '+state.progress.done+'/'+state.progress.total;
  // Wie beim Log-Ordner: nur befuellen, solange niemand darin tippt. Vorher
  // reichte es, im selben Dialog irgendetwas anderes zu speichern — jeder
  // andere Knopf ruft syncOpts() auf, und die frisch getippten Namen waren
@@ -19443,7 +19647,7 @@ function syncOpts(){
  if(state.esi){
   $('#esiNudge').hidden=(state.esi.chars||[]).length>0;
   $('#esiChars').innerHTML=(state.esi.chars||[]).map(c=>
-   '👤 <b>'+esc(c.name)+'</b>: '+esc(c.status)+(c.ship?' · '+esc(c.ship):'')+(c.wallet!=null?' · Wallet: '+fmtM(c.wallet)+' ISK':'')+
+   '👤 <b>'+esc(c.name)+'</b>: '+esc(srv(c.status))+(c.ship?' · '+esc(c.ship):'')+(c.wallet!=null?' · Wallet: '+fmtM(c.wallet)+' ISK':'')+
    ' <span class="esiForget" data-char="'+esc(c.name)+'" style="cursor:pointer;text-decoration:underline">trennen</span>'
   ).join('<br>')||'';
   document.querySelectorAll('.esiForget').forEach(b=>b.onclick=async()=>{
@@ -19526,11 +19730,11 @@ function handleAlerts(){
   // keine fremde Adresse ins Bild kommen, auch nicht ueber Umwege.
   const lg=(a.logo&&/^(corporations|alliances)\\/[0-9]+$/.test(a.logo))
    ? `<img class="alogo" src="https://images.evetech.net/${a.logo}/logo?size=32" alt="">` : '';
-  return `<div class="alert ${a.kind}">${lg}[${t}] ${esc(a.text)}</div>`}).join('');
+  return `<div class="alert ${a.kind}">${lg}[${t}] ${esc(srv(a.text))}</div>`}).join('');
  // Notification-API kann fehlen (aelterer Browser/WebView, kein Secure-Context).
  // Ohne diese Pruefung wuerde jeder tick() hier werfen und die Seite bliebe leer.
  const canNotify=('Notification' in window)&&Notification.permission==='granted';
- const notify=(title,a)=>{if(canNotify)new Notification(title,{body:a.text});};
+ const notify=(title,a)=>{if(canNotify)new Notification(srv(title),{body:srv(a.text)});};
  for(const a of list){
   if(a.id<=lastAlertId)continue;
   lastAlertId=a.id;                 // immer hochsetzen, auch fuer alte Alarme
@@ -19728,7 +19932,7 @@ async function runUpdate(){
  let r;try{r=await post({action:'do_update'});}catch(e){r=null;}
  if(r&&r.ok&&r.updated){waitForRestart();return;}
  if(b)b.dataset.busy='';
- alert((r&&(r.error||r.message))||(en?'Update failed.':'Update fehlgeschlagen.'));
+ alert(srv((r&&(r.error||r.message))||(en?'Update failed.':'Update fehlgeschlagen.')));
  updateBanner();updateBadge();
 }
 async function waitForRestart(){
@@ -20270,7 +20474,7 @@ function missionHtml(m){
     : (lang==='en'?'% like a shared template':'% wie eine geteilte Vorlage');
   return `🔗 ${esc(m.name)} <span class="mconf">${lang==='en'?m.conf+wo:'zu '+m.conf+wo}</span>${gd}`;
  }
- const c=m.conf!=null?` <span class="mconf">~${m.conf}% sicher</span>`:'';
+ const c=m.conf!=null?` <span class="mconf">~${m.conf}% ${lang==='en'?'sure':'sicher'}</span>`:'';
  return `🎯 ${esc(m.name)}${c}${gd}`;
 }
 // Ort statt Mission. Ein Abyss-Lauf ist keine Mission, deshalb eigenes Zeichen
@@ -20353,7 +20557,7 @@ function routeStatus(t,gut){
 
 function routeSichern(){
  post({action:'routen_speichern',routen:routen}).then(r=>{
-  if(r&&r.ok===false)routeStatus(r.fehler||'',false);
+  if(r&&r.ok===false)routeStatus(srv(r.fehler||''),false);
  }).catch(()=>{});
 }
 
@@ -20588,7 +20792,7 @@ function zerMalen(r){
  if(!ziel)return;
  if(!r||!r.ok){
   ziel.innerHTML=`<div class="cardwarn" style="margin-top:10px">${
-    esc((r&&r.fehler)||(en?'Server not reachable':'Server nicht erreichbar'))}</div>`;
+    esc(srv((r&&r.fehler)||(en?'Server not reachable':'Server nicht erreichbar')))}</div>`;
   return;
  }
  const zerl=r.zeilen.filter(z=>z.rat==='zerlegen');
@@ -20729,7 +20933,7 @@ document.addEventListener('click',e=>{
   if(!r||!(r.systeme||[]).length){routeStatus(en?'This route is empty.':'Diese Route ist leer.',false);return;}
   routeStatus(en?'Setting …':'Setze …');
   post({action:'route_setzen',char:char,systeme:r.systeme}).then(a=>{
-   routeStatus((a&&a.msg)||(en?'No answer':'Keine Antwort'),!!(a&&a.ok));
+   routeStatus(srv((a&&a.msg)||(en?'No answer':'Keine Antwort')),!!(a&&a.ok));
   }).catch(()=>routeStatus(en?'Server not reachable':'Server nicht erreichbar',false));
  }
 });
@@ -20775,7 +20979,7 @@ document.getElementById('skillGo').onclick=async()=>{
  const stat=document.getElementById('skillStat');
  stat.textContent=en7?'Checking …':'Prüfe …';
  let r;try{r=await post({action:'skillplan',text:document.getElementById('skillIn').value});}catch(e){r=null;}
- if(!r||!r.ok){stat.textContent=(r&&r.fehler)?r.fehler:(en7?'Server not reachable':'Server nicht erreichbar');return;}
+ if(!r||!r.ok){stat.textContent=(r&&r.fehler)?srv(r.fehler):(en7?'Server not reachable':'Server nicht erreichbar');return;}
  stat.textContent=r.n+(en7?' skill levels · ':' Skill-Stufen · ')+fmt(r.sp)+' SP';
  const max=Math.max(1,...r.attribute.map(a=>a.sp));
  let h='<div class="sect" style="margin-top:10px">'+(en7?'Training weight per attribute':'Trainingsgewicht je Attribut')+'</div>';
@@ -20914,9 +21118,9 @@ function fleetPowerCard(chars){
  const t=v.tier, n=v.miners.length;
  const pct=Math.min(100,100*v.m3min/15000);   // Balken relativ zu 15000 = voll
  let sub;
- if(v.fullVer)sub=n+' '+(n===1?'Schiff':'Schiffe')+' · ✅ ESI-verifiziert';
- else if(v.ver.length)sub=v.ver.length+' von '+n+' ESI-verifiziert · Rest geschätzt';
- else sub=n+' '+(n===1?'Schiff':'Schiffe')+' · geschätzt aus Log';
+ if(v.fullVer)sub=n+' '+(lang==='en'?(n===1?'ship':'ships')+' · ✅ ESI verified':(n===1?'Schiff':'Schiffe')+' · ✅ ESI-verifiziert');
+ else if(v.ver.length)sub=v.ver.length+(lang==='en'?' of '+n+' ESI verified · rest estimated':' von '+n+' ESI-verifiziert · Rest geschätzt');
+ else sub=n+' '+(lang==='en'?(n===1?'ship':'ships')+' · estimated from log':(n===1?'Schiff':'Schiffe')+' · geschätzt aus Log');
  if(v.stillSeit!=null&&v.stillSeit>120){
   const m2=Math.round(v.stillSeit/60);
   sub+=(lang==='en'
@@ -20924,7 +21128,7 @@ function fleetPowerCard(chars){
     :` · <span style="color:var(--gold)" title="Diese Zahl ist die Dauerleistung (beste 5 Minuten der letzten Stunde) und fällt nach einem Stopp langsam ab.">Nachlauf, letzte Lieferung vor ${m2} min</span>`);
  }
  const verLine=v.mined>0
-   ?`<div class="mfpver">✅ ESI-verifiziert: <b>${fmtC(v.mined)} m³</b> in 30 Tagen gefördert · Ø ${fmtC(v.mined/30)}/Tag${v.avgBonus!=null?' · Skill-Bonus +'+v.avgBonus+'%':''}</div>`
+   ?`<div class="mfpver">✅ ${lang==='en'?'ESI verified':'ESI-verifiziert'}: <b>${fmtC(v.mined)} m³</b> ${lang==='en'?'mined in 30 days':'in 30 Tagen gefördert'} · Ø ${fmtC(v.mined/30)}/${lang==='en'?'day':'Tag'}${v.avgBonus!=null?' · Skill-Bonus +'+v.avgBonus+'%':''}</div>`
    :'';
  return `<div class="card mfp" style="grid-column:1/-1">
    <div class="mfphead">
@@ -21150,11 +21354,11 @@ function gegnerAbschnitte(x){
   if(gruppen[k].ab==null||t<gruppen[k].ab)gruppen[k].ab=t;
  }
  const teile=gruppen.filter(Boolean);
- if(teile.length>1)html+=' · '+teile.length+' Kampfabschnitte <span style="cursor:help" title="Abschnitt = Pause von über 90 Sekunden ohne eigenen Schaden vor einem neuen Gegner, meist ein Tor- oder Warp-Wechsel. EVE loggt Beschleunigungstore nicht, deshalb Abschnitte statt Taschen.">ⓘ</span>';
+ if(teile.length>1)html+=' · '+teile.length+(lang==='en'?' combat phases':' Kampfabschnitte')+' <span style="cursor:help" title="Abschnitt = Pause von über 90 Sekunden ohne eigenen Schaden vor einem neuen Gegner, meist ein Tor- oder Warp-Wechsel. EVE loggt Beschleunigungstore nicht, deshalb Abschnitte statt Taschen.">ⓘ</span>';
  html+='</div>';
  teile.forEach((t2,i)=>{
   html+='<div class="sub" style="margin-top:2px">'
-    +(teile.length>1?('<b>Abschnitt '+(i+1)+'</b> · ab '+new Date(t2.ab*1000).toLocaleTimeString().slice(0,5)+': '):'')
+    +(teile.length>1?('<b>'+(lang==='en'?'Phase ':'Abschnitt ')+(i+1)+'</b> · '+(lang==='en'?'from ':'ab ')+new Date(t2.ab*1000).toLocaleTimeString().slice(0,5)+': '):'')
     +esc(t2.namen.join(', '))+'</div>';
  });
  if(ohne.length)html+='<div class="sub" style="margin-top:2px"><b>ohne Zeitangabe</b>: '+esc(ohne.join(', '))+'</div>';
@@ -21246,13 +21450,13 @@ function ladeBalken(c){
 }
 
 function hwLine(hw){
- if(!hw)return 'per ⛽ setzen';
+ if(!hw)return lang==='en'?'set via ⛽':'per ⛽ setzen';
  const basis=hw.asof?' · Basis '+new Date(hw.asof*1000).toLocaleTimeString().slice(0,5):'';
  if(hw.refill){
-  const nx=hw.next?'~'+new Date(hw.next*1000).toLocaleTimeString().slice(0,5):'in Kürze';
-  return 'nachgefüllt (Kern läuft weiter), frische ESI-Basis '+nx+basis;
+  const nx=hw.next?'~'+new Date(hw.next*1000).toLocaleTimeString().slice(0,5):(lang==='en'?'soon':'in Kürze');
+  return (lang==='en'?'refilled (core keeps running), fresh ESI baseline ':'nachgefüllt (Kern läuft weiter), frische ESI-Basis ')+nx+basis;
  }
- if(hw.on&&hw.eta)return 'reicht bis ~'+new Date(hw.eta*1000).toLocaleTimeString().slice(0,5)+' Uhr'+(hw.src==='esi'?(lang==='en'?' (ESI usage)':' (ESI-Verbrauch)'):'')+basis;
+ if(hw.on&&hw.eta)return (lang==='en'?'lasts until ~':'reicht bis ~')+new Date(hw.eta*1000).toLocaleTimeString().slice(0,5)+(lang==='en'?'':' Uhr')+(hw.src==='esi'?(lang==='en'?' (ESI usage)':' (ESI-Verbrauch)'):'')+basis;
  return hwQuiet(hw)+basis;
 }
 // Mining-Karte eines Charakters (Erz, m³, Heavy Water, Lager, Gefahr).
@@ -21272,15 +21476,15 @@ function miningCardHtml(c){
      <option value="mission"${c.role==='mission'?' selected':''}>🎯 Missionen</option>
      <option value="pvp"${c.role==='pvp'?' selected':''}>⚔ PvP</option>
     </select>
-    <span class="mini">${c.cargo_full?'<span class="warnbadge drone">⚠ Frachtraum voll!</span> · ':''}${(c.tool_warns||[]).map(w=>'<span class="warnbadge'+(w.drone?' drone':'')+'">⚠ '+esc(w.tool)+(w.count>1?' ×'+w.count:'')+'</span> · ').join('')}${(c.lasers_off||[]).map(w=>'<span class="warnbadge">⛔ '+esc(w.tool)+' aus</span> · ').join('')}${c.heavy_water&&c.heavy_water.on&&!c.heavy_water.refill&&c.heavy_water.min_left<30?'<span class="warnbadge drone">⛽ HW ~'+c.heavy_water.min_left+' min</span> · ':''}${c.drones_idle?'<span class="warnbadge">🤖 Drohnen ohne Erz</span> · ':''}${c.laser_stalled?'<span class="warnbadge">⛏ Laser ohne Erz</span> · ':''}${c.rate_low?'<span class="warnbadge">⚠ Rate '+c.rate_low+'%</span> · ':''}${mineIdle(c,state)?'<span class="warnbadge">⚠ Kein Erz seit '+Math.round(c.mine_idle/60)+' min</span> · ':''}${fmtM(c.total_isk)} ISK · ${fmt(c.m3h)} m³/h${c.dps_in>0?' · <span class=\"in\">⚠ '+c.dps_in+' DPS rein</span>':''}</span>
+    <span class="mini">${c.cargo_full?'<span class="warnbadge drone">⚠ '+(lang==='en'?'Cargo hold full!':'Frachtraum voll!')+'</span> · ':''}${(c.tool_warns||[]).map(w=>'<span class="warnbadge'+(w.drone?' drone':'')+'">⚠ '+esc(w.tool)+(w.count>1?' ×'+w.count:'')+'</span> · ').join('')}${(c.lasers_off||[]).map(w=>'<span class="warnbadge">⛔ '+esc(w.tool)+(lang==='en'?' off':' aus')+'</span> · ').join('')}${c.heavy_water&&c.heavy_water.on&&!c.heavy_water.refill&&c.heavy_water.min_left<30?'<span class="warnbadge drone">⛽ HW ~'+c.heavy_water.min_left+' min</span> · ':''}${c.drones_idle?'<span class="warnbadge">🤖 Drohnen ohne Erz</span> · ':''}${c.laser_stalled?'<span class="warnbadge">⛏ Laser ohne Erz</span> · ':''}${c.rate_low?'<span class="warnbadge">⚠ Rate '+c.rate_low+'%</span> · ':''}${mineIdle(c,state)?'<span class="warnbadge">⚠ Kein Erz seit '+Math.round(c.mine_idle/60)+' min</span> · ':''}${fmtM(c.total_isk)} ISK · ${fmt(c.m3h)} m³/h${c.dps_in>0?' · <span class=\"in\">⚠ '+c.dps_in+' DPS rein</span>':''}</span>
    </div>
    <div class="cbody">
    ${tripAngebot(c)}
-   ${c.cargo_full?`<div class="cardwarn drone">⚠ Frachtraum voll! Erz verladen oder komprimieren.</div>`:''}
+   ${c.cargo_full?`<div class="cardwarn drone">⚠ ${lang==='en'?'Cargo hold full! Move or compress the ore.':'Frachtraum voll! Erz verladen oder komprimieren.'}</div>`:''}
    ${(c.tool_warns||[]).map(w=>w.drone
      ?`<div class="cardwarn drone">⚠ ${esc(w.tool)}${w.count>1?' ×'+w.count:''} abgeschaltet, Drohnen prüfen!</div>`
      :`<div class="cardwarn">⚠ ${esc(w.tool)}${w.count>1?' ×'+w.count:''} abgeschaltet, Ziel prüfen</div>`).join('')}
-   ${(c.lasers_off||[]).map(w=>`<div class="cardwarn">⛔ ${esc(w.tool)} aus seit ${new Date(w.since*1000).toLocaleTimeString().slice(0,5)}. Neues Ziel erfassen! <span class="laserok" data-char="${esc(c.name)}" data-tool="${esc(w.tool)}">✓ erledigt</span></div>`).join('')}
+   ${(c.lasers_off||[]).map(w=>`<div class="cardwarn">⛔ ${esc(w.tool)} ${lang==='en'?'off since':'aus seit'} ${new Date(w.since*1000).toLocaleTimeString().slice(0,5)}. ${lang==='en'?'Lock a new target!':'Neues Ziel erfassen!'} <span class="laserok" data-char="${esc(c.name)}" data-tool="${esc(w.tool)}">✓ ${lang==='en'?'done':'erledigt'}</span></div>`).join('')}
    ${(c.kristalle&&c.kristalle.length)?(()=>{
      const frisch=c.kristall_ts&&(Date.now()/1000-c.kristall_ts)<600;
      const inhalt='💎 '+(lang==='en'?'Crystals shattered this trip':'Kristalle zersprungen diesen Trip')+': '+c.kristalle.map(k=>esc(k[0])+' ×'+k[1]).join(', ')+(c.kristall_ts?' · '+(lang==='en'?'last at ':'zuletzt ')+new Date(c.kristall_ts*1000).toLocaleTimeString().slice(0,5):'');
@@ -21288,8 +21492,8 @@ function miningCardHtml(c){
    })():''}
    ${c.drones_idle?`<div class="cardwarn">🤖 Drohnen liefern gerade kein Erz (gestoppt, voll oder auf dem Rückweg).</div>`:''}
    ${c.laser_stalled?`<div class="cardwarn">⛏ Strip Miner liefert gerade kein Erz, während die Drohnen weiterlaufen.</div>`:''}
-   ${c.rate_low?`<div class="cardwarn">⚠ Abbaurate nur noch ${c.rate_low}%. Vermutlich ist ein Modul oder eine Drohne aus.</div>`:''}
-   ${mineIdle(c,state)?`<div class="cardwarn">⚠ Seit ${Math.round(c.mine_idle/60)} min kein Erz. Laser und Drohnen prüfen!</div>`:''}
+   ${c.rate_low?`<div class="cardwarn">⚠ ${lang==='en'?'Mining rate down to '+c.rate_low+'%. A module or a drone is probably off.':'Abbaurate nur noch '+c.rate_low+'%. Vermutlich ist ein Modul oder eine Drohne aus.'}</div>`:''}
+   ${mineIdle(c,state)?`<div class="cardwarn">⚠ ${lang==='en'?'No ore for '+Math.round(c.mine_idle/60)+' min. Check lasers and drones!':'Seit '+Math.round(c.mine_idle/60)+' min kein Erz. Laser und Drohnen prüfen!'}</div>`:''}
    ${(localStorage.getItem('iskCoach')==='1'&&c.lost_isk>=1000&&!c.command_ship)?`<div class="cardwarn">💸 ${lang==='en'?'Downtime loss this session':'Stillstand-Verlust diese Session'}: ≈ ${fmtM(c.lost_isk)} ISK${c.lost_paused?(lang==='en'?' <span style="color:var(--dim);font-weight:400">(paused, docked/warp)</span>':' <span style="color:var(--dim);font-weight:400">(pausiert, angedockt/Warp)</span>'):''}</div>`:''}
    <div class="sub">${c.trips>0?'Trip '+(c.trips+1)+' · seit Abdocken':'Session'} ${c.session_min} min · <span title="${lang==='en'?'How often a mining module shut off at a depleted rock. Counted per module and per character: two lasers on the same rock count twice, three characters on it three times as often. The log does not say which rock it was.':'So oft hat ein Mining-Modul an einem leer gebaggerten Brocken abgeschaltet. Gezählt je Modul und je Charakter: zwei Laser am selben Brocken zählen zweimal, drei Charaktere daran dreimal so oft. Welcher Brocken es war, steht nicht im Log.'}">${c.depleted} ${lang==='en'?'module stops at empty rocks':'Modul-Stopps an leeren Brocken'}</span>${c.boost?' · '+c.boost.n+' in der Flotte':''} · Preise: ${state.price_src==='esi'?'ESI · ':''}${state.regions[state.region]}</div>
    ${dangerLine(c)}
@@ -21299,7 +21503,7 @@ function miningCardHtml(c){
     <div class="stat" title="${lang==='en'?'Average over the WHOLE session: mined volume divided by session time. Includes warm-up and pauses, so it reacts more slowly than the Fleet Power number above.':'Schnitt über die GESAMTE Sitzung: gefördertes Volumen geteilt durch die Sitzungszeit. Anlauf und Pausen zählen mit, darum reagiert die Zahl träger als die Fleet-Power-Zahl oben.'}"><div class="l">m³/h</div><div class="v out">${fmt(c.m3h)}</div></div>
     ${c.isk_h>0?`<div class="stat" title="${lang==='en'?'Ore value per hour at current prices, same time base as m³/h. Compare T2 crystals (more yield, residue) against ORE strip miners (no loss) fairly.':'Erz-Wert pro Stunde zu aktuellen Preisen, gleiche Zeitbasis wie m³/h. Damit lassen sich T2-Kristalle (mehr Ertrag, Verschnitt) und ORE Strip Miner (verlustfrei) fair vergleichen.'}"><div class="l">≈ ISK/h (Erz)</div><div class="v isk">${fmtM(c.isk_h)}</div></div>`:''}
     ${(c.bonus&&c.bonus.n>0)?`<div class="stat" title="Lieferungen mit vervielfachtem Ertrag. Canary erkennt sie daran, dass die Menge ein exaktes Vielfaches deiner Normallieferung ist. Gezeigt wird nur der Teil, der über die Normalmenge hinausging.">
-     <div class="l">Bonus-Erträge (${c.bonus.n} von ${c.bonus.von} · ${c.bonus.quote}%)</div>
+     <div class="l">${lang==='en'?'Bonus yields':'Bonus-Erträge'} (${c.bonus.n} ${lang==='en'?'of':'von'} ${c.bonus.von} · ${c.bonus.quote}%)</div>
      <div class="v isk">${fmtM(c.bonus.isk)}<span class="sub" style="display:block;font-weight:400">${fmt(c.bonus.m3)} m³ extra</span></div></div>`:''}
     <div class="stat" title="${lang==='en'?`Ore counted from the game logs since you last docked, valued at instant-sell prices in the selected region. Counted, not read out: it rises with every mining cycle and resets when you dock. Unloading into an Orca leaves no trace in the log, so after that it reads too high until the next EVE login check.`:`Erz, das seit dem letzten Andocken aus den Gamelogs gezählt wurde, bewertet zu Sofortverkaufspreisen der eingestellten Region. Gezählt, nicht ausgelesen: die Zahl wächst mit jedem Förderzyklus und fällt beim Andocken auf null. Abladen in eine Orca hinterlässt keine Logzeile, danach steht hier bis zum nächsten Abgleich über den EVE-Login zu viel.`}"><div class="l">Laderaum ≈ ${fmt(c.hold_m3)} m³ · ${state.regions[state.region]}</div><div class="v isk">${
       c.hold_prices==='none'
@@ -21321,11 +21525,11 @@ function miningCardHtml(c){
      <div class="sub">${lang==='en'?'Mining m³/min · last':'Mining m³/min · letzte'} ${n} min · ${lang==='en'?'peak':'Spitze'} ${fmt(peak)} · Ø ${fmt(avg)}</div>`;})():''}
    ${c.ores.length?`<div class="sect">Mining</div><table>`+c.ores.map(o=>o.known
      ?`<tr><td>${esc(o.ore)}<div class="bar" style="width:${100*o.isk/maxOre}%"></div></td>
-      <td class="r">${fmt(o.units)} Stk</td><td class="r isk">${fmtM(o.isk)}</td></tr>`
+      <td class="r">${fmt(o.units)} ${lang==='en'?'units':'Stk'}</td><td class="r isk">${fmtM(o.isk)}</td></tr>`
      :`<tr title="Dieses Erz kennt Canary noch nicht, daher kein Wert. Bitte den Namen im Discord melden."><td>⚠ ${esc(o.ore)}</td>
-      <td class="r">${fmt(o.units)} Stk</td><td class="r" style="color:var(--gold)">unbekannt</td></tr>`).join('')+`</table>`
+      <td class="r">${fmt(o.units)} ${lang==='en'?'units':'Stk'}</td><td class="r" style="color:var(--gold)">unbekannt</td></tr>`).join('')+`</table>`
      +(c.ores.some(o=>!o.known)?`<div class="sub" style="color:var(--gold)">⚠ Ein Erz ist Canary unbekannt (oben markiert). Bitte den Namen im Discord melden, dann nehme ich es auf.</div>`:''):''}
-   ${c.verschnitt?`<div class="sub" style="margin-top:2px" title="${esc(c.verschnitt.posten.map(v=>v.ore+': '+fmt(v.units)+' Stk ≈ '+fmtM(v.isk)+' ISK').join(' · '))}">♻ ${lang==='en'?'Residue this trip':'Verschnitt diesen Trip'}: ${fmt(c.verschnitt.units)} Stk · ${fmt(c.verschnitt.m3)} m³ ≈ <span class="in">${fmtM(c.verschnitt.isk)} ISK</span> · ${c.verschnitt.quote}%${lang==='en'?' of yield lost':' der Förderung verloren'}</div>`:''}
+   ${c.verschnitt?`<div class="sub" style="margin-top:2px" title="${esc(c.verschnitt.posten.map(v=>v.ore+': '+fmt(v.units)+(lang==='en'?' units ≈ ':' Stk ≈ ')+fmtM(v.isk)+' ISK').join(' · '))}">♻ ${lang==='en'?'Residue this trip':'Verschnitt diesen Trip'}: ${fmt(c.verschnitt.units)} ${lang==='en'?'units':'Stk'} · ${fmt(c.verschnitt.m3)} m³ ≈ <span class="in">${fmtM(c.verschnitt.isk)} ISK</span> · ${c.verschnitt.quote}%${lang==='en'?' of yield lost':' der Förderung verloren'}</div>`:''}
    ${c.compressed.length?`<div class="sect">Komprimiert (Session)</div><table>`+c.compressed.map(k=>
      `<tr><td>${esc(k.type)}</td><td class="r">${fmt(k.units)} Stk</td><td class="r">${fmt(k.m3)} m³</td><td class="r isk">${fmtM(k.isk)}</td></tr>`).join('')+`</table>`:''}
    ${c.weapons.length?`<div class="sect">Waffen</div><table>`+c.weapons.map(w=>
@@ -21411,7 +21615,7 @@ function safeCards(chars){
   try{return cardHtml(c);}
   catch(e){console.error('cardHtml',c&&c.name,e);
    return `<div class="card"><div class="chead"><span class="char">${esc((c&&c.name)||'?')}</span></div>`
-     +`<div class="cardwarn">⚠ Anzeige-Fehler: ${esc(e&&e.message||String(e))}</div></div>`;}
+     +`<div class="cardwarn">⚠ ${lang==='en'?'Display error':'Anzeige-Fehler'}: ${esc(e&&e.message||String(e))}</div></div>`;}
  }).join('');
 }
 // Event-Handler fuer beide Kartentypen; Selektoren, die im jeweiligen Grid nicht
@@ -21436,7 +21640,7 @@ function wireCards(){
  });
  document.querySelectorAll('.hwset').forEach(b=>b.onclick=async e=>{
   e.stopPropagation();
-  const v=prompt('Heavy Water im Laderaum (Stück). Nach dem Nachfüllen einfach Enter drücken, 0 entfernt die Anzeige:',b.dataset.fill||'');
+  const v=prompt(lang==='en'?'Heavy Water in the hold (units). After refilling just press Enter, 0 removes the display:':'Heavy Water im Laderaum (Stück). Nach dem Nachfüllen einfach Enter drücken, 0 entfernt die Anzeige:',b.dataset.fill||'');
   if(v===null)return;
   if(v.trim()===''&&!b.dataset.fill)return;
   if(v.trim()==='0'){await post({action:'heavy_water',char:b.dataset.char});tick();return;}
@@ -21491,7 +21695,9 @@ function cargoLine(cg){
  const age=Math.max(0,Math.round((now-cg.as_of)/60));
  const nxt=Math.round((cg.next-now)/60);
  const when=new Date(cg.as_of*1000).toISOString().slice(11,16);
- return `<div class="l">Stand: vor ${age} min · EVE ${when} · ${nxt>0?'nächste in '+nxt+' min':'wird aktualisiert'}</div>`;
+ return `<div class="l">${lang==='en'
+   ?`Updated ${age} min ago · EVE ${when} · ${nxt>0?'next in '+nxt+' min':'updating'}`
+   :`Stand: vor ${age} min · EVE ${when} · ${nxt>0?'nächste in '+nxt+' min':'wird aktualisiert'}`}</div>`;
 }
 function renderCombat(chars,summary){
  lastChars=chars;
@@ -21594,7 +21800,7 @@ function combatCardHtml(c){
     ${noBountyData?`<div class="cardnote">ℹ️ Für diese Mission stehen keine Bounty-Zahlungen im Log. Das ist bei Missionsgegnern normal, viele zahlen gar keine Bounty, an deinen Einstellungen liegt es nicht. Die echte Belohnung kommt bei EVE-Login aus dem Wallet.</div>`:''}
     ${c.weapons.length?`<div class="sect">Waffen</div><table>`+c.weapons.map(w=>
       `<tr><td>${esc(w[0])}<div class="bar" style="width:${100*w[1]/maxW}%"></div></td><td class="r">${fmt(w[1])} dmg</td></tr>`).join('')+`</table>`:''}
-    ${c.top_targets.length?`<div class="sect">${c.kills>0?'Top-Ziele':'Bekämpfte Gegner · '+(c.enemy_types||c.top_targets.length)+' Typen'}</div><table>`+c.top_targets.map(t=>
+    ${c.top_targets.length?`<div class="sect">${c.kills>0?'Top-Ziele':(lang==='en'?'Enemies fought · ':'Bekämpfte Gegner · ')+(c.enemy_types||c.top_targets.length)+(lang==='en'?' types':' Typen')}</div><table>`+c.top_targets.map(t=>
       `<tr><td>${esc(t[0])}</td><td class="r">${fmt(t[1])}</td></tr>`).join('')+`</table>`:''}
     <div class="sect">🛡 Defense</div>
     <div class="stats">
@@ -21619,12 +21825,13 @@ function combatCardHtml(c){
 // keine Bounty: ohne diesen Block sieht seine Karte aus, als haette er nichts
 // getan. cap in GJ, die Reparaturen in Hitpoints, deshalb getrennte Zeilen.
 const LOGI_LABEL={cap:'Cap',armor:'Panzerung',shield:'Schild',hull:'Struktur'};
+const LOGI_LABEL_EN={cap:'Cap',armor:'Armor',shield:'Shield',hull:'Hull'};
 const LOGI_EINH={cap:'GJ',armor:'HP',shield:'HP',hull:'HP'};
 function logiZeile(d){
  const k=Object.keys(d||{}).filter(a=>d[a]>0);
  if(!k.length)return '';
  return k.sort((a,b)=>d[b]-d[a]).map(a=>
-   (LOGI_LABEL[a]||a)+' '+fmt(d[a])+' '+(LOGI_EINH[a]||'')).join(' · ');
+   ((lang==='en'?LOGI_LABEL_EN:LOGI_LABEL)[a]||a)+' '+fmt(d[a])+' '+(LOGI_EINH[a]||'')).join(' · ');
 }
 function logiBlock(c){
  const L=c.logi;
@@ -21711,15 +21918,15 @@ function renderTotal(t){
  $('#empty').hidden=true;
  const maxOre=Math.max(1,...t.ores.map(o=>o.isk));
  $('#grid').innerHTML=`<div class="card">
-   <div class="char">Gesamt${state.baseline_day?' (seit '+state.baseline_day+')':''}</div>
+   <div class="char">${lang==='en'?'All time':'Gesamt'}${state.baseline_day?(lang==='en'?' (since ':' (seit ')+state.baseline_day+')':''}</div>
    <div class="sub">${t.days_active} aktive Tage · <span title="${lang==='en'?'How often a mining module shut off at a depleted rock. Counted per module and per character: two lasers on the same rock count twice, three characters on it three times as often. The log does not say which rock it was.':'So oft hat ein Mining-Modul an einem leer gebaggerten Brocken abgeschaltet. Gezählt je Modul und je Charakter: zwei Laser am selben Brocken zählen zweimal, drei Charaktere daran dreimal so oft. Welcher Brocken es war, steht nicht im Log.'}">${fmt(t.depleted)} ${lang==='en'?'module stops at empty rocks':'Modul-Stopps an leeren Brocken'}</span></div>
    <div class="stats">
     <div class="stat" title="Erz-Wert plus Bounties. Das ist die Summe, die unten in der Spalte ISK gesamt je Charakter noch einmal aufgeteilt steht."><div class="l">ISK gesamt</div><div class="v isk">${fmtM(t.total_isk)}</div></div>
-    <div class="stat" title="Was dein gefoerdertes Erz zu den heutigen Marktpreisen der gewaehlten Region bringen wuerde. Nicht das, was du damals dafuer bekommen hast."><div class="l">Erz-Wert</div><div class="v isk">${fmtM(t.ore_isk)}</div></div>
-    <div class="stat" title="Kopfgeld fuer abgeschossene NPCs, so wie es im Log steht. Loot und Missionsbelohnungen sind nicht enthalten."><div class="l">Bounties</div><div class="v grn">${fmtM(t.bounty)}</div></div>
-    <div class="stat" title="Gesamtvolumen des gefoerderten Erzes in Kubikmetern, unkomprimiert gerechnet."><div class="l">Erz gesamt</div><div class="v">${fmt(t.m3)} m³</div></div>
-    <div class="stat" title="Der Tag mit dem hoechsten ISK-Ertrag. Das Datum steht unter den Kacheln."><div class="l">Bester Tag</div><div class="v isk">${fmtM(t.best_day.isk)}</div></div>
-    <div class="stat" title="Schaden, den du ausgeteilt hast, und Schaden, den du eingesteckt hast. Beides aus dem Kampflog, ueber den gesamten Zeitraum."><div class="l">Schaden raus/rein</div><div class="v"><span class="out">${fmtM(t.dmg_out)}</span> / <span class="in">${fmtM(t.dmg_in)}</span></div></div>
+    <div class="stat" title="Was dein gefördertes Erz zu den heutigen Marktpreisen der gewählten Region bringen würde. Nicht das, was du damals dafür bekommen hast."><div class="l">Erz-Wert</div><div class="v isk">${fmtM(t.ore_isk)}</div></div>
+    <div class="stat" title="Kopfgeld für abgeschossene NPCs, so wie es im Log steht. Loot und Missionsbelohnungen sind nicht enthalten."><div class="l">Bounties</div><div class="v grn">${fmtM(t.bounty)}</div></div>
+    <div class="stat" title="Gesamtvolumen des geförderten Erzes in Kubikmetern, unkomprimiert gerechnet."><div class="l">Erz gesamt</div><div class="v">${fmt(t.m3)} m³</div></div>
+    <div class="stat" title="Der Tag mit dem höchsten ISK-Ertrag. Das Datum steht unter den Kacheln."><div class="l">Bester Tag</div><div class="v isk">${fmtM(t.best_day.isk)}</div></div>
+    <div class="stat" title="Schaden, den du ausgeteilt hast, und Schaden, den du eingesteckt hast. Beides aus dem Kampflog, über den gesamten Zeitraum."><div class="l">Schaden raus/rein</div><div class="v"><span class="out">${fmtM(t.dmg_out)}</span> / <span class="in">${fmtM(t.dmg_in)}</span></div></div>
    </div>
    <div class="sub">Bester Tag: ${t.best_day.day}</div>
    <div class="sub" style="margin-top:6px">ISK gesamt = Erz-Wert + Bounties. Der Erz-Wert rechnet mit den heutigen Marktpreisen, nicht mit denen von damals. Beim Zeigen auf eine Kachel steht, was genau dahintersteckt.</div>
@@ -21839,13 +22046,13 @@ function compCard(comp){
   return `<div class="chead" data-cc="${esc(key)}" style="padding:6px 0;border-top:1px solid var(--line)">
     <span class="arr" style="${open?'':'transform:rotate(-90deg)'}">▼</span>
     <span style="font-size:13px;font-weight:600;color:var(--white)">${esc(label)}</span>
-    <span class="mini">${fmt(d.units)} Stk · ${fmt(d.m3)} m³ · <span class="isk">${fmtM(d.isk)} ISK</span></span>
+    <span class="mini">${fmt(d.units)} ${lang==='en'?'units':'Stk'} · ${fmt(d.m3)} m³ · <span class="isk">${fmtM(d.isk)} ISK</span></span>
    </div>${open?`<table style="margin:0 0 8px 18px">${tbl(d.types)}</table>`:''}`;
  };
  return `<div class="card" style="grid-column:1/-1"><div class="chead" style="cursor:default">
    <span class="char">Kompression</span><span class="mini" style="display:flex;gap:4px">${pills}</span></div>
-  <div class="sub">Alles, was ueber die Schiffs-Kompression gelaufen ist. Das Volumen ist das der komprimierten Bloecke, nicht das des Roherzes.</div>
-  <div class="sub">${PERIODS[compPeriod]} gesamt: ${fmt(p.total.units)} Stk · ${fmt(p.total.m3)} m³ · <span class="isk">${fmtM(p.total.isk)} ISK</span></div>
+  <div class="sub">Alles, was über die Schiffs-Kompression gelaufen ist. Das Volumen ist das der komprimierten Blöcke, nicht das des Roherzes.</div>
+  <div class="sub">${lang==='en'?(xlate(PERIODS[compPeriod])||PERIODS[compPeriod])+' total':PERIODS[compPeriod]+' gesamt'}: ${fmt(p.total.units)} ${lang==='en'?'units':'Stk'} · ${fmt(p.total.m3)} m³ · <span class="isk">${fmtM(p.total.isk)} ISK</span></div>
   ${p.total.types.length?row('__total__','Gesamt nach Typ',p.total):'<div class="sub">Keine Kompression im Zeitraum.</div>'}
   ${Object.entries(p.chars).map(([n,c])=>row(n,n,c)).join('')}
  </div>`;
@@ -21855,7 +22062,7 @@ function renderAnalyse(a){
  $('#empty').hidden=true;
  let goalHtml='';
  if(a.goal){
-  goalHtml=`<div class="card" style="grid-column:1/-1"><div class="char">Ziel: ${fmtM(a.goal.isk)} ISK${a.goal.deadline?' bis '+a.goal.deadline:''}</div>
+  goalHtml=`<div class="card" style="grid-column:1/-1"><div class="char">Ziel: ${fmtM(a.goal.isk)} ISK${a.goal.deadline?(lang==='en'?' by ':' bis ')+a.goal.deadline:''}</div>
    <div class="progress"><div style="width:${Math.min(100,a.goal.pct)}%"></div></div>
    <div class="sub">${fmtM(a.goal.current)} / ${fmtM(a.goal.isk)} (${a.goal.pct}%) · Ø letzte 7 Tage: ${fmtM(a.goal.avg7)}/Tag
    ${a.goal.eta_date?' · bei aktueller Rate erreicht am <b>'+a.goal.eta_date+'</b>':''}</div></div>`;
@@ -21872,9 +22079,9 @@ function renderAnalyse(a){
  const maxP=Math.max(1,...ptZeilen.map(p=>Math.max(p.minutes,p.client_minutes||0)));
  $('#grid').innerHTML=goalHtml+compCard(a.compression||{})+
   `<div class="card"><div class="char">Erz-Effizienz (ISK/m³)</div>
-   <div class="sub">Was lohnt sich am meisten pro Laderaum? Die erste Spalte entscheidet, die beiden anderen zeigen, wie viel du davon bisher gefoerdert hast.</div>
+   <div class="sub">Was lohnt sich am meisten pro Laderaum? Die erste Spalte entscheidet, die beiden anderen zeigen, wie viel du davon bisher gefördert hast.</div>
    <table><thead><tr><th>Erz</th><th class="r">ISK je m³</th>
-    <th class="r">bisher gefoerdert</th><th class="r">Wert davon</th></tr></thead>${a.efficiency.map(e=>
+    <th class="r">bisher gefördert</th><th class="r">Wert davon</th></tr></thead>${a.efficiency.map(e=>
    `<tr><td>${esc(e.ore)}</td><td class="r">${e.isk_per_m3} ISK/m³</td><td class="r">${fmt(e.m3)} m³</td><td class="r isk">${fmtM(e.isk)}</td></tr>`).join('')}</table></div>
   <div class="card"><div class="char">Stillstand-Verlust</div>
    <div class="sub">Geschätzt entgangenes ISK, weil Laser oder Drohnen standen oder die Rate einbrach (je Trip beim Docken erfasst).</div>
@@ -21896,7 +22103,7 @@ function renderAnalyse(a){
      <div class="b2" style="width:${Math.min(100,100*p.minutes/maxP)}%"></div>
     </div></td></tr>`).join('')}</table></div>
   <div class="card"><div class="char">Sicherheit</div>
-   <div class="sub">Wer dich als Spieler angegriffen hat, ueber den gesamten Zeitraum. NPCs stehen hier nicht.</div>
+   <div class="sub">Wer dich als Spieler angegriffen hat, über den gesamten Zeitraum. NPCs stehen hier nicht.</div>
    <table>${a.pvp.length?'<thead><tr><th>Angreifer</th><th class="r">Dein Charakter</th>'
     +'<th class="r">Schaden</th><th class="r">Zuletzt</th></tr></thead>'+a.pvp.map(p=>
    `<tr><td class="in">${esc(p.attacker)}</td><td class="r">${esc(p.char)}</td><td class="r">${fmt(p.dmg)} dmg</td><td class="r">${p.days[p.days.length-1]}</td></tr>`).join(''):'<tr><td>Keine Spieler-Angriffe erkannt ✓</td></tr>'}</table></div>`;
@@ -21982,7 +22189,7 @@ async function toggleOverlay(){
  // Firefox/Safari: Video-PiP mit Canvas (Bild-Overlay, echtes Always-on-top).
  const vid=document.createElement('video');
  if(!('requestPictureInPicture' in vid)||!document.pictureInPictureEnabled){
-  alert('Dein Browser unterstützt kein schwebendes Overlay (kein Picture-in-Picture).');return;}
+  alert(srv('Dein Browser unterstützt kein schwebendes Overlay (kein Picture-in-Picture).'));return;}
  ffCanvas=document.createElement('canvas');ffCanvas.width=340;ffCanvas.height=352;
  ffCtx=ffCanvas.getContext('2d');
  drawOverlayCanvas(null);                        // erste Zeichnung, bevor der Stream startet
@@ -22009,14 +22216,14 @@ function drawOverlayCanvas(d){
  x.font='bold 16px sans-serif';x.fillStyle='#eaf0f7';x.textAlign='left';x.fillText('🐤 CANARY',10,24);
  x.font='12px sans-serif';x.fillStyle='#8a94a6';x.textAlign='right';x.fillText(new Date().toLocaleTimeString(),W-10,22);
  x.strokeStyle='#2a313d';x.lineWidth=1;x.beginPath();x.moveTo(8,32);x.lineTo(W-8,32);x.stroke();
- if(!d){x.textAlign='left';x.fillStyle='#8a94a6';x.font='13px sans-serif';x.fillText('warte auf Daten ...',12,58);return;}
+ if(!d){x.textAlign='left';x.fillStyle='#8a94a6';x.font='13px sans-serif';x.fillText(lang==='en'?'waiting for data ...':'warte auf Daten ...',12,58);return;}
  const now=Date.now()/1000; let y=50;
  ovChars(d,6).forEach(c=>{
   const r=ovStatus(c,d.state),cls=r[0],txt=r[1];
   x.beginPath();x.arc(14,y+1,5,0,7);x.fillStyle=ovColor(cls);x.fill();
   x.textAlign='left';x.fillStyle='#eaf0f7';x.font='bold 14px sans-serif';
   x.fillText(c.name+' · '+(c.system||'?'),26,y+5);
-  if(txt){x.fillStyle=cls==='bad'?'#e8564f':'#e8c645';x.font='12px sans-serif';x.fillText(txt,26,y+22);}
+  if(txt){x.fillStyle=cls==='bad'?'#e8564f':'#e8c645';x.font='12px sans-serif';x.fillText(srv(txt),26,y+22);}
   x.textAlign='right';x.fillStyle='#eaf0f7';x.font='13px sans-serif';x.fillText(fmtM(c.total_isk),W-10,y+5);
   x.fillStyle='#8a94a6';x.font='11px sans-serif';x.fillText(fmt(c.m3h)+' m³/h',W-10,y+21);
   y+=37;
@@ -22069,7 +22276,7 @@ function drawOverlayCanvas(d){
  x.textAlign='left';x.font='11px sans-serif';
  alerts.forEach(a=>{
   x.fillStyle=(a.kind==='pvp'||a.kind==='cargo'||a.kind==='drones')?'#e8564f':'#e8c645';
-  let t='['+new Date(a.ts*1000).toLocaleTimeString()+'] '+a.text; if(t.length>54)t=t.slice(0,53)+'…';
+  let t='['+new Date(a.ts*1000).toLocaleTimeString()+'] '+srv(a.text); if(t.length>54)t=t.slice(0,53)+'…';
   x.fillText(t,10,y+4); y+=17;
  });
  if(alerts.some(a=>(a.kind==='pvp'||a.kind==='cargo'||a.kind==='drones')&&now-a.ts<45)){
@@ -22094,16 +22301,17 @@ function dangerLine(c){
  const badge=st?((st.art==='insurgency')
    ?` <span class="warnbadge drone" title="${lang==='en'
      ?'The client reported a pirate insurgency on entering this system: crime rules are relaxed here, attackers risk less. Extra caution while mining.'
-     :'Der Client hat beim Einflug eine Piraten-Insurgency gemeldet: hier gelten gelockerte Verbrechens-Regeln, Angreifer riskieren weniger. Beim Minen besonders aufpassen.'}">⚠ ${esc(st.wer||'Piraten')}-Insurgency</span>`
+     :'Der Client hat beim Einflug eine Piraten-Insurgency gemeldet: hier gelten gelockerte Verbrechens-Regeln, Angreifer riskieren weniger. Beim Minen besonders aufpassen.'}">⚠ ${esc(st.wer||(lang==='en'?'Pirate':'Piraten'))}-Insurgency</span>`
    :` <span class="warnbadge" title="${lang==='en'
      ?'The client reported this system as secured by EDENCOM. Risky with negative EDENCOM standings.'
      :'Der Client meldet dieses System als EDENCOM-gesichert. Mit negativem EDENCOM-Standing riskant.'}">🛡 ${lang==='en'?'EDENCOM secured':'EDENCOM-gesichert'}</span>`):'';
  if(!d)return badge?`<div class="sub dngline">${badge}</div>`:'';
  const sec=(d.sec!=null)?d.sec.toFixed(1):'?';
  const risk=d.ship_kills>=10?'r':(d.ship_kills>=4?'y':'g');
- const pods=d.pod_kills?', '+d.pod_kills+' Kapseln':'';
+ const pods=d.pod_kills?', '+d.pod_kills+(lang==='en'?' pods':' Kapseln'):'';
  return `<div class="sub dngline"><span class="dngdot ${risk}"></span>Sicherheit ${sec}`
-  +` · Verluste letzte Stunde: ${d.ship_kills} Schiffe${pods} · Verkehr ${fmt(d.jumps)} Sprünge${badge}</div>`;
+  +(lang==='en'?` · Losses last hour: ${d.ship_kills} ships${pods} · Traffic ${fmt(d.jumps)} jumps`
+    :` · Verluste letzte Stunde: ${d.ship_kills} Schiffe${pods} · Verkehr ${fmt(d.jumps)} Sprünge`)+`${badge}</div>`;
 }
 // Wen zeigt das Mini-Overlay, und in welcher Reihenfolge?
 //
@@ -22136,19 +22344,20 @@ function ovChars(d,limit){
  return limit?liste.slice(0,limit):liste;
 }
 function ovStatus(c,st){
- if(c.dps_in>0)return['bad','UNTER BESCHUSS'];
- if(c.cargo_full)return['bad','FRACHTRAUM VOLL'];
+ const en=typeof lang!=='undefined'&&lang==='en';
+ if(c.dps_in>0)return['bad',en?'UNDER FIRE':'UNTER BESCHUSS'];
+ if(c.cargo_full)return['bad',en?'CARGO FULL':'FRACHTRAUM VOLL'];
  const tw=c.tool_warns||[];
  const dr=tw.find(w=>w.drone);
- if(dr)return['bad','DROHNEN PRÜFEN ('+esc(dr.tool)+')'];
- if(tw.length)return['warn',esc(tw[0].tool.toUpperCase())+(tw[0].count>1?' ×'+tw[0].count:'')+' AUS'];
+ if(dr)return['bad',(en?'CHECK DRONES (':'DROHNEN PRÜFEN (')+esc(dr.tool)+')'];
+ if(tw.length)return['warn',esc(tw[0].tool.toUpperCase())+(tw[0].count>1?' ×'+tw[0].count:'')+(en?' OFF':' AUS')];
  const lo=c.lasers_off||[];
- if(lo.length)return['warn',esc(lo[0].tool.toUpperCase())+' AUS'];
- if(c.drones_idle)return['warn','DROHNEN OHNE ERZ'];
- if(c.laser_stalled)return['warn','LASER OHNE ERZ'];
+ if(lo.length)return['warn',esc(lo[0].tool.toUpperCase())+(en?' OFF':' AUS')];
+ if(c.drones_idle)return['warn',en?'DRONES WITHOUT ORE':'DROHNEN OHNE ERZ'];
+ if(c.laser_stalled)return['warn',en?'LASER WITHOUT ORE':'LASER OHNE ERZ'];
  if(c.heavy_water&&c.heavy_water.on&&!c.heavy_water.refill&&c.heavy_water.min_left<30)return['warn','HEAVY WATER ~'+c.heavy_water.min_left+' MIN'];
- if(c.rate_low)return['warn','ABBAURATE '+c.rate_low+'%'];
- if(mineIdle(c,st))return['warn','KEIN ERZ SEIT '+Math.round(c.mine_idle/60)+' MIN'];
+ if(c.rate_low)return['warn',(en?'MINING RATE ':'ABBAURATE ')+c.rate_low+'%'];
+ if(mineIdle(c,st))return['warn',(en?'NO ORE FOR ':'KEIN ERZ SEIT ')+Math.round(c.mine_idle/60)+' MIN'];
  return['ok',''];
 }
 // Sperre und Zeitgrenze wie beim Haupt-Takt. Ohne sie startete das Intervall
@@ -22232,7 +22441,7 @@ async function overlayTick(){
      const n=gezeigt.filter(c=>(c.m3||0)>0).length;
      return `<div class="sum"><span>${n} ${n===1?'Char':'Chars'}</span>
       <span class="sv">${fmtC(m3)} m³<small>${fmtM(isk)} ISK</small></span></div>`;})()+
-   alerts.map(a=>`<div class="al ${a.kind}">[${new Date(a.ts*1000).toLocaleTimeString()}] ${esc(a.text)}</div>`).join('');
+   alerts.map(a=>`<div class="al ${a.kind}">[${new Date(a.ts*1000).toLocaleTimeString()}] ${esc(srv(a.text))}</div>`).join('');
   // Das Overlay ist ein EIGENES Dokument, tr(document.body) erreicht es nicht.
   if(lang!=='de')tr(doc.body);
  }catch(e){}
@@ -22245,9 +22454,10 @@ setInterval(overlayTick,2000);
 // niemand sieht.
 setInterval(()=>{const d=$('#uhrDlg'); if(d&&d.open)uhrMalen();},1000);
 $('#ovToggle').onclick=toggleOverlay;
+function obsAdresse(){ return lang==='en'?'/obs?lang=en':'/obs'; }
 $('#obsBtn').onclick=()=>{
  const f=$('#obsFrame');
- if(f.getAttribute('src')!=='/obs') f.setAttribute('src','/obs');
+ if(f.getAttribute('src')!==obsAdresse()) f.setAttribute('src',obsAdresse());
  $('#obsDlg').showModal();
 };
 $('#obsZu').onclick=()=>$('#obsDlg').close();
@@ -22281,20 +22491,20 @@ function uhrMalen(){
  const u=(state&&state.uhr)||{an:false,sek:0,label:'',pause:false};
  if(!u.an){
   box.innerHTML=`<div class="btnrow" style="align-items:center;gap:8px">
-    <input id="uhrLabel" type="text" placeholder="Wofür? z.B. Belt Gisleres, Abyss T4"
+    <input id="uhrLabel" type="text" placeholder="${lang==='en'?'What for? e.g. Belt Gisleres, Abyss T4':'Wofür? z.B. Belt Gisleres, Abyss T4'}"
      style="flex:1;min-width:220px">
-    <button class="btn" id="uhrStart">▶ Starten</button></div>`;
+    <button class="btn" id="uhrStart">▶ ${lang==='en'?'Start':'Starten'}</button></div>`;
   $('#uhrStart').onclick=()=>uhrTun('start',{label:$('#uhrLabel').value});
   $('#uhrLabel').onkeydown=(e)=>{if(e.key==='Enter')$('#uhrStart').click();};
   return;
  }
  box.innerHTML=`<div class="btnrow" style="align-items:center;gap:10px">
    <span style="font-size:26px;font-weight:700;color:var(--cyan);font-variant-numeric:tabular-nums">${uhrZeit(u.sek)}</span>
-   <span class="sub">${esc(u.label||'Trip')}${u.pause?' · pausiert':''}</span>
+   <span class="sub">${esc(u.label||'Trip')}${u.pause?(lang==='en'?' · paused':' · pausiert'):''}</span>
    <span style="margin-left:auto"></span>
-   <button class="btn" id="uhrPause">${u.pause?'▶ Weiter':'⏸ Pause'}</button>
-   <button class="btn" id="uhrSpeichern">✔ Trip speichern</button>
-   <button class="btn warn" id="uhrWeg">Verwerfen</button></div>`;
+   <button class="btn" id="uhrPause">${u.pause?(lang==='en'?'▶ Resume':'▶ Weiter'):'⏸ Pause'}</button>
+   <button class="btn" id="uhrSpeichern">✔ ${lang==='en'?'Save trip':'Trip speichern'}</button>
+   <button class="btn warn" id="uhrWeg">${lang==='en'?'Discard':'Verwerfen'}</button></div>`;
  $('#uhrPause').onclick=()=>uhrTun(u.pause?'weiter':'pause');
  $('#uhrSpeichern').onclick=()=>uhrTun('speichern');
  // confirm() zeigt reinen Text und geht nie durch tr(), die Sprache muss hier
@@ -22333,9 +22543,9 @@ async function setLaden(){
  box.innerHTML='<div class="sub">wird gelesen …</div>';
  let d; try{ d=await post({action:'settings',was:'liste'}); }catch(e){ d=null; }
  if(!d||!d.ok||!d.ordner||!d.ordner.length){
-  box.innerHTML='<div class="sub">Kein EVE-Einstellungsordner gefunden. '
-   +'Canary sucht ihn unter AppData (Windows), Application Support (Mac) und '
-   +'im Wine-Präfix (Linux).</div>'; return;
+  box.innerHTML='<div class="sub">'+(lang==='en'
+     ?'No EVE settings folder found. Canary looks for it under AppData (Windows), Application Support (Mac) and in the Wine prefix (Linux).'
+     :'Kein EVE-Einstellungsordner gefunden. Canary sucht ihn unter AppData (Windows), Application Support (Mac) und im Wine-Präfix (Linux).')+'</div>'; return;
  }
  setDaten=d;
  // Merken, welcher Ordner gewaehlt ist, sonst springt die Auswahl bei jedem
@@ -22344,9 +22554,9 @@ async function setLaden(){
  const o=d.ordner.find(x=>x.pfad===setOrdner);
  const chars=o.dateien.filter(f=>f.art==='char');
  const warn=d.eve_laeuft===true
-  ? '<div class="cardwarn" style="margin-bottom:10px">⚠ EVE läuft gerade. '
-    +'Sichern geht, Zurückspielen und Übertragen sind gesperrt: der Client '
-    +'würde beim Beenden alles überschreiben.</div>' : '';
+  ? '<div class="cardwarn" style="margin-bottom:10px">'+(lang==='en'
+    ?'⚠ EVE is running. Backing up works, restoring and copying are locked: the client would overwrite everything when it closes.'
+    :'⚠ EVE läuft gerade. Sichern geht, Zurückspielen und Übertragen sind gesperrt: der Client würde beim Beenden alles überschreiben.')+'</div>' : '';
  box.innerHTML=warn
   +`<div class="sect">Ordner</div>`
   +(d.ordner.length>1
@@ -22407,7 +22617,7 @@ async function setLaden(){
   const r=await post({action:'settings',was:'sichern',ordner:o.pfad});
   stat(r.ok?(en?('backed up: '+r.gesichert.dateien+' files')
                 :('gesichert: '+r.gesichert.dateien+' Dateien'))
-           :((en?'did not work: ':'ging nicht: ')+(r.msg||'')));
+           :((en?'did not work: ':'ging nicht: ')+srv(r.msg||'')));
   if(r.ok)setLaden();
  };
  const kop=$('#setKopieren');
@@ -22427,7 +22637,7 @@ async function setLaden(){
   const r=await post({action:'settings',was:'kopieren',ordner:o.pfad,quelle,ziele});
   stat(r.ok?(en?('copied to '+r.kopiert+' character(s)')
                 :('übertragen auf '+r.kopiert+' Charakter(e)'))
-           :((en?'did not work: ':'ging nicht: ')+(r.msg||'')));
+           :((en?'did not work: ':'ging nicht: ')+srv(r.msg||'')));
   setLaden();
  };
  document.querySelectorAll('.setZurueck').forEach(b=>b.onclick=async()=>{
@@ -22442,7 +22652,7 @@ async function setLaden(){
                       sicherung:b.dataset.f});
   stat(r.ok?(en?('restored: '+(r.dateien||[]).length+' files')
                 :('zurückgespielt: '+(r.dateien||[]).length+' Dateien'))
-           :((en?'did not work: ':'ging nicht: ')+(r.msg||'')));
+           :((en?'did not work: ':'ging nicht: ')+srv(r.msg||'')));
   setLaden();
  });
  document.querySelectorAll('.setAuf').forEach(a=>a.onclick=()=>{
@@ -22463,7 +22673,7 @@ async function setLaden(){
     sicherung:b.dataset.f, dateien:haken.map(h=>h.value)});
   stat(r.ok?(en?('restored: '+(r.dateien||[]).join(', '))
                 :('zurückgespielt: '+(r.dateien||[]).join(', ')))
-           :((en?'did not work: ':'ging nicht: ')+(r.msg||'')));
+           :((en?'did not work: ':'ging nicht: ')+srv(r.msg||'')));
   setLaden();
  });
  // Der Kasten wird hier frisch gebaut, der naechste Poll uebersetzt ihn erst
@@ -22473,7 +22683,7 @@ async function setLaden(){
 $('#setBtn').onclick=()=>{setLaden();$('#setDlg').showModal();};
 $('#setZu').onclick=()=>$('#setDlg').close();
 $('#uhrZu').onclick=()=>$('#uhrDlg').close();
-$('#obsTab').onclick=()=>window.open('/obs','_blank','noopener');
+$('#obsTab').onclick=()=>window.open(obsAdresse(),'_blank','noopener');
 // Beim Schliessen entladen, damit die Abfrage im Hintergrund wirklich aufhoert.
 $('#obsDlg').addEventListener('close',()=>$('#obsFrame').setAttribute('src','about:blank'));
 $('#ovBtn').onclick=toggleOverlay;
@@ -22820,14 +23030,15 @@ async function intelPoll(){
    return ra-rb||a[0].localeCompare(b[0]);});
   const cnt={red:0,yellow:0,green:0,unknown:0};
   rows.forEach(([n,d])=>{if(d&&cnt[d.level]!=null)cnt[d.level]++;});
-  $('#intelStat').textContent=(r.pending?'prüfe … noch '+r.pending+' offen · ':'')+
-   cnt.red+' rot · '+cnt.yellow+' gelb · '+cnt.green+' grün · '+cnt.unknown+' unbekannt';
+  $('#intelStat').textContent=lang==='en'
+   ?(r.pending?'checking … '+r.pending+' left · ':'')+cnt.red+' red · '+cnt.yellow+' yellow · '+cnt.green+' green · '+cnt.unknown+' unknown'
+   :(r.pending?'prüfe … noch '+r.pending+' offen · ':'')+cnt.red+' rot · '+cnt.yellow+' gelb · '+cnt.green+' grün · '+cnt.unknown+' unbekannt';
   $('#intelTbl').innerHTML=`<table><tr><th></th><th>Pilot</th><th>Alter</th><th>Corp · Allianz</th>
    <th class="r">Kills 60d</th><th class="r">Miner-Kills</th><th class="r">Kills/Verluste</th>
    <th class="r">Danger</th><th class="r">Sec</th></tr>`+
    rows.map(([n,d])=>{
     if(!d)return '<tr><td>⏳</td><td>'+esc(n)+'</td><td colspan="7" style="color:var(--dim)">wird geprüft …</td></tr>';
-    if(d.level==='unknown')return '<tr><td>⚪</td><td>'+esc(n)+'</td><td colspan="7" style="color:var(--dim)">'+esc(d.note||'')+'</td></tr>';
+    if(d.level==='unknown')return '<tr><td>⚪</td><td>'+esc(n)+'</td><td colspan="7" style="color:var(--dim)">'+esc(srv(d.note||''))+'</td></tr>';
     const corp=esc((d.corp||'?')+(d.alliance?' · '+d.alliance:''));
     const age=d.age_days!=null?(d.age_days<365?d.age_days+' T':(d.age_days/365).toFixed(1)+' J'):'?';
     return `<tr class="lvl-${d.level}"><td>${ICON[d.level]}</td>
@@ -23278,8 +23489,9 @@ function renderVault(v){
   return;
  }
  const now=Date.now()/1000;
- const stand=v.as_of?'Stand: vor '+Math.max(0,Math.round((now-v.as_of)/60))+' min':'';
- const nxt=v.next?(()=>{const z=Math.round((v.next-now)/60);return z>0?'nächster Abgleich in '+z+' min':'Abgleich läuft gerade';})():'';
+ const vor=Math.max(0,Math.round((now-v.as_of)/60));
+ const stand=v.as_of?(lang==='en'?'Updated '+vor+' min ago':'Stand: vor '+vor+' min'):'';
+ const nxt=v.next?(()=>{const z=Math.round((v.next-now)/60);return z>0?(lang==='en'?'next sync in '+z+' min':'nächster Abgleich in '+z+' min'):(lang==='en'?'syncing now':'Abgleich läuft gerade');})():'';
  let html=`<div class="card mfp" style="grid-column:1/-1">
    <div class="mfphead"><span class="mfptitle">💎 Erz-Schatzkammer</span></div>
    <div class="mfpmain">
@@ -23315,7 +23527,7 @@ function renderVault(v){
      <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap">${l.icon?`<img src="https://images.evetech.net/types/${l.icon}/icon?size=32" alt="" width="24" height="24" style="border-radius:3px;flex:none" onerror="this.style.display='none'">`:''}<b>${esc(l.name)}</b>
       <span style="margin-left:auto" class="isk">${fmtC(l.m3)} m³ · <b>${fmtM(l.isk)} ISK</b></span></div>
      <table class="fleetcomp">`+l.ores.map(o=>
-       `<tr><td>${esc(o.ore)}</td><td class="r">${fmt(o.units)} Stk</td><td class="r">${fmt(o.m3)} m³</td><td class="r isk">${fmtM(o.isk)} ISK</td></tr>`).join('')
+       `<tr><td>${esc(o.ore)}</td><td class="r">${fmt(o.units)} ${lang==='en'?'units':'Stk'}</td><td class="r">${fmt(o.m3)} m³</td><td class="r isk">${fmtM(o.isk)} ISK</td></tr>`).join('')
      +`</table></div>`;
   });
   html+='</div>';
@@ -23427,7 +23639,7 @@ function renderIndustrie(ind){
   const wann=j.ende?new Date(j.ende*1000).toLocaleString():'';
   return `<tr><td>${esc(j.char)}${j.corp?` <span class="corpmk" title="${
     en?'Started from the corp hangar. The job belongs to the corporation, which is why it needs its own permission.'
-      :'Aus dem Corphangar gestartet. Der Auftrag gehört der Corporation, deshalb braucht er eine eigene Berechtigung.'}">Corp</span>`:''}</td><td>${esc(j.art)}</td>
+      :'Aus dem Corphangar gestartet. Der Auftrag gehört der Corporation, deshalb braucht er eine eigene Berechtigung.'}">Corp</span>`:''}</td><td>${esc(srv(j.art))}</td>
    <td class="jobprod">${jobBild(j)}<span>${esc(j.name)}${j.runs>1?` <span class="sub">×${j.runs}</span>`:''}</span></td>
    <td class="r ${kl}" title="${wann}">${rest}</td></tr>`;};
  const tafel=(titel,liste,hinweis)=>liste.length?`<div class="card" style="grid-column:1/-1">
@@ -23453,7 +23665,7 @@ function renderIndustrie(ind){
     <div class="stat" title="${en?'Installation fees and facility tax of all listed jobs.':'Anlagegebühren und Struktursteuer aller gelisteten Aufträge.'}">
      <div class="l">${en?'Fees':'Gebühren'}</div><div class="v isk">${fmtM(ind.kosten||0)} ISK</div></div>
    </div>
-   ${(ind.arten||[]).length?`<div class="sub" style="margin-top:8px">${ind.arten.map(a=>esc(a.art)+' '+a.n).join(' · ')}${
+   ${(ind.arten||[]).length?`<div class="sub" style="margin-top:8px">${ind.arten.map(a=>esc(srv(a.art))+' '+a.n).join(' · ')}${
      (ind.n_corp||0)?' · '+ind.n_corp+' '+(en?'from the corp hangar':'aus dem Corphangar'):''}</div>`:''}
    ${corpHinweis?`<div class="sub" style="margin-top:8px">${corpHinweis}</div>`:''}
   </div>
@@ -23617,7 +23829,7 @@ function renderMissionLive(chars){
    <div class="mlive-foot">
     <div class="cell"><div class="l">${lang==='en'?'Total damage':'Schaden gesamt'}</div><div class="v">${fmt(tot)}</div></div>
     <div class="cell"${elimTip?` title="${elimTip}"`:''}><div class="l">${elimL}</div><div class="v">${elimN}</div></div>
-    <div class="cell"><div class="l">${lang==='en'?'Bounty collected':'Bounty eingesammt'}</div><div class="v isk">${fmtM(c.bounty||0)}</div></div>
+    <div class="cell"><div class="l">${lang==='en'?'Bounty collected':'Bounty eingesammelt'}</div><div class="v isk">${fmtM(c.bounty||0)}</div></div>
    </div>
    ${(c.faction||(c.ewar&&c.ewar.length))?`<div class="mlive-extra">${factionHtml(c.faction)}${ewarHtml(c.ewar)}</div>`:''}
   </div>`;
@@ -23639,10 +23851,10 @@ function blaettern(id, seite, gesamt){
  return `<div class="sub" style="display:flex;align-items:center;gap:10px;
    margin-top:10px;padding-top:8px;border-top:1px solid var(--line)">
    <span class="pill" data-blatt="${id}" data-zu="${Math.max(0, seite - 1)}"
-     style="${seite === 0 ? 'opacity:.35;pointer-events:none' : 'cursor:pointer'}">‹ Zurück</span>
-   <span>Seite ${seite + 1} / ${n}</span>
+     style="${seite === 0 ? 'opacity:.35;pointer-events:none' : 'cursor:pointer'}">‹ ${lang==='en'?'Back':'Zurück'}</span>
+   <span>${lang==='en'?'Page':'Seite'} ${seite + 1} / ${n}</span>
    <span class="pill" data-blatt="${id}" data-zu="${Math.min(n - 1, seite + 1)}"
-     style="${seite >= n - 1 ? 'opacity:.35;pointer-events:none' : 'cursor:pointer'}">Weiter ›</span>
+     style="${seite >= n - 1 ? 'opacity:.35;pointer-events:none' : 'cursor:pointer'}">${lang==='en'?'Next':'Weiter'} ›</span>
   </div>`;
 }
 
@@ -23699,7 +23911,7 @@ function laufHandler(){
    t.textContent=(en3?'✓ merged, now ':'✓ verbunden, jetzt ')+r.min+' min';
    setTimeout(()=>tick(),1200);
   }else{
-   t.textContent=(r&&r.error)||(en3?'failed':'hat nicht geklappt');
+   t.textContent=srv((r&&r.error)||(en3?'failed':'hat nicht geklappt'));
    setTimeout(()=>{t.textContent=alt;},2500);
   }
  });
@@ -24275,7 +24487,7 @@ function laufZeile(x){
      </div>`:''}
     ${(!x.kills&&!x.bounty&&!x.dmg_out&&(x.logi_out||x.logi_in))
       ? `<div class="sub">${lang==='en'?'Support run, no damage of your own':'Unterstützungseinsatz, kein eigener Schaden'}${x.dmg_in?' · '+fmt(x.dmg_in)+' '+(lang==='en'?'damage taken':'Schaden rein'):''}${ewarInline(x.ewar)}</div>`
-      : `<div class="sub">${x.kills} Kills · Bounty ${fmtM(x.bounty)} · Schaden ${fmt(x.dmg_out)} raus / ${fmt(x.dmg_in)} rein${x.hit!=null?' · Trefferquote '+x.hit+'%':''}${x.enemies.length?' · Top: '+esc(x.enemies[0][0]):''}${ewarInline(x.ewar)}</div>`}
+      : `<div class="sub">${x.kills} Kills · Bounty ${fmtM(x.bounty)} · ${lang==='en'?`Damage ${fmt(x.dmg_out)} out / ${fmt(x.dmg_in)} in`:`Schaden ${fmt(x.dmg_out)} raus / ${fmt(x.dmg_in)} rein`}${x.hit!=null?' · Trefferquote '+x.hit+'%':''}${x.enemies.length?' · Top: '+esc(x.enemies[0][0]):''}${ewarInline(x.ewar)}</div>`}
     ${(x.reward!=null||x.bonus!=null)?`<div class="sub vreward">✅ ${lang==='en'?'ESI verified':'ESI-verifiziert'}: ${lang==='en'?'reward':'Belohnung'} <b class="isk">${fmtM(x.reward||0)}</b>${x.bonus?` + ${lang==='en'?'time bonus':'Zeitbonus'} <b class="isk">${fmtM(x.bonus)}</b>`:''}${x.min>0?` · ${fmtM(Math.round(((x.reward||0)+(x.bonus||0))/(x.min/60)))}/h`:''}</div>`:''}
     ${factionHtml(x.faction)}
     ${(x.logi_out||x.logi_in)?`<div class="sub">🔗 ${lang==='en'?'Remote assistance':'Fernunterstützung'}: ${fmt(x.logi_out||0)} ${lang==='en'?'given':'gegeben'} · ${fmt(x.logi_in||0)} ${lang==='en'?'received':'bekommen'}</div>`:''}
@@ -24521,11 +24733,11 @@ function kompakterAbyssKopf(a, A, B, b, zeitKnoepfe, nam){
  const filamente=
    k(en?'Used':'Verbraucht', fmt(B.verbraucht||0), '', 'in')
    +k(en?'Looted':'Erbeutet', fmt(B.erbeutet||0), '', 'grn')
-   +k('Netto', ((B.netto||0)>0?'+':'')+fmt(B.netto||0), '', (B.netto||0)>=0?'grn':'in')
+   +k(en?'Net':'Netto', ((B.netto||0)>0?'+':'')+fmt(B.netto||0), '', (B.netto||0)>=0?'grn':'in')
    +k(en?'Their value':'Ihr Wert', B.isk?fmtM(B.isk):'—', '', 'kkisk')
    +k(en?'Outlay':'Einsatz', fmtM(A.einsatz||0), '', 'in')
    +k(en?'Loot':'Beute', fmtM(A.isk||0), '', 'kkisk')
-   +k('Netto ISK', A.netto!=null?((A.netto>0?'+':'')+fmtM(A.netto)):'—', '',
+   +k(en?'Net ISK':'Netto ISK', A.netto!=null?((A.netto>0?'+':'')+fmtM(A.netto)):'—', '',
       (A.netto||0)>=0?'grn':'in')
    +k(en?'Net per run':'Netto je Durchgang', A.netto_run!=null?fmtM(A.netto_run):'—',
       '', (A.netto_run||0)>=0?'grn':'in');
@@ -24836,10 +25048,10 @@ function renderMissions(d){
       .reduce((s2,x)=>s2+(x.loot||0)+(x.salv||0),0)):pveBilanz(d.pve)}
  ${(missKopf==='kompakt'&&!live.length&&m.linked)?'':`<div class="card" style="grid-column:1/-1">
   ${missKopf==='kompakt'?'':`<b>Heute im Detail (EVE-Zeit)</b>`}
-  ${missKopf==='kompakt'?'':`${(m.asof||m.next)?(()=>{const now=Date.now()/1000;const p=['Aus dem Wallet-Journal (ESI)'];
-    if(m.asof)p.push('Stand: vor '+Math.max(0,Math.round((now-m.asof)/60))+' min');
-    if(m.next){const nx=Math.round((m.next-now)/60);p.push(nx>0?'nächster Abgleich in '+nx+' min':'Abgleich läuft gerade');}
-    return `<div class="sub">${p.join(' · ')}. Das In-Game-Wallet ist sofort aktuell, ESI hängt bis zu 1 Stunde nach.</div>`;})():''}
+  ${missKopf==='kompakt'?'':`${(m.asof||m.next)?(()=>{const now=Date.now()/1000;const en=lang==='en';const p=[en?'From the wallet journal (ESI)':'Aus dem Wallet-Journal (ESI)'];
+    if(m.asof){const vor=Math.max(0,Math.round((now-m.asof)/60));p.push(en?'updated '+vor+' min ago':'Stand: vor '+vor+' min');}
+    if(m.next){const nx=Math.round((m.next-now)/60);p.push(nx>0?(en?'next sync in '+nx+' min':'nächster Abgleich in '+nx+' min'):(en?'syncing now':'Abgleich läuft gerade'));}
+    return `<div class="sub">${p.join(' · ')}. ${en?'The in-game wallet is current right away, ESI lags up to 1 hour.':'Das In-Game-Wallet ist sofort aktuell, ESI hängt bis zu 1 Stunde nach.'}</div>`;})():''}
   ${(()=>{
     // Fuenf Kacheln in EINER Zeile, Reihenfolge von Nirahse (29.08.2026):
     // Missionen, Bounty, Loot, Belohnung, Zeitboni. Vorher waren es vier und
@@ -24858,11 +25070,11 @@ function renderMissions(d){
    <div class="stat" title="${lang==='en'?`The bonus for handing in on time, also from the wallet journal. EVE books it separately, so it gets its own figure here.`:`Der Bonus fürs rechtzeitige Abliefern, ebenfalls aus dem Wallet-Journal. Er wird getrennt gebucht und ist deshalb hier eine eigene Zahl.`}"><div class="l">Zeitboni</div><div class="v isk">${fmtM(t.bonus||0)}</div></div>
   </div>`;})()}
   ${(m.mine_systems&&m.mine_systems.length)?`<div class="sub" style="margin-top:8px">Bounties aus deinen Mining-Systemen (${m.mine_systems.join(', ')}) zählen hier nicht mit, das sind Belt-Ratten.</div>`:''}`}
-  ${m.linked?'':'<div class="cardwarn" style="margin-top:10px">⚠ Kein EVE-Login verbunden. Belohnungen und Boni kommen aus dem Wallet-Journal (ESI), einzurichten unter ⚙ Optionen.</div>'}
+  ${m.linked?'':'<div class="cardwarn" style="margin-top:10px">⚠ '+(lang==='en'?'No EVE login connected. Rewards and bonuses come from the wallet journal (ESI), set it up under ⚙ Options.':'Kein EVE-Login verbunden. Belohnungen und Boni kommen aus dem Wallet-Journal (ESI), einzurichten unter ⚙ Optionen.')+'</div>'}
   ${live.length?'<div class="sect">Live-Session (aus den Gamelogs)</div>'+live.map(c=>
    // Knopf nach RECHTS, Laufzeit links daneben: dort sucht man ihn.
    `<div class="sub" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:6px">
-     <span>⚔ <b>${esc(c.name)}</b>${c.ship?' · '+esc(c.ship):''} · ${c.kills} Kills · ${fmtM(c.bounty)} Bounties · DPS ${c.dps_out} raus / ${c.dps_in} rein</span>
+     <span>⚔ <b>${esc(c.name)}</b>${c.ship?' · '+esc(c.ship):''} · ${c.kills} Kills · ${fmtM(c.bounty)} Bounties · DPS ${c.dps_out} ${lang==='en'?'out':'raus'} / ${c.dps_in} ${lang==='en'?'in':'rein'}</span>
      <span class="sub mclosestat" data-char="${esc(c.name)}" style="margin-left:auto"></span>
      <span class="sys">${lang==='en'?'running':'läuft seit'} ${c.session_min} min</span>
      <button class="btn mclose" data-char="${esc(c.name)}" title="${lang==='en'?'Close this mission now so you can enter the loot and empty your hold before undocking':'Mission jetzt abschließen, damit du den Loot eintragen und den Laderaum leeren kannst, bevor du abdockst'}">${lang==='en'?'Finish mission':'Mission abschließen'}</button>
@@ -24973,7 +25185,7 @@ function renderMissions(d){
    setz(`✅ ${wo} · ${r.min} min · ${fmtM(r.bounty)} ${en2?'bounty':'Bounty'} · `
         +(en2?'enter the loot below':'Loot unten eintragen'));
    setTimeout(tick,600);
-  }else setz(r.msg||(en2?'Nothing to save':'Nichts zu speichern'));
+  }else setz(srv(r.msg||(en2?'Nothing to save':'Nichts zu speichern')));
  });
  laufHandler();
 }
@@ -25000,7 +25212,7 @@ function renderJobs(j){
   return;
  }
  const stand=new Date(j.stand*1000).toLocaleTimeString().slice(0,5);
- const nf=v=>v.toLocaleString(undefined,{maximumFractionDigits:2});
+ const nf=v=>v.toLocaleString(zahlSprache(),{maximumFractionDigits:2});
  const ortKurz=x=>x.ort
    ?`${esc(x.ort)}${x.spruenge!=null?' ('+x.spruenge+' '+(en?'jumps':'Sprünge')+')':''}`
    :(en?'no location in the text':'Ort im Text nicht genannt');
@@ -25030,7 +25242,7 @@ function renderJobs(j){
    <span>${esc(x.ersteller)}${x.endet?' · '+(en?'until':'bis')+' '+esc(x.endet):''}</span>
    <span>📍 ${ortKurz(x)}</span>
    <span class="isk">${fmtM(x.topf_rest)} ISK</span>
-   <span style="margin-left:auto">${esc(x.grund||'?')}</span>
+   <span style="margin-left:auto">${esc(srv(x.grund||'?'))}</span>
   </div>`;
  const unklarOffen=jobsAuf.has('#unklar');
  $('#grid').innerHTML=`
@@ -25143,7 +25355,7 @@ async function doMarket(){
  let r;try{r=await post({action:'market_item',name});}catch(e){r=null;}
  if(!$('#mktOut'))return;
  if(!r){$('#mktStat').textContent='Marktabfrage fehlgeschlagen.';return;}
- if(!r.ok){$('#mktStat').textContent=r.msg||'Nicht gefunden.';return;}
+ if(!r.ok){$('#mktStat').textContent=srv(r.msg||'Nicht gefunden.');return;}
  $('#mktStat').textContent='';
  const hubs=Object.values(r.hubs||{}).filter(h=>!h.error);
  const bestBuy=hubs.length?Math.max(...hubs.map(h=>h.buy)):0;
@@ -25164,7 +25376,7 @@ async function uiOpen(kind,tid){
  const char=$('#mktChar')?$('#mktChar').value:'';
  $('#mktStat').textContent='Öffne im Client …';
  let r;try{r=await post({action:'ui_open',char,kind,id:Number(tid)});}catch(e){r=null;}
- $('#mktStat').textContent=r?(r.msg||''):'Client nicht erreichbar.';
+ $('#mktStat').textContent=srv(r?(r.msg||''):'Client nicht erreichbar.');
 }
 // Einkaufsliste: dieselbe Liste an allen Handelsplaetzen, der guenstigste
 // gewinnt. WUNSCH Dune2Man, 05.10.2026: "will ich gerade kucken was in jita im
@@ -25347,21 +25559,21 @@ async function doCalc(){
  if(!r){$('#calcStat').textContent='Preisabfrage fehlgeschlagen.';return;}
  $('#calcStat').textContent='';
  if(!r.items||!r.items.length){
-  $('#calcOut').innerHTML='<div class="sub">Keine bekannten Erz-Typen erkannt.'+(r.unknown&&r.unknown.length?' Nicht zuzuordnen: '+esc(r.unknown.join(' · ')):'')+'</div>';
+  $('#calcOut').innerHTML='<div class="sub">'+(lang==='en'?'No known ore types found.':'Keine bekannten Erz-Typen erkannt.')+(r.unknown&&r.unknown.length?(lang==='en'?' Could not match: ':' Nicht zuzuordnen: ')+esc(r.unknown.join(' · ')):'')+'</div>';
   return;}
  const hubs=Object.values(r.hubs||{}).filter(h=>!h.error);
  if(!hubs.length){$('#calcOut').innerHTML='<div class="sub">Keine Preisdaten von den Handelsplätzen erhalten. Bitte später erneut versuchen.</div>';return;}
  const bestBuy=Math.max(...hubs.map(h=>h.buy));
  $('#calcOut').innerHTML=
   `<div class="stats" style="grid-template-columns:repeat(${hubs.length},1fr)">`+
-  hubs.map(h=>`<div class="stat"${h.buy===bestBuy?' style="border-color:var(--gold)"':''} title="Was deine ganze Ladung in dieser Region einbringt, wenn du sofort in die Kauforders verkaufst. Es ist der Durchschnitt der ganzen Region, nicht der Preis an genau dieser Station: für fünf Handelsplätze nacheinander das echte Orderbuch zu holen dauert zu lange. Der Anflug dorthin kostet außerdem Zeit und Risiko, das steckt in keiner dieser Zahlen.">
+  hubs.map(h=>`<div class="stat"${h.buy===bestBuy?' style="border-color:var(--gold)"':''} title="${lang==='en'?'What your whole cargo brings in this region if you sell into the buy orders right away. It is the average of the whole region, not the price at this exact station: fetching the real order book for five trade hubs one after another takes too long. Flying there also costs time and risk, none of these numbers include that.':'Was deine ganze Ladung in dieser Region einbringt, wenn du sofort in die Kauforders verkaufst. Es ist der Durchschnitt der ganzen Region, nicht der Preis an genau dieser Station: für fünf Handelsplätze nacheinander das echte Orderbuch zu holen dauert zu lange. Der Anflug dorthin kostet außerdem Zeit und Risiko, das steckt in keiner dieser Zahlen.'}">
    <div class="l">${esc(h.name)}${h.buy===bestBuy?' ★':''}</div>
    <div class="v isk" style="font-size:20px">${fmtM(h.buy)}</div>
-   <div class="l">Sofortverkauf · mit Sell-Order: ${fmtM(h.sell)}</div></div>`).join('')+`</div>
-  <div class="sub" style="margin-top:8px">${fmt(r.m3)} m³ gesamt · ★ = bester Sofortverkauf · Einzelwerte zum Ankauf in The Forge:</div>
-  <table><tr><th>Typ</th><th class="r">Menge</th><th class="r">m³</th><th class="r" title="Durchschnitt der Region The Forge, nicht der Preis an der Station in Jita. Bei den gängigen Erzen liegen die beiden 0,1 Prozent auseinander, bei seltenen Posten auch mal 5 Prozent.">ISK (The Forge)</th></tr>`+
+   <div class="l">${lang==='en'?'Instant sell · with sell order':'Sofortverkauf · mit Sell-Order'}: ${fmtM(h.sell)}</div></div>`).join('')+`</div>
+  <div class="sub" style="margin-top:8px">${fmt(r.m3)} ${lang==='en'?'m³ total · ★ = best instant sell · item values at buy price in The Forge:':'m³ gesamt · ★ = bester Sofortverkauf · Einzelwerte zum Ankauf in The Forge:'}</div>
+  <table><tr><th>Typ</th><th class="r">Menge</th><th class="r">m³</th><th class="r" title="${lang==='en'?'Average of the region The Forge, not the price at the station in Jita. For common ores the two differ by 0.1 percent, for rare items sometimes by 5 percent.':'Durchschnitt der Region The Forge, nicht der Preis an der Station in Jita. Bei den gängigen Erzen liegen die beiden 0,1 Prozent auseinander, bei seltenen Posten auch mal 5 Prozent.'}">ISK (The Forge)</th></tr>`+
   r.items.map(i=>`<tr><td>${esc(i.name)}</td><td class="r">${fmt(i.qty)}</td><td class="r">${fmt(i.m3)}</td><td class="r isk">${fmtM(i.isk)}</td></tr>`).join('')+'</table>'+
-  (r.unknown&&r.unknown.length?`<div class="sub" style="margin-top:8px">Nicht erkannt: ${esc(r.unknown.join(' · '))}</div>`:'');
+  (r.unknown&&r.unknown.length?`<div class="sub" style="margin-top:8px">${lang==='en'?'Not recognised':'Nicht erkannt'}: ${esc(r.unknown.join(' · '))}</div>`:'');
 }
 // Eigener Bereich, weil zwischen "vorher" und "nachher" ein ganzer Lauf liegt:
 // hier soll niemand erst an einem Preisrechner vorbeiscrollen muessen.
@@ -25501,7 +25713,7 @@ async function diffMarktwert(){
  let r;try{r=await post({action:'cargo_wert',vorher,nachher});}catch(e){r=null;}
  if(!$('#diffMarkt'))return;               // Bereich zwischendurch gewechselt
  knopf.disabled=false;
- if(!r||!r.ok){st.textContent=(r&&r.msg)||(en?'Price lookup failed.':'Preisabfrage fehlgeschlagen.');return;}
+ if(!r||!r.ok){st.textContent=srv((r&&r.msg)||(en?'Price lookup failed.':'Preisabfrage fehlgeschlagen.'));return;}
  diffMarkt=r;
  st.innerHTML=(en?'Valued at ':'Bewertet zu ')+esc(preisOrt(r))+' · '
   +r.bewertet+'/'+r.gesamt+(en?' items priced':' Posten mit Preis')
@@ -25745,9 +25957,10 @@ function renderSetup(){
  if(box.dataset.built)return;   // nicht bei jedem Tick neu bauen, sonst kann niemand tippen
  box.dataset.built='1';
  box.innerHTML=`<div class="card" style="grid-column:1/-1">
-  <b>📁 Log-Ordner einrichten</b>
-  <div class="sub" style="margin:8px 0">Canary hat die EVE-Gamelogs nicht automatisch gefunden.
-   Bitte den Ordner <b>Gamelogs</b> angeben, dann geht es weiter.</div>
+  <b>📁 ${lang==='en'?'Set up the log folder':'Log-Ordner einrichten'}</b>
+  <div class="sub" style="margin:8px 0">${lang==='en'
+    ?'Canary did not find the EVE game logs automatically. Enter the <b>Gamelogs</b> folder to continue.'
+    :'Canary hat die EVE-Gamelogs nicht automatisch gefunden. Bitte den Ordner <b>Gamelogs</b> angeben, dann geht es weiter.'}</div>
   <div class="sub" style="margin:8px 0">${lang==='en'
     ? `If EVE runs through <b>Steam/Proton</b>, it sits in the Wine prefix, roughly:<br>
    <code>~/.steam/steam/steamapps/compatdata/8500/pfx/drive_c/users/steamuser/Documents/EVE/logs/Gamelogs</code><br>
@@ -25756,18 +25969,19 @@ function renderSetup(){
    <code>~/.steam/steam/steamapps/compatdata/8500/pfx/drive_c/users/steamuser/Documents/EVE/logs/Gamelogs</code><br>
    Wichtig: bis einschließlich <b>Gamelogs</b>, nicht nur bis <code>logs</code>.`}</div>
   <div class="btnrow" style="margin-top:10px">
-   <input id="setupDir" style="flex:1;min-width:280px" placeholder="Pfad zum Gamelogs-Ordner">
-   <button class="btn" id="setupGo">Prüfen und übernehmen</button>
+   <input id="setupDir" style="flex:1;min-width:280px" placeholder="${lang==='en'?'Path to the Gamelogs folder':'Pfad zum Gamelogs-Ordner'}">
+   <button class="btn" id="setupGo">${lang==='en'?'Check and apply':'Prüfen und übernehmen'}</button>
   </div>
   <div class="hint" id="setupStat" style="margin-top:8px"></div>
-  <div class="sub" style="margin-top:12px">Im EVE-Client muss außerdem das Spielprotokoll aktiv sein:
-   Esc &rarr; Einstellungen &rarr; „Spielprotokoll speichern".</div>
+  <div class="sub" style="margin-top:12px">${lang==='en'
+    ?'The game log also has to be on in the EVE client: Esc &rarr; Settings &rarr; „Log game to file".'
+    :'Im EVE-Client muss außerdem das Spielprotokoll aktiv sein: Esc &rarr; Einstellungen &rarr; „Spielprotokoll speichern".'}</div>
  </div>`;
  const go=async()=>{
-  const st=$('#setupStat');st.textContent='Prüfe …';st.style.color='';
+  const st=$('#setupStat');st.textContent=lang==='en'?'Checking …':'Prüfe …';st.style.color='';
   let r;try{r=await post({action:'log_dir',path:$('#setupDir').value});}catch(e){r=null;}
   if(!r){st.textContent=(lang==='en'?'Server not reachable.':'Server nicht erreichbar.');st.style.color='var(--red)';return;}
-  st.textContent=r.msg||'';st.style.color=r.ok?'var(--green)':'var(--red)';
+  st.textContent=srv(r.msg||'');st.style.color=r.ok?'var(--green)':'var(--red)';
   if(r.ok){if(r.state)state=r.state;box.dataset.built='';box.hidden=true;box.innerHTML='';tick();}
  };
  $('#setupGo').onclick=go;
@@ -25890,7 +26104,7 @@ const EN = {
  'This only happens on first start. Depending on how many logs you have it can take a few minutes, then the dashboard opens by itself.',
 'Logdateien analysiert. Willkommen!':'log files analysed. Welcome!',
 // Einrichtung Log-Ordner
-'📁 Log-Ordner einrichten':'📁 Set up log folder',
+
 'Canary hat die EVE-Gamelogs nicht automatisch gefunden. Bitte den Ordner':
  'Canary did not find the EVE game logs automatically. Please enter the folder',
 'angeben, dann geht es weiter.':'and you are good to go.',
@@ -25908,16 +26122,16 @@ const EN = {
 // und der Erklaertext zur Laser-Meldung. Gefunden ueber den Vergleich der
 // gerenderten Seite auf DE gegen EN, nicht ueber eine Wortliste.
 '⏱ Stoppuhr':'⏱ Stopwatch','💾 EVE-Einstellungen':'💾 EVE settings',
-'Fuer eine einzelne Aktivitaet: einen Belt, eine Runde Abyss, ein Event. Beim Speichern haelt Canary fest, wie lange es lief und wieviel in der Zeit gefoerdert wurde. Das ist etwas anderes als die Trips, die Canary selbst am Abdocken zaehlt.':
+'Für eine einzelne Aktivität: einen Belt, eine Runde Abyss, ein Event. Beim Speichern hält Canary fest, wie lange es lief und wieviel in der Zeit gefördert wurde. Das ist etwas anderes als die Trips, die Canary selbst am Abdocken zählt.':
  'For a single activity: one belt, one abyssal run, one event. On saving, Canary records how long it ran and how much was mined in that time. That is something different from the trips Canary counts by itself at undock.',
 'Wofür? z.B. Belt Gisleres, Abyss T4':'What for? e.g. belt Gisleres, abyssal T4',
-'▶ Starten':'▶ Start','Gespeicherte Trips':'Saved trips',
+'Gespeicherte Trips':'Saved trips',
 'Noch keine Trips gespeichert.':'No trips saved yet.',
 'Wann':'When','Wofür':'What for','Dauer':'Duration',
-'EVE legt sein Fensterlayout je Charakter in einer Datei ab, dazu die Konto- und Grafikeinstellungen. Canary kann den ganzen Ordner sichern, zurueckspielen und das Layout eines Charakters auf andere uebertragen.':
+'EVE legt sein Fensterlayout je Charakter in einer Datei ab, dazu die Konto- und Grafikeinstellungen. Canary kann den ganzen Ordner sichern, zurückspielen und das Layout eines Charakters auf andere übertragen.':
  'EVE stores its window layout per character in a file, along with account and graphics settings. Canary can back up the whole folder, restore it, and copy one character\\'s layout onto others.',
 'EVE muss dabei geschlossen sein':'EVE has to be closed while you do this',
-', der Client schreibt seine Einstellungen erst beim Beenden und wuerde sonst alles ueberschreiben.':
+', der Client schreibt seine Einstellungen erst beim Beenden und würde sonst alles überschreiben.':
  ', the client only writes its settings on exit and would otherwise overwrite everything.',
 '🎥 Overlay für OBS einrichten':'🎥 Set up the overlay for OBS',
 'In eigenem Tab öffnen':'Open in its own tab',
@@ -25990,11 +26204,11 @@ const EN = {
  'The installed version. Canary checks every 15 minutes whether a newer one exists.',
 'OBS-Einrichtung':'OBS setup','z.B. Tritanium':'e.g. Tritanium',
 'EVE-Server (Tranquility)':'EVE server (Tranquility)',
-'Overlay fuer OBS einrichten: Aussehen waehlen, Adresse kopieren, in OBS als Browser-Quelle einfuegen. Mit Anleitung.':
+'Overlay für OBS einrichten: Aussehen wählen, Adresse kopieren, in OBS als Browser-Quelle einfügen. Mit Anleitung.':
  'Set up the overlay for OBS: pick how it looks, copy the address, add it in OBS as a browser source. Instructions included.',
-'Stoppuhr fuer eine Aktivitaet: starten, pausieren, am Ende als Trip speichern. Zaehlt mit, wieviel in der Zeit gefoerdert wurde.':
+'Stoppuhr für eine Aktivität: starten, pausieren, am Ende als Trip speichern. Zählt mit, wieviel in der Zeit gefördert wurde.':
  'A stopwatch for one activity: start, pause, save as a trip at the end. It also counts how much you mined in that time.',
-'EVE-Einstellungen sichern, wiederherstellen und das UI eines Charakters auf andere uebertragen. Alpha.':
+'EVE-Einstellungen sichern, wiederherstellen und das UI eines Charakters auf andere übertragen. Alpha.':
  'Back up and restore EVE settings, and copy one character\\'s UI onto others. Alpha.',
 'Always-on-top Mini-Overlay (Chrome, Edge, Firefox)':'Always-on-top mini overlay (Chrome, Edge, Firefox)',
 '🚦 Local-Scan':'🚦 Local scan','🩸 Blutspur':'🩸 Blood trail',
@@ -26063,8 +26277,8 @@ const EN = {
 'Marktwert holen':'Get market value','💰 Marktwert holen':'💰 Get market value',
 '⧉ Kopieren':'⧉ Copy',
 'Diese Frachtraum-Kopie in die Zwischenablage':'Copy this cargo listing to the clipboard',
-'Bewertet BEIDE Kopien zum Jita-Sofortverkauf. Nötig, wenn im Frachtraum-Fenster die Spalte Wert nicht eingeblendet ist: dann steht in der Kopie kein einziger Preis.':
- 'Values BOTH copies at the Jita buy price. Needed when the value column is not visible in your cargo hold window: the copy then holds no price at all.',
+'Bewertet BEIDE Kopien zum Sofortverkauf, also zu dem, was du wirklich bekommst. Nötig, wenn im Frachtraum-Fenster die Spalte Wert nicht eingeblendet ist: dann steht in der Kopie kein einziger Preis. Unter dem Ergebnis steht, woher die Preise kamen: aus dem Orderbuch von Jita, oder als Durchschnitt der Region.':
+ 'Values BOTH copies at instant sell, so at what you really get. Needed when the value column is not visible in your cargo hold window: the copy then holds no price at all. Below the result it says where the prices came from: from the Jita order book, or as the average of the region.',
 '⬅ Nachher wird Vorher':'⬅ After becomes before',
 'Für den nächsten Durchgang: der Stand von rechts wandert nach links, rechts wird leer. Spart das doppelte Einfügen, wenn du mehrere Läufe hintereinander machst.':
  'For the next run: what is on the right moves to the left and the right box is emptied. Saves pasting the same copy twice when you do several runs in a row.',
@@ -26087,7 +26301,7 @@ const EN = {
 'EVE: Heavy Water fast leer!':'EVE: Heavy Water almost empty!','EVE: Watchlist':'EVE: Watchlist',
 'Speichern':'Save','nicht gefunden!':'not found!',
 'Erz-Bilanz (nach Wert)':'Ore balance (by value)',
-// Blaetterung\n'‹ Zurück':'‹ Back','Weiter ›':'Next ›',\n'Je Charakter und Tag. Bounty kommt aus den Gamelogs, Belohnung und Zeitbonus aus dem Wallet-Journal, der Loot ist von dir an den Runs eingetragen. EVE schreibt beim Plündern nichts mit, deshalb steht dort nur, was du selbst hinterlegt hast.':\n 'Per character and day. Bounties come from the game logs, rewards and time bonuses from the wallet journal, and the loot is what you entered on the runs. EVE records nothing when you loot, so that column only holds what you put there yourself.',\n// Loot pro Tag
+// Blaetterung\n\n'Je Charakter und Tag. Bounty kommt aus den Gamelogs, Belohnung und Zeitbonus aus dem Wallet-Journal, der Loot ist von dir an den Runs eingetragen. EVE schreibt beim Plündern nichts mit, deshalb steht dort nur, was du selbst hinterlegt hast.':\n 'Per character and day. Bounties come from the game logs, rewards and time bonuses from the wallet journal, and the loot is what you entered on the runs. EVE records nothing when you loot, so that column only holds what you put there yourself.',\n// Loot pro Tag
 // "Summe" statt "Gesamt" als Spaltenkopf: der Reiter oben heisst auch "Gesamt",
 // und da der deutsche Text der Schluessel ist, hat der zweite Eintrag den ersten
 // ueberschrieben. Der Reiter hiess dadurch auf Englisch "Total" statt "All time".
@@ -26099,16 +26313,16 @@ const EN = {
 // Spaltenkoepfe und Erklaerungen der Analyse
 'Waffe':'Weapon','Schaden':'Damage','Tag':'Day','Zeit':'Time',
 'Angreifer':'Attacker','Zuletzt':'Last seen','Dein Charakter':'Your character',
-'ISK je m³':'ISK per m³','bisher gefoerdert':'mined so far','Wert davon':'Value of that',
-'Alles, was ueber die Schiffs-Kompression gelaufen ist. Das Volumen ist das der komprimierten Bloecke, nicht das des Roherzes.':
+'ISK je m³':'ISK per m³','bisher gefördert':'mined so far','Wert davon':'Value of that',
+'Alles, was über die Schiffs-Kompression gelaufen ist. Das Volumen ist das der komprimierten Blöcke, nicht das des Roherzes.':
  'Everything run through ship compression. The volume is that of the compressed blocks, not of the raw ore.',
-'Was lohnt sich am meisten pro Laderaum? Die erste Spalte entscheidet, die beiden anderen zeigen, wie viel du davon bisher gefoerdert hast.':
+'Was lohnt sich am meisten pro Laderaum? Die erste Spalte entscheidet, die beiden anderen zeigen, wie viel du davon bisher gefördert hast.':
  'What pays best per unit of cargo space? The first column is the one that decides, the other two show how much of it you have mined so far.',
 'Womit du deinen Schaden gemacht hast, aus dem Kampflog.':
  'What you dealt your damage with, taken from the combat log.',
 'Die letzten 14 Tage, an denen du gespielt hast, gerechnet aus den Zeiten in deinen Logdateien. Tage ohne Spiel stehen nicht dazwischen, bei einer Pause liegen die Zeilen also weiter auseinander. Laufen mehrere Clients gleichzeitig, zählt die Zeit trotzdem nur einmal. In Klammern steht, was alle Clients zusammen ergeben. Die Balken sind relativ zum längsten Tag der Liste, nicht zu 24 Stunden: der helle Balken ist die Summe über alle Clients, der kräftige deine Zeit am Rechner.':
  'The last 14 days you actually played, worked out from the timestamps in your log files. Days without play are not listed in between, so after a break the rows sit further apart. When several clients run at the same time, that time still counts only once. In brackets you see what all clients add up to. The bars are relative to the longest day in the list, not to 24 hours: the light bar is the sum across all clients, the strong one your time at the computer.',
-'Wer dich als Spieler angegriffen hat, ueber den gesamten Zeitraum. NPCs stehen hier nicht.':
+'Wer dich als Spieler angegriffen hat, über den gesamten Zeitraum. NPCs stehen hier nicht.':
  'Which players have attacked you, over the whole period. NPCs are not listed here.',
 // Spaltenkoepfe und Erklaerungen der Gesamt-Ansicht
 'Volumen':'Volume','Wert':'Value','Charakter':'Character','Bounties':'Bounties',
@@ -26116,15 +26330,15 @@ const EN = {
  'Total ISK = ore value + bounties. The ore value uses today\\'s market prices, not the ones back then. Hover a tile to see exactly what is behind it.',
 'Erz-Wert plus Bounties. Das ist die Summe, die unten in der Spalte ISK gesamt je Charakter noch einmal aufgeteilt steht.':
  'Ore value plus bounties. This is the sum broken down per character in the Total ISK column below.',
-'Was dein gefoerdertes Erz zu den heutigen Marktpreisen der gewaehlten Region bringen wuerde. Nicht das, was du damals dafuer bekommen hast.':
+'Was dein gefördertes Erz zu den heutigen Marktpreisen der gewählten Region bringen würde. Nicht das, was du damals dafür bekommen hast.':
  'What your mined ore would fetch at today\\'s market prices in the selected region. Not what you were paid for it at the time.',
-'Kopfgeld fuer abgeschossene NPCs, so wie es im Log steht. Loot und Missionsbelohnungen sind nicht enthalten.':
+'Kopfgeld für abgeschossene NPCs, so wie es im Log steht. Loot und Missionsbelohnungen sind nicht enthalten.':
  'Bounties for NPCs you destroyed, exactly as the log records them. Loot and mission rewards are not included.',
-'Gesamtvolumen des gefoerderten Erzes in Kubikmetern, unkomprimiert gerechnet.':
+'Gesamtvolumen des geförderten Erzes in Kubikmetern, unkomprimiert gerechnet.':
  'Total volume of the ore you mined, in cubic metres, counted uncompressed.',
-'Der Tag mit dem hoechsten ISK-Ertrag. Das Datum steht unter den Kacheln.':
+'Der Tag mit dem höchsten ISK-Ertrag. Das Datum steht unter den Kacheln.':
  'The day with the highest ISK yield. The date is shown below the tiles.',
-'Schaden, den du ausgeteilt hast, und Schaden, den du eingesteckt hast. Beides aus dem Kampflog, ueber den gesamten Zeitraum.':
+'Schaden, den du ausgeteilt hast, und Schaden, den du eingesteckt hast. Beides aus dem Kampflog, über den gesamten Zeitraum.':
  'Damage you dealt and damage you took. Both from the combat log, over the whole period.',
 'Alles zusammengezählt, seit Canary mitschreibt. ISK gesamt ist Erz-Wert plus Bounties. Der Erz-Wert ist das, was dein Erz heute am Markt bringen würde, nicht das, was du damals dafür bekommen hast. Bounties sind Kopfgelder für abgeschossene NPCs. Bester Tag meint den Tag mit dem höchsten ISK-Ertrag. In den Tabellen sagen die Spaltenköpfe, welche Zahl Menge, Volumen und Wert ist.':
  'Everything added up since Canary started recording. Total ISK is ore value plus bounties. The ore value is what your ore would fetch on the market today, not what you were paid for it at the time. Bounties are the rewards for NPCs you destroyed. Best day means the day with the highest ISK yield. In the tables, the column headers tell you which number is quantity, volume and value.',
@@ -26157,7 +26371,7 @@ const EN = {
 'Flotten-Operator':'Fleet Operator','Gürtel-Miner':'Belt Miner','Prospektor':'Prospector',
 'Erz-Tycoon':'Ore Tycoon','Industrie-Kapitän':'Industry Captain','Grubenmeister':'Mine Master',
 'Vorarbeiter':'Foreman','Erz-Kundschafter':'Ore Scout',
-'✅ ESI-verifiziert:':'✅ ESI-verified:','📤 Teilen':'📤 Share',
+'📤 Teilen':'📤 Share',
 '🤖 Drohnen ohne Erz':'🤖 Drones without ore',
 'Komprimiert (Session)':'Compressed (session)','Rolle …':'Role …','Mining':'Mining',
 'Watchlist (Local-Chat, ein Name pro Zeile)':'Watchlist (local chat, one name per line)',
@@ -26271,7 +26485,43 @@ const EN = {
 'Piloten-Namen einfügen … (Auto-Scan gibt es nur unter Windows)':
  'Paste pilot names … (auto-scan is Windows only)',
 '🤖 Drohnen liefern gerade kein Erz (gestoppt, voll oder auf dem Rückweg).':
- '🤖 Drones are not delivering ore right now (stopped, full or on their way back).'
+ '🤖 Drones are not delivering ore right now (stopped, full or on their way back).',
+// Nachtrag Lokalisierung: Optionen, Infokaesten, Zerlegen-Fenster
+'unbekannt':'unknown',
+'Beute einfügen: Canary sagt je Posten, ob Zerlegen oder Verkaufen mehr bringt.':'Paste loot: Canary tells you for each item whether reprocessing or selling brings more.',
+'Zum Beispiel: bringt mehr, aber deutlich stressiger und der Loot-Preis schwankt.':'For example: brings more, but clearly more stressful and the loot price swings.',
+'Notiz':'Note',
+'Notiz löschen':'Delete note',
+'📋 Meldeformular öffnen':'📋 Open report form',
+'Nochmal kopieren':'Copy again',
+'♻ Zerlegen?':'♻ Reprocess?',
+'🏭 Industrie':'🏭 Industry',
+'🌍 Sprache beitragen':'🌍 Contribute a language',
+'Rechnen':'Calculate',
+'♻ Zerlegen oder verkaufen?':'♻ Reprocess or sell?',
+'Kopf der Missionsseite':'Header of the mission page',
+'Klassisch (drei Kästen untereinander)':'Classic (three boxes stacked)',
+'Kompakt (ein Kasten, drei Abschnitte)':'Compact (one box, three sections)',
+'Der kompakte Kopf legt Verdienst, Quellen und Einsätze in einen Kasten und klappt die Tabelle je Charakter weg. Gemessen: der Kopf schrumpft von 1.151 auf rund 480 Pixel, die Liste rückt entsprechend nach oben. Diese Wahl gilt für die Installation, nicht nur für diesen Browser.':'The compact header puts earnings, sources and runs into one box and folds away the table per character. Measured: the header shrinks from 1,151 to about 480 pixels and the list moves up accordingly. This choice applies to the installation, not only to this browser.',
+'Kampf-Erträge für die Homepage-Statistik freigeben':'Share combat income for the homepage statistics',
+'Ebenfalls standardmäßig aus, und derselbe Weg: einmal im Monat eine leere Datei, deren Name die Größenklasse deiner belegten Kampf-Einnahmen des Vormonats trägt. Belegt heißt Kopfgeld aus den Logs plus Missionsbelohnung und Zeitbonus aus dem Wallet-Journal. Der von Hand eingetragene Loot bleibt bewusst draußen, sonst hinge die Gemeinschaftszahl an der Eintragedisziplin. Gesendet wird auch hier nichts: kein Wert, keine Kennung, keine Namen.':'Also off by default, and the same way: once a month an empty file whose name carries the size class of your documented combat income of the previous month. Documented means bounties from the logs plus mission reward and time bonus from the wallet journal. Loot you entered by hand is deliberately left out, otherwise the community number would depend on how diligently people enter it. Nothing is sent here either: no value, no identifier, no names.',
+'Im Spiel den Frachtraum oder die Beute markieren, kopieren und hier einfügen. Canary rechnet für jeden Posten beides aus: was die höchste Kauforder für den Gegenstand zahlt, und was die Materialien einbringen, die beim Zerlegen herausfallen. Verglichen wird auf beiden Seiten der Sofortverkauf, sonst wäre es ein Vergleich mit Wartezeit.':'Select the cargo hold or the loot in game, copy it and paste it here. Canary works out both for every item: what the highest buy order pays for the item, and what the materials bring that come out when reprocessing. Both sides are compared at instant sell, otherwise one of them would include waiting time.',
+'♻ zerlegen':'♻ reprocess',
+'💰 verkaufen':'💰 sell',
+'≈ egal':'≈ same',
+'zu wenig':'too little',
+'kein Preis':'no price',
+'Zeitbonus':'Time bonus',
+'Top-Agenten':'Top agents',
+'Nicht gefunden.':'Not found.',
+'Client nicht erreichbar.':'Client not reachable.',
+'Bitte zuerst eine Frachtraum-Kopie einfügen.':'Please paste a cargo copy first.',
+'Alle deine Abyss-Durchgänge an einem Ort: Ertrag je Filament und Schiffsklasse, die Filament-Bilanz (verbraucht gegen erbeutet), deine beste Runde und was am meisten einbringt. Die Läufe sind dieselben wie in den Missionen, wer hier Loot einträgt oder benennt, bearbeitet denselben Datensatz.':'All your abyssal runs in one place: yield per filament and ship class, the filament balance (used against looted), your best run and what brings in the most. The runs are the same as in the missions, whoever enters loot or names a run here edits the same record.',
+'Daten: Kampf und Dauer aus deinen Logs, die Beute trägst du selbst ein. Abyss-Gegner zahlen keine Bounty, der eingetragene Loot ist deshalb der vollständige Ertrag. Stufe und Wetter stehen in keiner Logdatei, sie kommen aus dem Namen, den du dem Lauf gibst.':'Data: combat and duration from your logs, you enter the loot yourself. Abyss enemies pay no bounty, so the loot you enter is the full yield. Tier and weather are in no log file, they come from the name you give the run.',
+'Alles, was gerade in deinen Öfen und Laboren steht: Fertigung, Forschung, Kopien, Erfindung und Reaktionen. Sortiert danach, was zuerst fertig wird. Canary meldet sich, wenn ein Auftrag durch ist, und warnt, wenn einer pausiert, weil die Struktur offline ging.':'Everything currently in your furnaces and laboratories: manufacturing, research, copies, invention and reactions. Sorted by what finishes first. Canary tells you when a job is done and warns when one is paused because the structure went offline.',
+'Daten: nur über den EVE-Login, aus deinen Industrie-Aufträgen. ESI hält sie 5 Minuten vor, die Laufzeiten sind also fast live. Braucht eine Berechtigung, die es früher nicht gab: verbinde deine Charaktere einmal neu, sonst bleibt die Liste leer.':'Data: only through the EVE login, from your industry jobs. ESI holds them for 5 minutes, so the times are almost live. Needs a permission that did not exist before: reconnect your characters once, otherwise the list stays empty.',
+'Loot und Bergung, die du an deinen Missionen eingetragen hast. Steht in keiner Logdatei, EVE protokolliert weder Plündern noch Bergung.':'Loot and salvage you entered on your missions. It is in no log file, EVE records neither looting nor salvaging.',
+'⚠ Ein Erz ist Canary unbekannt (oben markiert). Bitte den Namen im Discord melden, dann nehme ich es auf.':'⚠ Canary does not know one ore (marked above). Please report the name on Discord and I will add it.',
 };
 // Texte, die fest mit eingesetzten Zahlen verwachsen sind ("Erz (1.234 m³)") —
 // die lassen sich nicht als ganzer Schluessel nachschlagen, daher als Muster.
@@ -26279,6 +26529,10 @@ const EN = {
 // ueblichen Kurzformen. PAGE ist ein normaler Python-String, dort waeren solche
 // Escape-Sequenzen ungueltig und wuerden kuenftige Python-Versionen brechen.
 const EN_PATTERNS = [
+ [/^Beute hier einfügen, eine Zeile je Posten, etwa: /, 'Paste loot here, one line per item, for example: '],
+ [/^⚠ Frachtraum voll!/, '⚠ Cargo hold full!'],
+ [/^Gesamt [(](seit|since) /, 'All time (since '],
+ [/(^| )1 Schiff · /, '$11 ship · '],
  [/^Erz [(]/, 'Ore ('], [/^Laderaum ≈/, 'Cargo ≈'],
  [/vs[.] gestern/, 'vs. yesterday'],
  [/aktive Tage/, 'active days'],
@@ -26293,7 +26547,7 @@ const EN_PATTERNS = [
  // erste ersetzt und es stand "1.59 bn / 2.50 Mrd" da.
  [/ Mrd/g, ' bn'], [/ Stk/g, ' units'],
  [/seit Abdocken/, 'since undocking'], [/Preise:/, 'Prices:'],
- [/Bewertung: aktuelle ([A-Za-z]+)-Preise/, 'valued at current $1 prices'],
+ [/Bewertung: aktuelle (.+?)-Preise/, 'valued at current $1 prices'],
  // Alarmtexte: die entstehen im Python-Teil und kommen fertig vom Server,
  // deshalb hier beim Anzeigen uebersetzen statt an der Quelle.
  [/Heavy Water fast leer, reicht noch etwa ([0-9]+) Minuten!/,
@@ -26413,6 +26667,156 @@ const EN_PATTERNS = [
  [/(.*): Login abgelaufen, bitte neu verbinden[.]/, '$1: login expired, please reconnect.'],
 ];
 const DICTS = {en:EN};
+// Meldungen aus dem Python-Teil kommen fertig auf Deutsch an. Hier werden sie
+// an der Anzeigestelle uebersetzt, immer als GANZE Meldung.
+const SRV={
+ 'Kein Log-Ordner eingestellt':'No log folder set',
+ 'Log-Ordner existiert nicht':'Log folder does not exist',
+ 'Log-Ordner enthält keine Gamelogs':'Log folder contains no game logs',
+ 'Logdatei nicht lesbar (Rechte/Sperre)':'Log file not readable (permissions/lock)',
+ 'Fehler beim Einlesen der Logs':'Error while reading the logs',
+ 'Chatlogs nicht lesbar (Systemanzeige fällt aus)':'Chat logs not readable (system display stops working)',
+ 'NPC-Funk aus älteren Chatlogs nicht lesbar (Missionserkennung eingeschränkt)':'NPC chatter from older chat logs not readable (mission detection limited)',
+ 'Datenbankfehler':'Database error',
+ 'Einsatz mit unmöglicher Dauer verworfen':'Run with an impossible duration discarded',
+ 'Einsatz umschloss mehrere Abyss-Durchgänge, verworfen':'Run spanned several abyssal runs, discarded',
+ 'Spalte ließ sich nicht anlegen, beim nächsten Start wird es erneut versucht':'Column could not be created, it will be tried again at the next start',
+ 'Marktpreise nicht abrufbar':'Market prices not available',
+ 'EVE-Serverstatus nicht abrufbar':'EVE server status not available',
+ 'System-Gefahrenlage nicht abrufbar':'System danger data not available',
+ 'Freelance-Jobs nicht abrufbar':'Freelance jobs not available',
+ 'Abruf von GitHub fehlgeschlagen (Zählmarke, Statistik, Gank-Liste)':'Request to GitHub failed (usage counter, statistics, gank list)',
+ 'ESI-Abfrage fehlgeschlagen':'ESI request failed',
+ 'Bedrohungs-Abfrage fehlgeschlagen':'Threat lookup failed',
+ 'Zwischenablage nicht lesbar':'Clipboard not readable',
+ 'Update fehlgeschlagen':'Update failed',
+ 'Datendatei fehlt oder ist unbrauchbar und ließ sich nicht nachladen':'Data file is missing or unusable and could not be downloaded again',
+ 'EVE-Einstellungen nicht lesbar oder nicht gefunden':'EVE settings not readable or not found',
+ 'EVE-Einstellungen nicht schreibbar':'EVE settings not writable',
+ 'Einstellungen nicht speicherbar':'Settings cannot be saved',
+ 'config.json war nicht lesbar, Canary läuft mit Vorgaben':'config.json could not be read, Canary is running with defaults',
+ 'Interner Serverfehler':'Internal server error',
+ 'IPv6-Lauscher nicht startbar (localhost bleibt langsam, dann 127.0.0.1 nutzen)':'IPv6 listener could not start (localhost stays slow, use 127.0.0.1 then)',
+ 'Fertigung':'Manufacturing',
+ 'Zeitforschung':'Time research',
+ 'Materialforschung':'Material research',
+ 'Kopieren':'Copying',
+ 'Erfindung':'Invention',
+ 'Reaktion':'Reaction',
+ 'Sonstiges':'Other',
+ 'verbunden':'connected',
+ 'warte auf Abgleich …':'waiting for sync …',
+ 'Eintrag nicht gefunden':'Entry not found',
+ 'Davor gibt es keinen Einsatz dieses Charakters.':'There is no earlier run of this character.',
+ 'Keine Update-Quelle konfiguriert (Optionen -> update_url).':'No update source configured (Options -> update_url).',
+ 'Bereits aktuell.':'Already up to date.',
+ 'Die neue Version war fehlerhaft. Update abgebrochen, es wurde nichts geändert.':'The new version was faulty. Update cancelled, nothing was changed.',
+ 'Ungültiger Wegpunkt.':'Invalid waypoint.',
+ 'Ungültige Station.':'Invalid station.',
+ 'Das ist keine NPC-Station.':'That is not an NPC station.',
+ 'Ungueltige Daten.':'Invalid data.',
+ 'Ungültige Daten.':'Invalid data.',
+ 'Die Route ist leer.':'The route is empty.',
+ 'Die Login-Anfrage ist abgelaufen. Bitte starte den Login noch einmal.':'The login request expired. Please start the login again.',
+ 'Charakter nicht verbunden.':'Character not connected.',
+ 'Diesem Charakter fehlt die Berechtigung für Wegpunkte. Einmal in den Optionen neu verbinden.':'This character lacks the waypoint permission. Reconnect once in the options.',
+ 'ESI nicht erreichbar.':'ESI not reachable.',
+ 'Unbekannte Aktion.':'Unknown action.',
+ 'Login konnte nicht gestartet werden.':'Could not start the login.',
+ 'kein Charakter mit diesem Namen':'no character with this name',
+ 'Lieferauftrag für komprimiertes Erz':'delivery job for compressed ore',
+ 'kein Erzname im Auftrag gefunden':'no ore name found in the job',
+ 'Auftrag ohne ISK-Topf':'job without an ISK pool',
+ 'noch nicht geprüft':'not checked yet',
+ 'Keine Zeile erkannt. Im Spiel den Frachtraum markieren, kopieren und hier einfügen.':'No line recognised. Select the cargo hold in game, copy it and paste it here.',
+ 'Keine Zeile erkannt. Im Spiel den Frachtraum markieren, kopieren und hier einfuegen.':'No line recognised. Select the cargo hold in game, copy it and paste it here.',
+ 'Keine Posten gefunden.':'No items found.',
+ 'Preisabfrage fehlgeschlagen.':'Price lookup failed.',
+ 'Bitte einen Item-Namen eingeben.':'Please enter an item name.',
+ 'Marktabfrage nicht möglich (keine Verbindung?).':'Market lookup not possible (no connection?).',
+ 'skill_plan.json fehlt oder ist leer.':'skill_plan.json is missing or empty.',
+ 'Keine Skill-Zeile erkannt. Erwartet wird eine Zeile je Skill, etwa: Astrogeology IV':'No skill line recognised. Expected is one line per skill, for example: Astrogeology IV',
+ 'Bitte einen Pfad eintragen.':'Please enter a path.',
+ 'EVE läuft gerade. Der Client schreibt seine Einstellungen beim Beenden und würde alles überschreiben. Bitte erst EVE schließen.':'EVE is running. The client writes its settings when it closes and would overwrite everything. Please close EVE first.',
+ 'Quelle oder Ziel fehlt.':'Source or target missing.',
+ 'Datei nicht in diesem Ordner.':'File is not in this folder.',
+ 'Quelle ist auch Ziel.':'Source is also a target.',
+ 'Sicherung nicht gefunden.':'Backup not found.',
+ 'Unbekannter Einstellungsordner.':'Unknown settings folder.',
+ 'Unbekannter Befehl.':'Unknown command.',
+ 'Vorheriger Trip wieder dabei.':'Previous trip is included again.',
+ 'Nichts mehr zum Anhängen.':'Nothing left to attach.',
+ 'Im Client geöffnet.':'Opened in client.',
+ 'Kein Kampf seit dem letzten Abdocken.':'No combat since the last undock.',
+ 'Charakter gerade nicht aktiv.':'Character is not active right now.',
+ 'EVE: SPIELER-ANGRIFF!':'EVE: PLAYER ATTACK!',
+ 'EVE: Drohnen prüfen!':'EVE: check drones!',
+ 'EVE: Frachtraum voll!':'EVE: cargo hold full!',
+ 'EVE: Mining steht!':'EVE: mining stopped!',
+ 'EVE: Abbaurate gefallen!':'EVE: mining rate dropped!',
+ 'EVE: Watchlist':'EVE: Watchlist',
+ 'EVE: Bedrohung erkannt!':'EVE: threat detected!',
+ 'EVE: Heavy Water fast leer!':'EVE: Heavy Water almost empty!',
+ 'Dein Browser unterstützt kein schwebendes Overlay (kein Picture-in-Picture).':'Your browser has no floating overlay (no picture-in-picture).',
+};
+const SRV_MUSTER=[
+ [/^Keine Skill-Zeile erkannt\\. Erwartet wird eine Zeile je Skill, etwa: Astrogeology IV\\. Gelesen wurde: (.*)$/, 'No skill line recognised. Expected is one line per skill, for example: Astrogeology IV. Read was: $1'],
+ [/^(.*): Heavy Water fast leer, reicht noch etwa (\\d+) Minuten!$/, '$1: Heavy Water almost empty, about $2 minutes left!'],
+ [/^(.*): Seit (\\d+) Minuten kein Erz\\. Laser und Drohnen prüfen!$/, '$1: no ore for $2 minutes. Check lasers and drones!'],
+ [/^(.*): Abbaurate nur noch (\\d+)%\\. Vermutlich ist ein Modul oder eine Drohne aus!$/, '$1: mining rate down to $2%. A module or a drone is probably off!'],
+ [/^(.*): Einsatz abgeschlossen \\((\\d+) Kills?, ([\\d.]+) ISK Kopfgeld\\)\\. Loot lässt sich jetzt eintragen\\.$/, (m,c,k,i)=>c+': run completed ('+k+(k==='1'?' kill, ':' kills, ')+i.replace(/\\./g,',')+' ISK bounty). You can enter the loot now.'],
+ [/^(.*): Mit Kampf-Markierung unterwegs, du bist hier für andere frei angreifbar!$/, '$1: you carry a combat flag, others may attack you freely here!'],
+ [/^(.*): Fraktionspolizei greift gleich an, System sofort verlassen!$/, '$1: faction police about to attack, leave the system now!'],
+ [/^(.*): Frachtraum voll, Mining gestoppt!$/, '$1: cargo hold full, mining stopped!'],
+ [/^SPIELER-ANGRIFF: (.*) schießt auf (.*)!$/, 'PLAYER ATTACK: $1 is shooting at $2!'],
+ [/^Watchlist: (.*) ist im Local aktiv!$/, 'Watchlist: $1 is active in local!'],
+ [/^Automatisches Update auf (.*)\\. Canary startet neu\\.$/, 'Automatic update to $1. Canary is restarting.'],
+ [/^🏭 (.*?): (.*?) fertig · (.*)$/, (m,c,a,n)=>'🏭 '+c+': '+srv(a)+' finished · '+n],
+ [/^🏭 (.*?): (.*?) PAUSIERT · (.*) · Struktur offline\\?$/, (m,c,a,n)=>'🏭 '+c+': '+srv(a)+' PAUSED · '+n+' · structure offline?'],
+ [/^(🪐 .*) · Extraktor abgelaufen(?: · \\+(\\d+) weitere)?$/, (m,a,n)=>a+' · extractor expired'+(n?' · +'+n+' more':'')],
+ [/^(🪐 .*) · Extraktor läuft in (\\d+) (min|Std) ab(?: · \\+(\\d+) weitere)?$/, (m,a,z,u,n)=>a+' · extractor expires in '+z+(u==='min'?' min':' h')+(n?' · +'+n+' more':'')],
+ [/^⚠ (GANKER-VERDACHT|PvP-aktiv): (.*) \\((.*)\\), (\\d+) Kills in 60 Tagen, (\\d+) Miner-Kills gesamt$/, (m,l,n,c,k,mk)=>'⚠ '+(l==='PvP-aktiv'?'PvP active':'SUSPECTED GANKER')+': '+n+' ('+c+'), '+k+' kills in 60 days, '+mk+' miner kills in total'],
+ [/^🚨 Mögliche Gank-Flotte im Local: (\\d+) geflaggte Piloten von (.*), (\\d+) Miner-Kills\\.$/, '🚨 Possible gank fleet in local: $1 flagged pilots from $2, $3 miner kills.'],
+ [/^🩸 Achtung, (.*?): Rudel nähert sich, (\\d+) → (\\d+) Sprünge \\((.*)\\)\\. (\\d+) Miner-Kills zuletzt\\.$/, '🩸 Caution, $1: pack closing in, $2 to $3 jumps ($4). $5 miner kills recently.'],
+ [/^🩸 Rudel \\[(.*)\\] nähert sich deinem System: noch (\\d+) Sprünge \\((.*)\\)$/, '🩸 Pack [$1] closing on your system: $2 jumps out ($3)'],
+ [/^🩸 Rudel \\[(.*)\\] nähert sich: (\\d+) → (\\d+) Sprünge \\((.*)\\)$/, '🩸 Pack [$1] approaching: $2 to $3 jumps ($4)'],
+ [/^🩸 Bekanntes Rudel im Local: (.*) gehört zu Rudel \\[(.*)\\] \\((\\d+) Piloten, zuletzt aktiv vor (\\d+) min in (.*)\\)$/, '🩸 Known pack in local: $1 belongs to pack [$2] ($3 pilots, last active $4 min ago in $5)'],
+ [/^🩸 Rudel-Corp im Local: (.*) ist in der Corp von Rudel \\[(.*)\\]$/, '🩸 Pack corp in local: $1 is in the corp of pack [$2]'],
+ [/^🩸 Rudel \\[(.*)\\]: Kill in der Nähe \\((.*)\\)$/, '🩸 Pack [$1]: kill nearby ($2)'],
+ [/^🩸 Rudel \\[(.*)\\] ist (\\d+) Sprünge entfernt aktiv \\((.*), seit (\\d+) min, (\\d+) Piloten\\)$/, '🩸 Pack [$1] active $2 jumps out ($3, for $4 min, $5 pilots)'],
+ [/^Update-Server nicht erreichbar: (.*)$/, 'Update server not reachable: $1'],
+ [/^Download fehlgeschlagen: (.*)$/, 'Download failed: $1'],
+ [/^Update konnte nicht angewendet werden \\((.*)\\)\\. Vorheriger Stand wurde wiederhergestellt\\.$/, 'The update could not be applied ($1). The previous version was restored.'],
+ [/^Update auf (.*) installiert\\. Neustart läuft, die Seite lädt gleich neu\\.$/, 'Update to $1 installed. Restarting, the page reloads in a moment.'],
+ [/^Unbekanntes System: (.*)$/, 'Unknown system: $1'],
+ [/^Mehr als (\\d+) Routen gehen nicht\\.$/, 'No more than $1 routes are possible.'],
+ [/^Eine Route fasst höchstens (\\d+) Wegpunkte\\.$/, 'A route holds at most $1 waypoints.'],
+ [/^ESI hat abgelehnt \\(HTTP (.*)\\)\\. Ist der Charakter im Spiel eingeloggt\\?$/, 'ESI refused (HTTP $1). Is the character logged in to the game?'],
+ [/^(\\d+) Wegpunkte gesetzt\\.$/, '$1 waypoints set.'],
+ [/^(.*) muss einmal neu verbunden werden \\(neue Berechtigung 'Fenster öffnen' nötig\\)\\.$/, '$1 needs to be reconnected once (new permission "open window" required).'],
+ [/^(.*): Login abgelaufen, bitte neu verbinden\\.$/, '$1: login expired, please reconnect.'],
+ [/^(.*): Client antwortet nicht \\(ist er offen und online\\?\\)\\.$/, '$1: client not responding (is it open and online?).'],
+ [/^(.*): Client nicht erreichbar \\(offen und online\\?\\)\\.$/, '$1: client not reachable (open and online?).'],
+ [/^HTTP-Fehler (\\d+)(\\. Login abgelaufen\\? Bitte neu verbinden\\.)?$/, (m,c,l)=>'HTTP error '+c+(l?'. Login expired? Please reconnect.':'')],
+ [/^Fehler: (.*)$/, 'Error: $1'],
+ [/^Token-Tausch fehlgeschlagen: (.*)$/, 'Token exchange failed: $1'],
+ [/^Abfrage fehlgeschlagen: (.*)$/, 'Request failed: $1'],
+ [/^Mineral-Lieferauftrag \\((.*)\\), Abgabe statt Abbau$/, 'mineral delivery job ($1), hand-in instead of mining'],
+ [/^mehrere Erzsorten genannt \\((.*)\\)$/, 'several ore types named ($1)'],
+ [/^unbekannte Stufe (.*) für (.*)$/, 'unknown grade $1 for $2'],
+ [/^„(.*)“ nicht gefunden\\. Bitte den Item-Namen genau wie im Spiel schreiben\\.$/, '"$1" not found. Please write the item name exactly as in the game.'],
+ [/^Ordner nicht gefunden: (.*)$/, 'Folder not found: $1'],
+ [/^Keine Gamelogs in (.*) gefunden\\. Gemeint ist der Ordner 'Gamelogs' \\(dort liegen Dateien wie (.*)\\)\\.$/, "No game logs found in $1. The folder meant is 'Gamelogs' (it holds files like $2)."],
+ [/^(\\d+) Gamelogs gefunden\\. Wird eingelesen …$/, '$1 game logs found. Reading them …'],
+];
+function srv(s){
+ if(lang!=='en'||s==null)return s;
+ s=String(s);
+ if(Object.prototype.hasOwnProperty.call(SRV,s))return SRV[s];
+ for(const [re,neu] of SRV_MUSTER) if(re.test(s))return s.replace(re,neu);
+ const x=xlate(s); return x===null?s:x;
+}
+// ENDE SRV
 let lang = localStorage.getItem('uiLang');
 if(!lang) lang = (navigator.language||'de').slice(0,2).toLowerCase()==='de' ? 'de' : 'en';
 const ORIG = new WeakMap();          // Textknoten -> deutsches Original
@@ -26461,13 +26865,31 @@ function tr(root){
   }
  }
 }
+let gebautIn=null;
 function setLang(l){
  lang = l; try{ localStorage.setItem('uiLang', l); }catch(e){}
  // Aktive Sprache hervorheben. Eine einzelne Pille war missverstaendlich:
  // "EN" laesst sich als Zustand ODER als Ziel lesen.
  document.querySelectorAll('.langsel').forEach(b => b.classList.toggle('on', b.dataset.l === l));
  document.documentElement.lang = l;
+ // Die Server-Seiten ohne Skript (Login, Reparatur) lesen die Sprache hieraus.
+ try{ document.cookie='uiLang='+l+';path=/;max-age=31536000;SameSite=Lax'; }catch(e){}
  tr(document.body);
+ // Die Zaehler der Optionen-Gruppen entstehen nur beim Klappen, neu schreiben.
+ if(document.querySelector('.ogzahl'))optAbschnitteAnwenden();
+ // Rechner und Beute-Vergleich werden nur einmal gebaut. Beim Sprachwechsel
+ // neu bauen, die Eingaben bleiben dabei stehen.
+ // Auch der Einrichtungs-Bildschirm wird nur einmal gebaut.
+ if(gebautIn&&gebautIn!==l)$('#setup').dataset.built='';
+ if(gebautIn&&gebautIn!==l&&document.querySelector('#calcBox,#diffBox')){
+  const halten=[...document.querySelectorAll('#grid input[id],#grid textarea[id]')]
+   .map(f=>[f.id,f.value]);
+  $('#grid').innerHTML='';
+  if(view==='rechner')renderRechner(); else if(view==='beute')renderBeute();
+  halten.forEach(([id,v])=>{const f=document.getElementById(id); if(f)f.value=v;});
+  tr(document.body);
+ }
+ gebautIn=l;
 }
 let tickBusy=false,tickErneut=false;
 async function tick(){
@@ -26611,7 +27033,7 @@ if __name__ == "__main__":
         print("Hinweis: EVE-Gamelog-Ordner nicht gefunden."
               " Canary fragt beim Start im Browser danach.")
         if sys.platform.startswith("linux"):
-            print("  Linux: EVE laeuft ueber Proton/Wine, der Ordner liegt im Praefix, z.B.")
+            print("  Linux: EVE läuft über Proton/Wine, der Ordner liegt im Präfix, z.B.")
             print("  ~/.steam/steam/steamapps/compatdata/8500/pfx/drive_c/users/"
                   "steamuser/Documents/EVE/logs/Gamelogs")
     else:
