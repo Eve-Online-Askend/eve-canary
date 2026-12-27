@@ -62,30 +62,50 @@ def stats_build(token=None):
             break
         seite += 1
     vers = [r for r in rels if re.match(r"^v\d", r.get("tag_name", ""))]
+    # Eine LEERE Liste ist ein API-Fehler, keine Auskunft: am 15.08.2026
+    # lieferte /releases stundenlang [], waehrend /releases/latest und /tags
+    # dieselben Releases sauber kannten (GitHub-Indexierung nach vielen
+    # Releases an einem Tag). Ohne diese Pruefung wurde daraus "0 Downloads".
+    if not vers:
+        raise RuntimeError("Releases-Liste kam leer zurueck, Zaehlung abgebrochen")
 
     def summe(rel, datei):
         return sum(a["download_count"] for a in rel.get("assets", [])
                    if a["name"] == datei)
 
+    # Installationen: diese Dateien stehen nicht in UPDATE_FILES, werden also
+    # nur beim Einrichten geholt und nie bei einem Update.
     win = sum(summe(r, "start_dashboard.bat") for r in vers)
-    lin = sum(summe(r, "start_dashboard.sh") for r in vers)
+    # Linux UND macOS laden denselben Starter. Seit v2.58.2 holt der Installer
+    # auf einem Mac zusaetzlich eine eigene leere Marke, damit sich beide
+    # trennen lassen. Vor diesem Datum installierte Macs stecken weiter in der
+    # Linux-Zahl, deshalb wird abgezogen statt geraten.
+    lin_ges = sum(summe(r, "start_dashboard.sh") for r in vers)
+    mac = 0
+    for r in rels:
+        if str(r.get("tag_name", "")).startswith("stats-"):
+            for a in r.get("assets", []):
+                if a["name"].startswith("mac-") and a["name"].endswith(".json"):
+                    mac += a["download_count"]
+    lin = max(0, lin_ges - mac)
     zeilen = [{"v": r["tag_name"].lstrip("v"), "d": summe(r, "eve_dashboard.py"),
                "t": r["published_at"]} for r in vers]
     mit = [z for z in zeilen if z["d"] > 0]
     neuste = max(zeilen, key=lambda z: z["t"]) if zeilen else None
 
     aktiv = {"monat": {}, "tag": {}}
-    # Freiwillige Ertrags-Statistik (share_ore): je Monat die UNTERGRENZEN der
-    # gemeldeten Klassen aufsummieren. Muss identisch zu stats_build() in
-    # release.py bleiben, sonst ueberschreibt der Cronjob die Zahlen abweichend.
+    # Ertrags-Klassen: je Monat die Untergrenzen aufsummieren. Jede Meldung
+    # zaehlt mindestens die Untergrenze ihrer Klasse, die Summe ist damit ein
+    # belegbares MINIMUM und niemals geschoent. Wer nichts freigibt, taucht
+    # gar nicht auf, die echte Menge liegt also deutlich hoeher.
     ertrag = {}
-    jetzt = time.gmtime()
+    kampf = {}
     monate = []
-    for i in range(-2, 1):
-        j = jetzt.tm_year * 12 + (jetzt.tm_mon - 1) + i
+    for i in range(-2, 1):     # Vormonat, aktueller Monat, Sicherheitsrand
+        j = time.gmtime().tm_year * 12 + (time.gmtime().tm_mon - 1) + i
         monate.append(f"{j // 12}-{j % 12 + 1:02d}")
-    for tag, ziel in ([(f"stats-{time.strftime('%Y', jetzt)}", "monat"),
-                       (time.strftime("stats-%Y-%m", jetzt), "tag"),
+    for tag, ziel in ([(f"stats-{time.strftime('%Y', time.gmtime())}", "monat"),
+                       (time.strftime("stats-%Y-%m", time.gmtime()), "tag"),
                        (time.strftime("stats-%Y-%m",
                                       time.gmtime(time.time() - 31 * 86400)), "tag")]
                       + [(f"stats-{m}", "ore") for m in monate]):
@@ -98,8 +118,26 @@ def stats_build(token=None):
             if not n:
                 continue
             if ziel == "ore":
+                if name.startswith("pve-"):
+                    # pve JJJJ MM art grenze
+                    teile = name[:-len(".json")].split("-")
+                    if len(teile) != 5:
+                        continue
+                    _, jahr, mon, art, grenze = teile
+                    if art not in ("isk", "kills"):
+                        continue
+                    e = kampf.setdefault(f"{jahr}-{mon}",
+                                         {"isk": 0, "kills": 0, "melder": 0})
+                    e[art] += int(grenze) * n
+                    # Gezaehlt wird an der ISK-Marke: die holt jeder
+                    # Melder, die Kill-Marke nur ab hundert Abschuessen.
+                    if art == "isk":
+                        e["melder"] += n
+                    continue
+                if not name.startswith("ore-"):
+                    continue
                 teile = name[:-len(".json")].split("-")   # ore JJJJ MM art grenze
-                if not name.startswith("ore-") or len(teile) != 5:
+                if len(teile) != 5:
                     continue
                 _, jahr, mon, art, grenze = teile
                 if art not in ("m3", "isk"):
@@ -110,7 +148,6 @@ def stats_build(token=None):
                     e["melder"] += n
             elif name.startswith("ping-"):
                 aktiv[ziel][name[len("ping-"):-len(".json")]] = n
-
     return {
         "stand": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "installs": {"win": win, "lin": lin},
@@ -120,12 +157,20 @@ def stats_build(token=None):
             "latest": {"v": neuste["v"], "d": neuste["d"]} if neuste else None,
             "top": sorted(mit, key=lambda z: -z["d"])[:5]},
         "aktiv": aktiv,
-        "ertrag": {k: v for k, v in sorted(ertrag.items()) if v["melder"]}}
+        "ertrag": {k: v for k, v in sorted(ertrag.items()) if v["melder"]},
+        "kampf": {k: v for k, v in sorted(kampf.items()) if v["melder"]}}
 
 
 if __name__ == "__main__":
     token = os.environ.get("GITHUB_TOKEN")
     daten = stats_build(token)
+    try:
+        alt = json.loads((REPO / "stats.json").read_text(encoding="utf-8"))
+        alt_total = int((alt.get("downloads") or {}).get("total") or 0)
+    except Exception:
+        alt_total = 0
+    if alt_total > 0 and not daten["downloads"]["total"]:
+        raise SystemExit("Downloads-Zaehlung lieferte 0, stats.json bleibt stehen.")
     (REPO / "stats.json").write_text(
         json.dumps(daten, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"stats.json geschrieben: {daten['installs']['win']} Windows + "
