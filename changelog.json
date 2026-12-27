@@ -1,5 +1,27 @@
 [
  {
+  "v": "3.5.4",
+  "d": "2026-12-27",
+  "de": [
+   "Sicherheit: eine Lücke im Schutz des lokalen Servers ist geschlossen. Bitte aktualisieren.",
+   "Eine beschädigte oder falsch gespeicherte config.json wird nicht mehr still überschrieben. Canary legt vorher eine Kopie an, deine EVE-Anmeldungen und Einstellungen bleiben erhalten.",
+   "Nach einem Neustart zählt ein Abyss-Lauf frühere Läufe nicht mehr mit, eine gespeicherte Mission wird nicht mehr verlängert, und eingetragene Beute und Namen gehen nicht mehr verloren.",
+   "Missionen und Mining-Trips aus Logs, die Canary erst nachträglich liest, werden jetzt gespeichert. Vorhandene Einträge bleiben unverändert.",
+   "Die Kampf-Bilanz zählt Abyss-Läufe jetzt richtig.",
+   "Die Ganker-Warnung fällt nach einem kurzen Netzfehler nicht mehr für 12 Stunden aus.",
+   "Ein gescheiterter Zählabruf heißt in der Diagnose nicht mehr „Update fehlgeschlagen“."
+  ],
+  "en": [
+   "Security: a gap in the protection of the local server has been closed. Please update.",
+   "A damaged or wrongly saved config.json is no longer silently overwritten. Canary makes a copy first, so your EVE logins and settings are not lost.",
+   "After a restart an Abyss run no longer includes earlier runs, a saved mission is no longer stretched, and loot and names you entered are no longer lost.",
+   "Missions and mining trips from logs that Canary reads later are now saved. Existing entries stay as they are.",
+   "The combat summary now counts Abyss runs correctly.",
+   "The ganker warning no longer stays off for 12 hours after a brief network error.",
+   "A failed counter download is no longer reported as “Update failed” in the diagnostics."
+  ]
+ },
+ {
   "v": "3.5.3",
   "d": "2026-10-05",
   "de": [

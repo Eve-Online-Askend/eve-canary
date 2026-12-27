@@ -165,11 +165,13 @@ Fehler, aber keine Charakternamen und keine Zugangsdaten.
 | `CN-CHAT-01` | Chatlogs nicht lesbar, die Systemanzeige fällt dann aus |
 | `CN-DB-01` | Datenbankfehler |
 | `CN-NET-01` | Marktpreise nicht abrufbar, meist nur die Internetverbindung |
+| `CN-NET-05` | Zählmarke, Statistik oder Gank-Liste nicht von GitHub abrufbar, Updates meldet `CN-UPD-01` |
 | `CN-ESI-01` | ESI-Abfrage fehlgeschlagen, Token evtl. abgelaufen |
 | `CN-INTEL-01` | Bedrohungs-Abfrage fehlgeschlagen |
 | `CN-CLIP-01` | Zwischenablage nicht lesbar |
 | `CN-UPD-01` | Update fehlgeschlagen |
 | `CN-CFG-01` | Einstellungen nicht speicherbar, Ordner schreibgeschützt oder Platte voll |
+| `CN-CFG-02` | `config.json` war nicht lesbar. Canary läuft mit Vorgaben, das Original liegt als `config.json.kaputt-…` daneben |
 | `CN-SRV-01` | Interner Fehler, bitte melden |
 
 Die drei häufigsten sind harmlos: `CN-NET-01` heißt meistens nur, dass gerade

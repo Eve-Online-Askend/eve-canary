@@ -27,7 +27,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "3.5.3"
+VERSION = "3.5.4"
 
 # Das Canary-Logo als eingebettetes Bild. Bewusst in der Datei und nicht
 # als Extra-Datei: Canary ist EIN Python-Skript, und der Ladebildschirm
@@ -87,6 +87,7 @@ ERROR_HELP = {
     "CN-NET-02": "EVE-Serverstatus nicht abrufbar",
     "CN-NET-03": "System-Gefahrenlage nicht abrufbar",
     "CN-NET-04": "Freelance-Jobs nicht abrufbar",
+    "CN-NET-05": "Abruf von GitHub fehlgeschlagen (Zaehlmarke, Statistik, Gank-Liste)",
     "CN-ESI-01": "ESI-Abfrage fehlgeschlagen",
     "CN-INTEL-01": "Bedrohungs-Abfrage fehlgeschlagen",
     "CN-CLIP-01": "Zwischenablage nicht lesbar",
@@ -95,6 +96,7 @@ ERROR_HELP = {
     "CN-SET-01": "EVE-Einstellungen nicht lesbar oder nicht gefunden",
     "CN-SET-02": "EVE-Einstellungen nicht schreibbar",
     "CN-CFG-01": "Einstellungen nicht speicherbar",
+    "CN-CFG-02": "config.json war nicht lesbar, Canary laeuft mit Vorgaben",
     "CN-SRV-01": "Interner Serverfehler",
     "CN-SRV-02": "IPv6-Lauscher nicht startbar (localhost bleibt langsam, dann 127.0.0.1 nutzen)",
 }
@@ -1924,11 +1926,24 @@ def load_config():
            # ueberlebt (Nirahse, 10.09.2026). Siehe HINWEISE.
            "hinweise_weg": [],
            "update_url": "https://raw.githubusercontent.com/Eve-Online-Askend/eve-canary/main"}
+    global CONFIG_GESPERRT
     if CONFIG_PATH.exists():
         try:
-            cfg.update(json.loads(CONFIG_PATH.read_text(encoding="utf-8")))
-        except Exception:
-            pass
+            # utf-8-sig: mancher Editor setzt beim Speichern ein BOM davor.
+            cfg.update(json.loads(CONFIG_PATH.read_text(encoding="utf-8-sig")))
+        except Exception as e:
+            # Gleich darunter wird gespeichert. Ohne Kopie waeren die
+            # EVE-Anmeldungen und alle Einstellungen damit weg.
+            kopie = CONFIG_PATH.with_name(
+                "config.json.kaputt-" + time.strftime("%Y%m%d-%H%M%S"))
+            try:
+                shutil.copy2(CONFIG_PATH, kopie)
+                log_error("CN-CFG-02", "load_config",
+                          f"{e} (Kopie: {kopie.name})")
+            except OSError:
+                CONFIG_GESPERRT = True
+                log_error("CN-CFG-02", "load_config",
+                          f"{e} (keine Kopie moeglich, es wird nichts gespeichert)")
     if not cfg.get("log_dir"):
         d = find_log_dir()
         cfg["log_dir"] = str(d) if d else ""
@@ -1943,9 +1958,13 @@ def load_config():
 
 
 CONFIG_LOCK = threading.RLock()
+# True, wenn die vorhandene config.json weder lesbar noch kopierbar war.
+CONFIG_GESPERRT = False
 
 
 def save_config(cfg=None):
+    if CONFIG_GESPERRT:
+        return
     # Atomar und thread-sicher: mehrere Threads (hw_tick, Esi.poll, do_POST …)
     # schreiben sonst gleichzeitig und hinterlassen kaputtes JSON.
     with CONFIG_LOCK:
@@ -2790,6 +2809,21 @@ HANDARBEIT = {}
 HANDARBEIT_MAX = 200
 
 
+def handarbeit_sichern():
+    """In die Datenbank schreiben: ein Neustart zwischen Zuruecknehmen und
+    erneutem Abschluss verlor sonst Loot und Namen. Ohne commit, den macht der
+    Aufrufer zusammen mit seiner Zeile."""
+    DB.execute("INSERT OR REPLACE INTO meta VALUES('handarbeit', ?)",
+               (json.dumps(HANDARBEIT, ensure_ascii=False),))
+
+
+def handarbeit_laden():
+    try:
+        HANDARBEIT.update(json.loads(meta_get("handarbeit") or "{}"))
+    except Exception as e:
+        log_error("CN-DB-01", "handarbeit_laden", e)
+
+
 def save_mission(m):
     """Abgeschlossene Mission speichern (mid=char:start). Bei erneutem Einlesen
     werden die Kampf- und Ort-Felder aktualisiert, der vom Nutzer eingefügte
@@ -2889,6 +2923,45 @@ def _save_mission_sql(mid, m):
             (hand.get("loot_isk"), hand.get("loot_text"),
              hand.get("salvage_isk"), hand.get("salvage_text"),
              hand.get("label"), mid))
+        handarbeit_sichern()
+
+
+def zeit_belegt(md):
+    """Gibt es fuer diesen Charakter schon einen Einsatz im selben Zeitraum?"""
+    return DB.execute(
+        "SELECT 1 FROM missions WHERE char_id=? AND (mid=? OR "
+        "(start_ts < ? AND end_ts > ?))",
+        (md["char_id"], f"{md['char_id']}:{int(md['start_ts'])}",
+         md["end_ts"], md["start_ts"])).fetchone() is not None
+
+
+def speicher_grenzen(char_id):
+    """Wann die gespeicherten Einsaetze dieses Charakters endeten."""
+    with DB_LOCK:
+        return [r[0] for r in DB.execute(
+            "SELECT end_ts FROM missions WHERE char_id=? AND end_ts IS NOT NULL "
+            "ORDER BY end_ts", (char_id,))]
+
+
+def grenzen_anwenden(sess, ev, grenzen, merken):
+    """Beim Nachspielen alter Zeilen dort neu anfangen, wo schon einmal ein
+    Einsatz gespeichert wurde.
+
+    Abyss-Ausstieg und Anflug zur Station schliessen im Live-Betrieb ab, stehen
+    aber nicht als Kampf-Ende in den nachgespielten Zeilen. Ohne diese Grenzen
+    zaehlte der naechste Einsatz die frueheren noch einmal mit."""
+    anflug = ev["kind"] == "travel" and ev["key"] == "dock"
+    while grenzen and (ev["ts"] > grenzen[0] or (anflug and ev["ts"] >= grenzen[0])):
+        ende = grenzen.pop(0)
+        if sess.first_ts is None or ende < sess.first_ts:
+            continue
+        md = (sess.mission_dict(ende)
+              if merken and anflug and ev["ts"] == ende else None)
+        sess.reset_combat(ende)
+        if md:
+            sess.zuletzt_zu = (md, ende)   # Zwischenstopp bleibt moeglich
+    if ev["kind"] in ("dmg_out", "dmg_in", "bounty") and merken:
+        sess.zuletzt_zu = None
 
 
 def do_backup():
@@ -3189,7 +3262,7 @@ def share_pve_ping():
     try:
         isk, kills = pve_month_totals(stamp)
     except Exception as e:
-        log_error("CN-UPD-01", "share_pve_ping(db)", e)
+        log_error("CN-DB-01", "share_pve_ping(db)", e)
         return
     marken = []
     b = ore_bucket(isk, PVE_ISK_BUCKETS)
@@ -3204,10 +3277,10 @@ def share_pve_ping():
                       f"stats-{stamp}/{name}", timeout=20)
         except urllib.error.HTTPError as e:
             if e.code != 404:
-                log_error("CN-UPD-01", "share_pve_ping", e)
+                log_error("CN-NET-05", "share_pve_ping", e)
                 return
         except Exception as e:
-            log_error("CN-UPD-01", "share_pve_ping", e)
+            log_error("CN-NET-05", "share_pve_ping", e)
             return
     with CONFIG_LOCK:
         p = dict(CONFIG.get("ping") or {})
@@ -3239,7 +3312,7 @@ def share_ore_ping():
     try:
         m3, isk = ore_month_totals(stamp)
     except Exception as e:
-        log_error("CN-UPD-01", "share_ore_ping(db)", e)
+        log_error("CN-DB-01", "share_ore_ping(db)", e)
         return
     marken = []
     b = ore_bucket(m3, ORE_M3_BUCKETS)
@@ -3254,10 +3327,10 @@ def share_ore_ping():
                       f"stats-{stamp}/{name}", timeout=20)
         except urllib.error.HTTPError as e:
             if e.code != 404:      # 404 = Klasse nicht angelegt, gilt als erledigt
-                log_error("CN-UPD-01", "share_ore_ping", e)
+                log_error("CN-NET-05", "share_ore_ping", e)
                 return
         except Exception as e:
-            log_error("CN-UPD-01", "share_ore_ping", e)
+            log_error("CN-NET-05", "share_ore_ping", e)
             return
     # Auch ohne Marken (zu wenig gefoerdert) als erledigt vermerken, sonst
     # rechnet die Installation den Monat immer wieder neu durch.
@@ -3303,12 +3376,12 @@ def count_ping():
                       f"{tag}/ping-{stamp}.json", timeout=20)
         except urllib.error.HTTPError as e:
             if e.code != 404:
-                log_error("CN-UPD-01", f"count_ping({kind})", e)
+                log_error("CN-NET-05", f"count_ping({kind})", e)
                 continue
             # Fuer diesen Zeitraum wurde keine Zaehldatei angelegt. Dann gilt er
             # als erledigt, sonst klopft die Installation den ganzen Tag dagegen.
         except Exception as e:
-            log_error("CN-UPD-01", f"count_ping({kind})", e)
+            log_error("CN-NET-05", f"count_ping({kind})", e)
             continue
         with CONFIG_LOCK:
             p = dict(CONFIG.get("ping") or {})
@@ -3349,10 +3422,10 @@ def refresh_gank_list():
         GANK_IDX = gank_index(neu)
     except urllib.error.HTTPError as e:
         if e.code != 404:                  # 404 = noch keine Liste veroeffentlicht,
-            log_error("CN-UPD-01", "refresh_gank_list", e)   # das ist kein Fehler
+            log_error("CN-NET-05", "refresh_gank_list", e)   # das ist kein Fehler
         return
     except Exception as e:
-        log_error("CN-UPD-01", "refresh_gank_list", e)
+        log_error("CN-NET-05", "refresh_gank_list", e)
         return
     with CONFIG_LOCK:
         CONFIG["gank_stamp"] = stamp
@@ -3791,6 +3864,8 @@ class CharSession:
         # Objekt (Voll-Audit 02.09.2026).
         self.first_ts = None
         self.trip_ts = None
+        # True bei Sitzungen, die nur eine alte Datei nachlesen.
+        self.ohne_besuche = False
         # Flugschreiber: die Route dieser Sitzung, Stationsebene. Kommt aus
         # dem Gamelog-Kanal (None), unabhaengig vom Local-Chat. Gedeckelt,
         # damit eine lange Reise den Speicher nicht aufblaeht.
@@ -4020,7 +4095,8 @@ class CharSession:
             # Historie erst ab dem Einbau, obwohl die Logs Monate zurueck
             # reichen. Spruenge sind rund ein Prozent der Zeilen, das
             # zusaetzliche Schreiben faellt nicht ins Gewicht.
-            besuch_merken(ev["key"], self.name, ev["ts"])
+            if not self.ohne_besuche:
+                besuch_merken(ev["key"], self.name, ev["ts"])
             self.system = ev["key"]      # aktueller Ort aus dem Gamelog
             self.station = None          # unterwegs, nicht mehr angedockt
             self.system_status = None    # neues System, alter Zustand weg
@@ -4165,8 +4241,9 @@ class CharSession:
                 self.route.append({"ts": ev["ts"], "art": "abdocken",
                                    "von": ortsname(ev.get("station")),
                                    "nach": ortsname(ev.get("system"))})
-                besuch_merken(ev.get("system"), self.name, ev["ts"],
-                              ev.get("station"))
+                if not self.ohne_besuche:
+                    besuch_merken(ev.get("system"), self.name, ev["ts"],
+                                  ev.get("station"))
                 if ev.get("system"):     # Ziel des Undocks = aktueller Ort
                     self.system = ev["system"]
         elif k in ("depleted", "modul_stopp"):
@@ -4906,6 +4983,50 @@ class Ingest(threading.Thread):
                         if cur >= 0.75 * base:
                             s.low_alerted = False
 
+    def _kopf_nachspielen(self, sess, f, offset, cid, grenzen, merken):
+        """Session-Statistik fuer den schon eingelesenen Teil rekonstruieren."""
+        # Ein von Hand abgeschlossener Lauf muss dabei erhalten bleiben. Sonst
+        # spielt der Neuaufbau alle Kampfzeilen davor erneut ein und die Mission
+        # steht wieder offen. Siehe zu_laden().
+        zu_ts = zu_laden().get(cid)
+        zu_getan = False
+
+        def abschluss():
+            sess.feed({"kind": "hold_reset", "key": "dock", "ts": zu_ts,
+                       "char_id": cid,
+                       "day": time.strftime("%Y-%m-%d", time.gmtime(zu_ts)),
+                       "value": 1}, live=False)
+        try:
+            with open(f, "rb") as fh0:
+                head = fh0.read(offset)
+            ohne = sess.ohne_besuche
+            sess.ohne_besuche = True     # beim ersten Lesen schon gezaehlt
+            for bline in head.split(b"\n"):
+                ev = parse_line(bline.decode("utf-8", "replace").lstrip("\ufeff"))
+                # "noise" ist verstanden, aber kein Ereignis: sonst zoege
+                # "Please wait..." den Zeitstempel der letzten Aktivitaet hoch
+                # und ein angedockter Client sae aktiv aus.
+                if ev and ev["kind"] != "noise":
+                    if zu_ts and not zu_getan and ev["ts"] >= zu_ts:
+                        abschluss()
+                        zu_getan = True
+                    grenzen_anwenden(sess, ev, grenzen, merken)
+                    sess.feed(ev, live=False)
+            sess.ohne_besuche = ohne
+            # Abschluss NACH dem letzten eingelesenen Ereignis.
+            if zu_ts and not zu_getan:
+                abschluss()
+            # Grenzen, die hinter der letzten Zeile liegen (Abyss-Ausstieg aus
+            # dem Chatlog, Abschluss beim Anflug).
+            # Nur bei der Live-Datei: beim Nachlesen alter Dateien folgen die
+            # ungelesenen Zeilen noch, und spaetere Grenzen gehoeren zu ihnen.
+            while merken and sess.first_ts is not None and grenzen:
+                ende = grenzen.pop(0)
+                if ende >= sess.first_ts:
+                    sess.reset_combat(ende)
+        except OSError:
+            pass
+
     def tick(self):
         d = self.log_dir()
         if not d or not d.exists():
@@ -5033,42 +5154,8 @@ class Ingest(threading.Thread):
                         sess = CharSession(cid, cname, f)
                         self.sessions[cid] = sess
                         if offset > 0:
-                            # Session-Statistik für bereits eingelesenen Teil rekonstruieren
-                            #
-                            # Ein von Hand abgeschlossener Lauf muss dabei
-                            # erhalten bleiben. Sonst spielt der Neuaufbau alle
-                            # Kampfzeilen davor erneut ein und die Mission steht
-                            # wieder offen. Siehe zu_laden().
-                            zu_ts = zu_laden().get(cid)
-                            zu_getan = False
-                            try:
-                                with open(f, "rb") as fh0:
-                                    head = fh0.read(offset)
-                                for bline in head.split(b"\n"):
-                                    ev = parse_line(bline.decode("utf-8", "replace").lstrip("﻿"))
-                                    # "noise" ist verstanden, aber kein Ereignis:
-                                    # sonst zoege "Please wait..." den Zeitstempel
-                                    # der letzten Aktivitaet hoch und ein
-                                    # angedockter Client sae aktiv aus.
-                                    if ev and ev["kind"] != "noise":
-                                        if zu_ts and not zu_getan and ev["ts"] >= zu_ts:
-                                            sess.feed({"kind": "hold_reset", "key": "dock",
-                                                       "ts": zu_ts, "char_id": cid,
-                                                       "day": time.strftime(
-                                                           "%Y-%m-%d", time.gmtime(zu_ts)),
-                                                       "value": 1}, live=False)
-                                            zu_getan = True
-                                        sess.feed(ev, live=False)
-                                # Abschluss NACH dem letzten eingelesenen
-                                # Ereignis: dann steht er am Ende, nicht mittendrin.
-                                if zu_ts and not zu_getan:
-                                    sess.feed({"kind": "hold_reset", "key": "dock",
-                                               "ts": zu_ts, "char_id": cid,
-                                               "day": time.strftime(
-                                                   "%Y-%m-%d", time.gmtime(zu_ts)),
-                                               "value": 1}, live=False)
-                            except OSError:
-                                pass
+                            self._kopf_nachspielen(sess, f, offset, cid,
+                                                   speicher_grenzen(cid), True)
             if skipped or st.st_size <= offset:
                 if newest.get(cid) != f:
                     self.filecache[f.name] = (st.st_size, st.st_mtime)
@@ -5076,6 +5163,17 @@ class Ingest(threading.Thread):
                 if full:
                     self.progress["done"] = done
                 continue
+            # Alte Dateien (Canary war aus, zweite Anmeldung) brauchen auch eine
+            # Sitzung, sonst fehlen ihre Einsaetze und Mining-Trips. Sie taucht
+            # nicht als Live-Karte auf.
+            nachlese = sess is None and not skipped
+            grenzen = []
+            if nachlese:
+                sess = CharSession(cid, cname, f)
+                sess.ohne_besuche = True
+                grenzen = speicher_grenzen(cid)
+                if offset > 0:
+                    self._kopf_nachspielen(sess, f, offset, cid, grenzen, False)
             if full:
                 # Fuer den Regen auf dem Ladebildschirm: die letzten paar
                 # Dateinamen, die wirklich durch den Parser gehen.
@@ -5131,6 +5229,8 @@ class Ingest(threading.Thread):
                                                       ev["key"]))
                             batch.append(ev)
                             if sess:
+                                if nachlese:
+                                    grenzen_anwenden(sess, ev, grenzen, False)
                                 # Geht der Kampf kurz nach dem Anflug im selben
                                 # System weiter, war das Andocken kein Abschluss
                                 # sondern ein Zwischenstopp, etwa zum Reparieren.
@@ -5224,7 +5324,7 @@ class Ingest(threading.Thread):
                                                               {"ores": dict(sess.mining), "m3": round(m3),
                                                                "min": mins, "top": top_ore,
                                                                "sys": sess.system or "?"}))
-                                sess.feed(ev, live=not catch_up)
+                                sess.feed(ev, live=not catch_up and not nachlese)
                             # Live-Alarme nur für wirklich frische Ereignisse (< 10 min).
                             # Schaltet man später auf "alle Logs", werden sonst Jahre an
                             # historischen PvP-Treffern als Alarm + zKill-Abfrage ausgelöst.
@@ -5274,7 +5374,9 @@ class Ingest(threading.Thread):
                         # bleibt dieselbe (wieder_aufnehmen setzt first_ts auf
                         # den alten Beginn), deshalb findet der naechste
                         # Abschluss die geretteten Felder wieder.
-                        for mid_weg in drop_mid:
+                        # Beim Nachlesen wird nie eine vorhandene Zeile
+                        # angefasst, nur Luecken werden gefuellt.
+                        for mid_weg in ([] if nachlese else drop_mid):
                             alt = DB.execute(
                                 "SELECT loot_isk, loot_text, salvage_isk, "
                                 "salvage_text, label FROM missions WHERE mid=?",
@@ -5289,8 +5391,11 @@ class Ingest(threading.Thread):
                                     "loot_isk": alt[0], "loot_text": alt[1],
                                     "salvage_isk": alt[2], "salvage_text": alt[3],
                                     "label": alt[4]}
+                                handarbeit_sichern()
                             DB.execute("DELETE FROM missions WHERE mid=?", (mid_weg,))
                         for md in missions_done:
+                            if nachlese and zeit_belegt(md):
+                                continue
                             save_mission(md)
                         if kristall_done:
                             DB.executemany(
@@ -8124,6 +8229,9 @@ MINER_GROUPS = {463, 543,        # Mining Barge, Exhumer
                 28, 380, 1202,   # Hauler, Deep Space Transport, Blockade Runner
                 513, 902}        # Freighter, Jump Freighter
 THREAT_TTL = 12 * 3600           # Cache-Lebensdauer eines Profils
+THREAT_FEHLER_TTL = 300     # ein Fehlschlag wird nach 5 Minuten neu geprueft
+THREAT_VERSUCHE = 3         # Anlaeufe je Name
+THREAT_PAUSE_S = 20         # Atempause nach einem Netzfehler
 # Blutspur-Radar: typische Gank-Huelle (ESI-verifizierte typeIDs) + CONCORD-Kennungen.
 GANK_HULLS = {16240, 16242, 16236, 16238,   # Catalyst, Thrasher, Coercer, Cormorant
               4308, 4310, 4302, 4306}       # Talos, Tornado, Oracle, Naga
@@ -8141,6 +8249,7 @@ class ThreatIntel(threading.Thread):
         self.queue = []          # [Name, ...] FIFO
         self.queued = set()      # lower(Name) zum Dedupen
         self.alert_on = {}       # lower(Name) -> Mindest-Stufe fuer Alarm ("red"/"yellow")
+        self.versuche = {}       # lower(Name) -> gescheiterte Abfragen
         self.lock = threading.Lock()
         self.wake = threading.Event()
 
@@ -8176,8 +8285,12 @@ class ThreatIntel(threading.Thread):
     def cached(self, name):
         with DB_LOCK:
             row = DB.execute("SELECT data, ts FROM threat WHERE name=?", (name,)).fetchone()
-        if row and time.time() - row[1] < THREAT_TTL:
-            return json.loads(row[0])
+        if row:
+            data = json.loads(row[0])
+            # Ein Fehlschlag ist keine Auskunft und gilt nur kurz.
+            frist = THREAT_FEHLER_TTL if data.get("fehler") else THREAT_TTL
+            if time.time() - row[1] < frist:
+                return data
         return None
 
     def pending(self):
@@ -8233,7 +8346,8 @@ class ThreatIntel(threading.Thread):
             DB.commit()
         k = name.lower()
         with self.lock:
-            min_lvl = self.alert_on.pop(k, None)
+            # Nach einem Fehlschlag bleibt der Alarm vorgemerkt.
+            min_lvl = None if data.get("fehler") else self.alert_on.pop(k, None)
         lvl = data.get("level")
         if min_lvl and (lvl == "red" or (lvl == "yellow" and min_lvl == "yellow")):
             lbl = "GANKER-VERDACHT" if lvl == "red" else "PvP-aktiv"
@@ -8279,6 +8393,26 @@ class ThreatIntel(threading.Thread):
             "danger": danger, "gang": int(z.get("gangRatio") or 0),
             "level": self._classify(age, sec, recent, miner, total, danger)}
 
+    def _fehlschlag(self, name, fehler):
+        """Netzfehler: noch zweimal probieren, dann nur kurz als unbekannt
+        vermerken. Der vorgemerkte Alarm bleibt in beiden Faellen bestehen."""
+        k = name.lower()
+        with self.lock:
+            n = self.versuche.get(k, 0) + 1
+            if n < THREAT_VERSUCHE:
+                self.versuche[k] = n
+                self.queue.append(name)      # bleibt in self.queued
+                self.wake.set()
+                return
+            self.versuche.pop(k, None)
+        try:
+            self._store(name, {"level": "unknown", "fehler": True,
+                               "note": f"Abfrage fehlgeschlagen: {str(fehler)[:60]}"})
+        except Exception as e:
+            log_error("CN-INTEL-01", "ThreatIntel._store", e)
+        with self.lock:
+            self.queued.discard(k)
+
     def run(self):
         while True:
             self.wake.wait()
@@ -8293,7 +8427,10 @@ class ThreatIntel(threading.Thread):
                 ids = self._post_ids(batch)
             except Exception as e:
                 log_error("CN-INTEL-01", "ThreatIntel._post_ids", e)
-                ids = {}
+                for raw in batch:
+                    self._fehlschlag(raw, e)
+                time.sleep(THREAT_PAUSE_S)
+                continue
             idmap = {n.lower(): (n, i) for n, i in ids.items()}
             for raw in batch:
                 real, cid = idmap.get(raw.lower(), (raw, None))
@@ -8303,7 +8440,12 @@ class ThreatIntel(threading.Thread):
                     else:
                         data = self._profile(real, cid)
                 except Exception as e:
-                    data = {"level": "unknown", "note": f"Abfrage fehlgeschlagen: {str(e)[:60]}"}
+                    log_error("CN-INTEL-01", "ThreatIntel._profile", e)
+                    self._fehlschlag(raw, e)
+                    time.sleep(THREAT_PAUSE_S)
+                    continue
+                with self.lock:
+                    self.versuche.pop(raw.lower(), None)
                 # _store (DB-Schreibzugriff) und das discard MUESSEN abgesichert sein:
                 # eine Ausnahme hier wuerde sonst aus run() heraus den Daemon-Thread
                 # beenden und alle weiteren Bedrohungs-Scans der Session lahmlegen.
@@ -15004,6 +15146,20 @@ def query_pve_bilanz(chars=None, tage=30):
         jrows = DB.execute(
             "SELECT char, ts, ref_type, amount FROM journal").fetchall()
 
+    # Abyss erkennen wie im Abyss-Bereich. Der Ort allein reicht nicht: der
+    # Chatlog meldet dort oft noch das System, aus dem man hineingeflogen ist.
+    # Ueber ALLE Zeilen, damit ein Logistiker ueber seine Mitflieger zaehlt.
+    _gg = []
+    for r in rows:
+        try:
+            _gg.append(json.loads(r[11] or "[]"))
+        except Exception:
+            _gg.append([])
+    _maske = abyss_maske(
+        [((r[1] or 0), (r[2] or 0), r[0], r[8] or "?") for r in rows],
+        [ist_abyss(r[8], g) for r, g in zip(rows, _gg)])
+    im_abyss = {r[10] for r, m in zip(rows, _maske) if m}
+
     je = {}
 
     def eimer(name):
@@ -15055,7 +15211,7 @@ def query_pve_bilanz(chars=None, tage=30):
         if dauer > 3600:
             e["lang"] = e.get("lang", 0) + 1
             e["lang_sek"] = e.get("lang_sek", 0.0) + dauer
-        if (sysn or "") == ABYSS_ORT:
+        if mid in im_abyss:
             e["abyss"] += 1
         # Beste Runde: nach ISK je Minute, wie im Abyss-Bereich. Ein langer
         # Lauf mit viel Beute ist nicht automatisch der bessere.
@@ -15821,6 +15977,11 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(code)
         self._rahmen_sperren()
         self.send_header("Content-Length", "0")
+        # Die Anfrage wird abgewiesen, ohne ihren Inhalt zu lesen. Bliebe die
+        # Verbindung offen, wuerde der Rest als NAECHSTE Anfrage gelesen, mit
+        # frei gewaehlten Kopfzeilen, und liefe an allen Sperren vorbei.
+        self.send_header("Connection", "close")
+        self.close_connection = True
         self.end_headers()
 
     def do_GET(self):
@@ -16303,6 +16464,7 @@ class Handler(BaseHTTPRequestHandler):
                     if len(HANDARBEIT) >= HANDARBEIT_MAX:
                         HANDARBEIT.pop(next(iter(HANDARBEIT)), None)
                     HANDARBEIT[mid] = hand
+                    handarbeit_sichern()
                 DB.execute("DELETE FROM missions WHERE mid=?", (mid,))
                 DB.commit()
             # Ob die Sitzung noch laeuft, entscheidet, ob die Werte wirklich
@@ -26469,6 +26631,7 @@ if __name__ == "__main__":
     # Die selbst benannten Missionen als Vorlagen einlesen. Muss vor der ersten
     # Abfrage stehen, sonst waere der Fingerabdruck bis zur ersten Benennung leer.
     marken_laden()
+    handarbeit_laden()
     # Einmal nachsehen, ob die Installation vollstaendig ist, und
     # nachholen was fehlt. Im Hintergrund, damit der Start nicht wartet.
     threading.Thread(target=pruefe_daten, daemon=True,
