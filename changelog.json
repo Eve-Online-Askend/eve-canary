@@ -1,5 +1,21 @@
 [
  {
+  "v": "3.5.8",
+  "d": "2026-12-27",
+  "de": [
+   "Live-Karte: Canary schätzt, wann der Erzladeraum voll ist. In den Optionen gibt es dazu eine Warnschwelle, ab Werk aus. Beides braucht den EVE-Login.",
+   "30 Tage: neue Karte mit Gewinn aus kritischen Erfolgen, Verlust durch Verschnitt und dem Ergebnis in ISK. Sie sammelt ab jetzt.",
+   "Analyse: erfolgreiche Hacks, Treffer der Gegner gegen dich und wie oft der Laderaum voll war oder Drohnen warteten.",
+   "Die Einrichtung des Log-Ordners ragt am Handy nicht mehr aus dem Bild."
+  ],
+  "en": [
+   "Live card: Canary estimates when the ore hold will be full. There is a warning threshold in the options, off by default. Both need the EVE login.",
+   "30 days: new card with the gain from critical successes, the loss from residue and the result in ISK. It collects from now on.",
+   "Analysis: successful hacks, enemy hits against you and how often the hold was full or drones were waiting.",
+   "Setting up the log folder no longer overflows on phones."
+  ]
+ },
+ {
   "v": "3.5.7",
   "d": "2026-12-27",
   "de": [

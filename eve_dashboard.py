@@ -27,7 +27,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "3.5.7"
+VERSION = "3.5.8"
 
 # Das Canary-Logo als eingebettetes Bild. Bewusst in der Datei und nicht
 # als Extra-Datei: Canary ist EIN Python-Skript, und der Ladebildschirm
@@ -2010,6 +2010,9 @@ def load_config():
            "char_versteckt": [],
            # Karenzzeit fuer die Modul-Warnung, in Sekunden. 0 = sofort.
            "tool_warn_delay": 0,
+           # Warnung, wenn der Erzladeraum diesen Fuellstand in Prozent
+           # erreicht. 0 = aus, so wie bisher.
+           "hold_warn_pct": 0,
            # Wie empfindlich soll die Meldung "Laser aus, neues Ziel erfassen"
            # sein? immer | rate | leer | aus. Die Stufen sind an echten Logs
            # gemessen, siehe laser_off_liste().
@@ -4134,6 +4137,25 @@ class Alerts:
 alerts = Alerts()
 
 
+def bonus_aus_mengen(mengen, min_basis=1):
+    """{Liefermenge: Anzahl} -> (Anzahl Bonus-Lieferungen, Zusatz-Einheiten).
+    Die Regel aus bonus_roh, auch fuer die gespeicherten Tageswerte.
+    min_basis: so oft muss die Normalmenge mindestens vorgekommen sein."""
+    if not mengen:
+        return 0, 0
+    # Haeufigste Menge = Normallieferung. Bei Gleichstand die groessere,
+    # damit eine einzelne Restmenge nicht zur Normalmenge wird.
+    basis, oft = max(mengen.items(), key=lambda x: (x[1], x[0]))
+    if basis <= 0 or oft < min_basis:
+        return 0, 0
+    anzahl = extra = 0
+    for menge, n in mengen.items():
+        if BONUS_AB <= menge / basis <= BONUS_BIS:
+            anzahl += n
+            extra += (menge - basis) * n
+    return anzahl, extra
+
+
 # ---------------------------------------------------------------- Live-Session
 class CharSession:
     def __init__(self, char_id, name, file):
@@ -4191,6 +4213,8 @@ class CharSession:
         self.core_break = None   # letztes An-/Abdocken: davor und danach nicht ueberbruecken
         self.cargo_full = False
         self.cargo_ts = 0
+        self.fill_alerted = False  # Fuellstands-Warnung schon gemeldet
+        self.komp_ts = None        # letzte EIGENE Kompression (Log-Zeit)
         # Belegte Flottengroesse aus den Boost-Zeilen: (Zeitpunkt, Anzahl).
         # Nur der letzte Stand, mehr braucht die Anzeige nicht.
         self.boost = None
@@ -4473,6 +4497,7 @@ class CharSession:
             self._core_heartbeat(ev["ts"])
         elif k == "compressed":
             self.cargo_full = False  # Kompression schafft Platz
+            self.komp_ts = ev["ts"]
             self._core_heartbeat(ev["ts"])
             self.compressed[ev["key"]] = self.compressed.get(ev["key"], 0) + ev["value"]
             self.hold_comp[ev["key"]] = self.hold_comp.get(ev["key"], 0) + ev["value"]
@@ -4484,6 +4509,7 @@ class CharSession:
                 self._trip_merken(ev["ts"])
             self.hold_raw = {}
             self.hold_comp = {}
+            self.fill_alerted = False  # neue Fuellung, neue Warnung
             self.cargo_full = False  # angedockt/gehandelt -> Frachtraum-Warnung hinfaellig
             self.lasers_off = {}     # an der Station sind alle Module ohnehin aus
             self.traveling = None    # Undock/Trade -> Reise-Zustand zuruecksetzen
@@ -4610,6 +4636,37 @@ class CharSession:
             out.append({"tool": tool, "count": cnt, "drone": "Drone" in tool})
         return out
 
+    def fuell_rate(self, now=None):
+        """Aktuelle Foerderrate in m³/min fuer die Anzeige "voll in etwa".
+        None heisst: keine ehrliche Aussage moeglich (steht, unterwegs, voll,
+        komprimiert gerade oder noch zu wenig Verlauf).
+
+        Fenster zehn Minuten: ein Strip-Miner-Zyklus dauert Minuten, ein
+        kuerzeres Fenster springt zwischen zwei Lieferungen hin und her."""
+        now = now or time.time()
+        if (not self.last_ore_ts or now - self.last_ore_ts > 240
+                or self.traveling or self.cargo_full):
+            return None
+        # Wer selbst komprimiert, fuellt den Laderaum nicht im Tempo der
+        # Foerderung. Dann lieber gar keine Zeit als eine zu kurze.
+        if self.komp_ts and now - self.komp_ts < 600:
+            return None
+        nowm = int(now // 60) * 60
+        ab = nowm - 600
+        trip = int((self.trip_ts or 0) // 60) * 60
+        werte = [(m, sum(mix.values())) for m, mix in self.rate_min
+                 if trip <= m < nowm]
+        fenster = [(m, v) for m, v in werte if m >= ab]
+        if not fenster:
+            return None
+        # Lief die Foerderung schon vor dem Fenster, zaehlt es ganz. Sonst
+        # nur ab der ersten Lieferung, und mindestens vier Minuten.
+        spanne = 10.0 if len(fenster) < len(werte) else (nowm - fenster[0][0]) / 60.0
+        if spanne < 4:
+            return None
+        rate = sum(v for _, v in fenster) / spanne
+        return rate if rate > 0 else None
+
     def bonus_roh(self):
         """Lieferungen mit vervielfachtem Ertrag zaehlen. Gibt {Erz: (Anzahl,
         Zusatz-Einheiten)}.
@@ -4642,19 +4699,7 @@ class CharSession:
         es braucht keine Sonderregel."""
         out = {}
         for erz, mengen in self.ore_amounts.items():
-            if not mengen:
-                continue
-            # Haeufigste Menge = Normallieferung. Bei Gleichstand die groessere,
-            # damit eine einzelne Restmenge nicht zur Normalmenge wird.
-            basis = max(mengen.items(), key=lambda x: (x[1], x[0]))[0]
-            if basis <= 0:
-                continue
-            anzahl = extra = 0
-            for menge, n in mengen.items():
-                v = menge / basis
-                if BONUS_AB <= v <= BONUS_BIS:
-                    anzahl += n
-                    extra += (menge - basis) * n
+            anzahl, extra = bonus_aus_mengen(mengen)
             if anzahl:
                 out[erz] = (anzahl, extra)
         return out
@@ -5122,6 +5167,7 @@ class Ingest(threading.Thread):
                 self.tick()
                 self.check_idle()
                 self.hw_tick()
+                self.check_fill()
                 refresh_update_info()
                 auto_update_pruefen()
                 count_ping()
@@ -5196,6 +5242,37 @@ class Ingest(threading.Thread):
                                 f"{char}: Heavy Water fast leer, reicht noch etwa {mins} Minuten!")
             if changed:
                 save_config()
+
+    def check_fill(self):
+        """Warnt einmal je Fuellung, wenn der Erzladeraum die eingestellte
+        Schwelle erreicht. Ohne Kapazitaet (EVE-Login) keine Warnung."""
+        try:
+            schwelle = int(CONFIG.get("hold_warn_pct", 0) or 0)
+        except (TypeError, ValueError):
+            return
+        if schwelle <= 0 or not self.started_full:
+            return
+        chars = (CONFIG.get("esi") or {}).get("chars", {})
+        now = time.time()
+        with self.lock:
+            for s in self.sessions.values():
+                c = chars.get(s.name) or {}
+                if (not char_aktiv(s) or not s.last_ore_ts
+                        or now - s.last_ore_ts > 900):
+                    continue
+                f = erz_fuellstand(round(c.get("ore_cap") or 0),
+                                   session_hold_m3(s), c.get("ore_hold"))
+                if not f:
+                    continue
+                pct, gemessen = f
+                if pct >= schwelle and not s.fill_alerted:
+                    s.fill_alerted = True
+                    alerts.push("holdfill", s.name,
+                                f"{s.name}: Erzladeraum zu {int(pct)} % voll"
+                                + ("" if gemessen else " (geschätzt)"))
+                elif pct < schwelle - 10 and s.fill_alerted:
+                    s.fill_alerted = False
+                    alerts.resolve(("holdfill",), s.name)
 
     def check_idle(self):
         """Warnt, wenn ein aktiver Miner laenger als idle_warn kein Erz mehr liefert."""
@@ -5648,6 +5725,20 @@ class Ingest(threading.Thread):
                             # sich die Quote je Sorte rechnen laesst.
                             if ev["kind"] == "ore" and ev.get("residue"):
                                 merken(ev["day"], "residue", ev["key"], ev["residue"], ev.get("ts"))
+                            # Liefermengen je Tag fuer die Krit-Bilanz, dazu der
+                            # Verschnitt derselben Zeilen, damit Gewinn und
+                            # Verlust denselben Zeitraum beschreiben.
+                            if ev["kind"] == "ore":
+                                merken(ev["day"], "lief", f'{ev["key"]}|{int(ev["value"])}', 1, ev.get("ts"))
+                                if ev.get("residue"):
+                                    merken(ev["day"], "krit_res", ev["key"], ev["residue"], ev.get("ts"))
+                            elif ev["kind"] == "residue" and ev["key"] != "Rueckstand":
+                                merken(ev["day"], "krit_res", ev["key"], ev["value"], ev.get("ts"))
+                            # Treffer und Fehlschuesse je Gegner als ANZAHL
+                            if ev["kind"] == "dmg_in":
+                                merken(ev["day"], "treffer_in", ev["key"], 1, ev.get("ts"))
+                            elif ev["kind"] == "miss_in" and ev["key"]:
+                                merken(ev["day"], "daneben_in", ev["key"], 1, ev.get("ts"))
                             if ev["kind"] == "dmg_in" and ev.get("player"):
                                 merken(ev["day"], "pvp_in", ev["key"], ev["value"], ev.get("ts"))
                         # Erst die zurueckgenommenen loeschen, dann speichern:
@@ -11275,11 +11366,35 @@ def log_hold_m3(name):
         return None
     if s is None:
         return None
+    return session_hold_m3(s)
+
+
+def session_hold_m3(s):
     m3 = 0.0
     for tname, units in list(s.hold_raw.items()) + list(s.hold_comp.items()):
         if units > 0:
             m3 += ore_value(tname, units, {})[1]
     return round(m3)
+
+
+def erz_fuellstand(cap, log, oh):
+    """Fuellstand in Prozent wie erzFuellung in der Oberflaeche, aber nur
+    wenn er belastbar ist. Gibt (pct, gemessen) oder None (unbekannt)."""
+    if not cap:
+        return None
+    mess = oh.get("m3") if oh else None
+    bez = (oh.get("log_m3") if mess is not None and not oh.get("ohne_log")
+           else None)
+    m3, gemessen = log, False
+    if bez is not None and log >= bez:
+        m3, gemessen = mess + (log - bez), True
+    # Messung ohne Log-Bezug, aber mit Erz darin: die Zaehlung allein
+    # weiss davon nichts.
+    if not gemessen and bez is None and mess:
+        return None
+    if m3 > cap * 1.02:        # ohne Logzeile abgeladen, Stand unbekannt
+        return None
+    return max(0.0, min(100.0, m3 * 100.0 / cap)), gemessen
 
 
 def refine_value(ore, units, yield_frac, pm):
@@ -12038,6 +12153,7 @@ def snapshot_live():
             "drones_idle": False if is_cmd else s.drones_idle(),
             "laser_stalled": False if drone_only else s.laser_stalled(),
             "hold_isk": round(hold_isk), "hold_m3": round(hold_m3),
+            "fill_m3min": (lambda r: round(r, 1) if r else None)(s.fuell_rate()),
             "hold_prices": hold_prices,
             "mine_idle": round(time.time() - s.last_ore_ts) if s.last_ore_ts else None,
             "idle_thr": round(s.idle_threshold(int(CONFIG.get("idle_warn", 240) or 0))),
@@ -13331,6 +13447,48 @@ def compression_periods():
     return out
 
 
+def query_erfahrung():
+    """Bisher gesammelte, aber nirgends gezeigte Tageswerte: Hacks, Gegner,
+    Meldungen "Frachtraum voll" und Drohnen ohne Auftrag."""
+    hacks, behaelter, tage = {}, {}, {}
+    daneben, neu_t, neu_d = {}, {}, {}
+    seit = None
+    for day, _cid, _cn, kind, key, value in all_rows(
+            kinds=("hack", "cargo", "drone_idle", "miss_in", "treffer_in",
+                   "daneben_in")):
+        if kind == "hack":
+            hacks[day] = hacks.get(day, 0) + value
+            behaelter[key] = behaelter.get(key, 0) + value
+        elif kind in ("cargo", "drone_idle"):
+            d = tage.setdefault(day, {"day": day, "voll": 0, "drohnen": 0})
+            d["voll" if kind == "cargo" else "drohnen"] += round(value)
+        elif kind == "miss_in":
+            if key:
+                daneben[key] = daneben.get(key, 0) + value
+        else:
+            ziel = neu_t if kind == "treffer_in" else neu_d
+            ziel[key] = ziel.get(key, 0) + value
+            seit = min(seit or day, day)
+    gegner = []
+    for name in set(daneben) | set(neu_t):
+        t, d = neu_t.get(name, 0), neu_d.get(name, 0)
+        # Ohne einen einzigen Treffer unter diesem Namen keine Quote: bei
+        # Spielerdrohnen heissen Treffer- und Fehlschuss-Zeile verschieden.
+        quote = round(100.0 * t / (t + d)) if t and t + d >= 10 else None
+        if not daneben.get(name) and quote is None:
+            continue
+        gegner.append({"name": name, "daneben": round(daneben.get(name, 0)),
+                       "schuesse": round(t + d), "quote": quote})
+    gegner.sort(key=lambda g: (-g["schuesse"], -g["daneben"], g["name"]))
+    return {"hacks": {"n": round(sum(hacks.values())),
+                      "tage": [{"day": d, "n": round(hacks[d])}
+                               for d in sorted(hacks, reverse=True)[:14]],
+                      "typen": sorted(((k, round(v)) for k, v in behaelter.items()),
+                                      key=lambda x: (-x[1], x[0]))[:8]},
+            "gegner": gegner[:15], "gegner_seit": seit,
+            "stoerungen": [tage[d] for d in sorted(tage, reverse=True)[:14]]}
+
+
 def query_analyse():
     pm = prices.get(CONFIG["region"])
     # Waffen
@@ -13457,7 +13615,8 @@ def query_analyse():
     return {"weapons": sorted(weapons.items(), key=lambda x: -x[1])[:10],
             "pvp": pvp_list, "efficiency": eff_list, "playtime": play_list,
             "goal": goal_info, "depleted_total": total["depleted"],
-            "lost_isk": round(lost_isk), "compression": compression_periods()}
+            "lost_isk": round(lost_isk), "compression": compression_periods(),
+            "erfahrung": query_erfahrung()}
 
 
 def state_info():
@@ -13468,6 +13627,7 @@ def state_info():
             "sim": bool(CONFIG.get("sim_mode")),
             "baseline_day": meta_get("baseline_day"), "log_dir": CONFIG["log_dir"],
             "idle_warn": int(CONFIG.get("idle_warn", 240) or 0),
+            "hold_warn_pct": int(CONFIG.get("hold_warn_pct", 0) or 0),
             "tool_warn_delay": int(CONFIG.get("tool_warn_delay", 0) or 0),
             "laser_off_mode": str(CONFIG.get("laser_off_mode", "rate") or "rate"),
             "clip_watch": bool(CONFIG.get("clip_watch")),
@@ -14154,6 +14314,49 @@ def skillplan_analyse(text):
             "geaendert": sortiert != [e["roh"] for e in eintraege]}
 
 
+def query_krit_netto():
+    """Kritische Bergbauerfolge gegen Verschnitt in ISK, heute und 30 Tage.
+    Ein Krit ist eine Lieferung mit dem Vielfachen der Normalmenge (dieselbe
+    Regel wie auf der Live-Karte), also aus den Zahlen geschaetzt. Die
+    Liefermengen werden erst seit Einfuehrung gespeichert, der Verschnitt
+    zaehlt deshalb hier nur aus demselben Zeitraum (krit_res)."""
+    with DB_LOCK:
+        seit = DB.execute("SELECT MIN(day) FROM daily WHERE kind='lief'").fetchone()[0]
+    if not seit:
+        return None
+    b_day = meta_get("baseline_day")
+    seit = max(seit, b_day or "")
+    pm = prices.get(CONFIG["region"]) or {}
+    heute = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    rows = all_rows(days=30, kinds=("lief", "krit_res"))
+
+    def summe(zeilen):
+        mengen, verlust = {}, {}
+        for day, cid, _cname, kind, key, value in zeilen:
+            if kind == "lief":
+                erz, _, menge = key.rpartition("|")
+                if erz and menge.isdigit():
+                    d = mengen.setdefault((day, cid, erz), {})
+                    d[int(menge)] = d.get(int(menge), 0) + value
+            else:
+                verlust[key] = verlust.get(key, 0) + value
+        n = 0
+        plus = {}
+        for (_, _, erz), d in mengen.items():
+            # Normalmenge mindestens dreimal gesehen, sonst ist sie keine.
+            anzahl, extra = bonus_aus_mengen(d, 3)
+            if anzahl:
+                n += anzahl
+                plus[erz] = plus.get(erz, 0) + extra
+        g = sum(ore_value(e, u, pm)[0] for e, u in plus.items())
+        v = sum(ore_value(e, u, pm)[0] for e, u in verlust.items())
+        return {"n": round(n), "gewinn": round(g), "verlust": round(v),
+                "netto": round(g - v)}
+
+    return {"seit": seit, "heute": summe([r for r in rows if r[0] == heute]),
+            "tage30": summe(rows)}
+
+
 def query_verschnitt():
     """Bergbau-Verluste je Monat und Erz (Eron Solette, 20.08.2026): der
     Rueckstand liegt seit der Nachbarschafts-Zuordnung unter dem Erznamen in
@@ -14169,8 +14372,9 @@ def query_verschnitt():
         ertrag = {(m, k): v for m, k, v in DB.execute(
             "SELECT substr(day,1,7), key, SUM(value) FROM daily "
             "WHERE kind='ore' GROUP BY 1, 2")}
+    netto = query_krit_netto()
     if not rows:
-        return {"monate": []}
+        return {"monate": [], "netto": netto}
     monate = {}
     for mon, erz, units in rows:
         e = monate.setdefault(mon, {"monat": mon, "units": 0.0, "isk": 0.0,
@@ -14197,7 +14401,7 @@ def query_verschnitt():
         e.pop("ertrag", None)
         e["erze"].sort(key=lambda x: -x["units"])
         e["erze"] = e["erze"][:8]
-    return {"monate": out}
+    return {"monate": out, "netto": netto}
 
 
 def query_kristalle():
@@ -17077,6 +17281,12 @@ class Handler(BaseHTTPRequestHandler):
                 CONFIG["idle_warn"] = max(0, int(body.get("seconds") or 0))
             except (TypeError, ValueError):
                 pass
+        elif action == "hold_warn":
+            try:
+                CONFIG["hold_warn_pct"] = min(100, max(0, int(body.get("pct") or 0)))
+                save_config()
+            except (TypeError, ValueError):
+                pass
         elif action == "laser_off_mode":
             if body.get("modus") in ("immer", "rate", "leer", "aus"):
                 CONFIG["laser_off_mode"] = body["modus"]
@@ -18012,6 +18222,8 @@ header{position:relative;z-index:40}
 #gruss{position:relative;background:var(--card);border:1px solid var(--gold);border-radius:10px;
  padding:12px 16px;margin-bottom:12px;min-width:0}
 #gruss[hidden]{display:none}
+/* Lange Pfade in der Einrichtung sprengen sonst das Handy. */
+#setup{overflow-wrap:anywhere}
 #gruss .gtitel{font-size:15px;font-weight:700;color:var(--gold);padding-right:36px}
 #gruss p{font-size:13px;line-height:1.5;margin:6px 0 10px;max-width:90ch}
 #gruss .sect{margin:10px 0 6px;font-size:12px}
@@ -18121,6 +18333,7 @@ nav span.on{color:var(--cyan);border-bottom:2px solid var(--cyan)}
 .alert.depleted{border-color:var(--gold);color:var(--gold)}
 .alert.idle{border-color:var(--gold);color:var(--gold);font-weight:600}
 .alert.rate{border-color:var(--gold);color:var(--gold);font-weight:600}
+.alert.holdfill{border-color:var(--gold);color:var(--gold);font-weight:600}
 .alert.drones{border-color:var(--red);color:var(--red);font-weight:600}
 .alert.cargo{border-color:var(--red);color:var(--red);font-weight:600}
 .alert.pi{border-color:var(--gold);color:var(--gold);font-weight:600}
@@ -19318,6 +19531,11 @@ padding:7px 14px;border-radius:8px;cursor:pointer;margin:4px 6px 0 0}
    <button class="btn" id="saveIdle">Speichern</button>
   </div>
   <div style="display:flex;gap:6px;align-items:center;margin-top:8px">
+   <input type="number" aria-label="Füllstand in Prozent für die Laderaum-Warnung" id="holdWarn" min="0" max="100" step="5" style="width:110px">
+   <span class="hint" style="margin:0">Prozent Erzladeraum, ab denen gewarnt wird (0 = aus). Braucht den EVE-Login.</span>
+   <button class="btn" id="saveHoldWarn">Speichern</button>
+  </div>
+  <div style="display:flex;gap:6px;align-items:center;margin-top:8px">
    <input type="number" aria-label="Sekunden Karenz vor einer Modul-Warnung" id="toolDelay" min="0" max="60" step="5" style="width:110px">
    <span class="hint" style="margin:0">Sekunden Karenz, bevor eine Modul-Warnung erscheint (0 = sofort)</span>
    <button class="btn" id="saveToolDelay">Speichern</button>
@@ -20156,6 +20374,7 @@ $('#saveWatch').onclick=async()=>{
 };
 $('#notifPerm').onclick=()=>Notification.requestPermission();
 $('#saveIdle').onclick=async()=>{await post({action:'idle_warn',seconds:Number($('#idleWarn').value)||0});syncOpts();};
+$('#saveHoldWarn').onclick=async()=>{await post({action:'hold_warn',pct:Number($('#holdWarn').value)||0});syncOpts();};
 $('#saveToolDelay').onclick=async()=>{await post({action:'tool_warn_delay',seconds:Number($('#toolDelay').value)||0});syncOpts();};
 $('#laserOffMode').onchange=async()=>{await post({action:'laser_off_mode',modus:$('#laserOffMode').value});syncOpts();};
 $('#esiLogin').onclick=async()=>{
@@ -20308,6 +20527,7 @@ function syncOpts(){
   ms.innerHTML='<option value="">Automatisch</option>'+names.map(n=>`<option value="${esc(n)}"${n===cur?' selected':''}>${esc(n)}</option>`).join('');
   ms.value=names.includes(cur)?cur:'';}
  $('#idleWarn').value=state.idle_warn??240;
+ $('#holdWarn').value=state.hold_warn_pct??0;
  $('#toolDelay').value=state.tool_warn_delay??0;
  $('#laserOffMode').value=state.laser_off_mode||'rate';
  $('#verinfo').textContent='Installiert: EVE Canary v'+(state.version||'?')+' · by Askend';
@@ -20359,8 +20579,8 @@ function speakAlert(a){
  if(localStorage.getItem('ttsAlerts')!=='1')return;
  const en=(lang==='en');
  const P=en?{pvp:'under attack',cargo:'cargo full',drones:'check drones',idle:'mining stopped',
-             rate:'mining rate dropped',hw:'heavy water low',watch:'watchlist hit',intel:'threat detected',pi:'extractor expiring',pack:'known pack in local'}
-           :{pvp:'unter Beschuss',cargo:'Frachtraum voll',drones:'Drohnen prüfen',idle:'Mining steht',
+             holdfill:'ore hold almost full',rate:'mining rate dropped',hw:'heavy water low',watch:'watchlist hit',intel:'threat detected',pi:'extractor expiring',pack:'known pack in local'}
+           :{pvp:'unter Beschuss',holdfill:'Erzladeraum fast voll',cargo:'Frachtraum voll',drones:'Drohnen prüfen',idle:'Mining steht',
              rate:'Abbaurate gefallen',hw:'Heavy Water fast leer',watch:'Watchlist-Treffer',intel:'Bedrohung erkannt',pi:'Extraktor läuft ab',pack:'bekanntes Rudel im Local'};
  const phrase=P[a.kind]; if(!phrase)return;
  speak((a.char?a.char+': ':'')+phrase);
@@ -20421,6 +20641,10 @@ function handleAlerts(){
   else if(a.kind==='cargo'){
    if($('#sndDep').checked)beep(700,3,0.18);
    notify('EVE: Frachtraum voll!',a);
+  }
+  else if(a.kind==='holdfill'){
+   if($('#sndDep').checked)beep(620,2,0.18);
+   notify('EVE: Erzladeraum fast voll!',a);
   }
   else if(a.kind==='idle'){
    if($('#sndDep').checked)beep(470,2,0.2);
@@ -22121,6 +22345,21 @@ function ladeBalken(c){
   +'text-shadow:0 1px 2px rgba(0,0,0,.95)">'+Math.round(f.pct)+'%</span></div>';
 }
 
+// Zeit bis zum vollen Erzladeraum. Lieber nichts als geraten: ohne
+// Fuellstand, ohne Rate oder nach Abladen ohne Logzeile bleibt es leer.
+function vollText(c){
+ const f=erzFuellung(c);
+ if(!f||f.ueber||!c.fill_m3min||f.pct>=99.5)return '';
+ // Messung mit Erz an Bord, aber ohne Bezug zum Log: Stand unbekannt.
+ if(!f.gemessen&&c.ore_hold&&c.ore_hold.m3&&c.ore_hold.ohne_log)return '';
+ const min=Math.max(1,Math.round((f.cap-f.m3)/c.fill_m3min));
+ if(min>600)return '';
+ const en=lang==='en';
+ const dauer=min<60?min+' min':Math.floor(min/60)+' h '+(min%60)+' min';
+ return '<div class="sub vollin" style="margin-top:3px">'+(en?'full in about ':'voll in etwa ')+dauer
+  +(f.gemessen?'':(en?' (fill level estimated)':' (Füllstand geschätzt)'))+'</div>';
+}
+
 function hwLine(hw){
  if(!hw)return lang==='en'?'set via ⛽':'per ⛽ setzen';
  const basis=hw.asof?' · Basis '+new Date(hw.asof*1000).toLocaleTimeString(datSprache(),UHRZEIT):'';
@@ -22181,7 +22420,7 @@ function miningCardHtml(c){
       c.hold_prices==='none'
        ?'<span style="color:var(--dim);font-size:12px;font-weight:400">keine Preisdaten</span>'
        :'~'+fmtM(c.hold_isk)+(c.hold_prices==='partial'?' <span style="color:var(--dim)" title="Für einzelne Erztypen fehlen Preisdaten">±</span>':'')
-    }</div>${ladeBalken(c)}</div>
+    }</div>${ladeBalken(c)}${vollText(c)}</div>
     ${c.heavy_water||!c.esi_linked?`<div class="stat" title="${lang==='en'?`Heavy Water left for the industrial core. EVE never logs whether the core is running; the only hard evidence is a compression, which could not happen without an active core. With the EVE login the consumption is measured, without it counted against the amount you entered.`:`Bestand an Heavy Water für den Industriekern. EVE protokolliert nirgends, ob der Kern läuft; der einzige harte Beleg ist eine Kompression, die ohne aktiven Kern gar nicht zustande käme. Mit EVE-Login ist der Verbrauch gemessen, ohne ihn gegen den selbst gesetzten Bestand gerechnet.`}"><div class="l">Heavy Water${c.heavy_water?' · '+c.heavy_water.core.toUpperCase():''}${c.heavy_water&&c.heavy_water.esi?' · ESI':''} ${c.heavy_water&&c.heavy_water.esi?'':`<span class="hwset" data-char="${esc(c.name)}" data-core="${c.heavy_water?c.heavy_water.core:''}" data-fill="${c.heavy_water&&c.heavy_water.fill?c.heavy_water.fill:''}" title="Bestand im Laderaum setzen">⛽</span>`}</div><div class="v ${c.heavy_water&&c.heavy_water.on&&!c.heavy_water.refill&&c.heavy_water.min_left<30?'in':''}" title="${esc(hwUsedTitle(c.heavy_water))}">${c.heavy_water?(c.heavy_water.refill?'?':fmt(c.heavy_water.units)):'—'}</div><div class="l">${hwLine(c.heavy_water)}</div></div>`:''}
     <div class="stat" title="${lang==='en'?`Bounty for NPC kills, counted from the game logs where it appears as its own line, so this is measured and not estimated. Mission rats often pay no bounty at all, so a low number does not mean a bad run.`:`Kopfgeld für abgeschossene NPCs, aus den Gamelogs gezählt. Es steht dort als eigene Zeile, ist also gemessen und nicht geschätzt. Missionsgegner zahlen oft gar keine Bounty, dann bleibt die Zahl klein, obwohl der Einsatz sich gelohnt hat.`}"><div class="l">Bounties</div><div class="v grn">${fmtM(c.bounty)}</div></div>
     ${c.wallet!=null?`<div class="stat" title="${lang==='en'?`Your real wallet balance from the EVE login, not this session's earnings. It also moves with purchases, sales and taxes, so it says nothing about what this session brought in.`:`Der echte Kontostand aus dem EVE-Login, nicht der Sitzungsertrag. Er ändert sich auch durch Käufe, Verkäufe und Steuern, hat also nichts mit dem zu tun, was diese Sitzung eingebracht hat.`}"><div class="l">Wallet (ESI)</div><div class="v grn">${fmtM(c.wallet)}</div></div>`:''}
@@ -22552,7 +22791,7 @@ function renderMonth(days,kristalle,verschnitt){
    ${days.some(d=>d.verlust>0)?`<span><span class="dot" style="background:var(--red)"></span>${lang==='en'?'Real losses (crystals, ships)':'Reale Verluste (Kristalle, Schiffe)'}</span>`:''}</div>
    <table><thead><tr><th>${lang==='en'?'Day':'Tag'}</th><th class="r">${lang==='en'?'Ore mined':'Erz gefördert'}</th><th class="r">${lang==='en'?'Depleted':'Brocken leer'}</th><th class="r">${lang==='en'?'Damage dealt':'Schaden raus'}</th><th class="r">${lang==='en'?'Losses':'Verluste'}</th><th class="r">${lang==='en'?'Total':'Gesamt'}</th></tr></thead>${days.slice().reverse().map(d=>
     `<tr><td>${tagText(d.day)}</td><td class="r">${fmt(d.m3)} m³</td><td class="r" title="${lang==='en'?'How often a mining module shut off at a depleted rock. Counted per module and per character: two lasers on the same rock count twice, three characters on it three times as often. The log does not say which rock it was.':'So oft hat ein Mining-Modul an einem leer gebaggerten Brocken abgeschaltet. Gezählt je Modul und je Charakter: zwei Laser am selben Brocken zählen zweimal, drei Charaktere daran dreimal so oft. Welcher Brocken es war, steht nicht im Log.'}">${fmt(d.depleted)} ${lang==='en'?'stops':'Stopps'}</td><td class="r out">${fmtM(d.dmg_out)} dmg</td><td class="r in">${d.verlust?('−'+fmtM(d.verlust)):'·'}</td><td class="r isk">${fmtM(d.total)} ISK</td></tr>`).join('')}</table>
-  </div>`+verschnittCard(verschnitt)+kristallCard(kristalle);
+  </div>`+kritCard(verschnitt&&verschnitt.netto)+verschnittCard(verschnitt)+kristallCard(kristalle);
 }
 // Bergbau-Verluste je Monat und Erz (Eron Solette): der Rueckstand der
 // T2-Kristalle, per Nachbarschafts-Zuordnung exakt je Erz gezaehlt und zu
@@ -22569,6 +22808,24 @@ function verschnittCard(v){
   <div class="sub" style="margin-top:8px">${en8
    ?'Residue is the price of high-yield T2 crystals: ore destroyed in the asteroid, not lost cargo. Attributed per ore via the log line adjacency (measured: 100% attributable), valued at current prices. Fills retroactively from log files still on disk.'
    :'Verschnitt ist der Preis der ertragsstarken T2-Kristalle: im Asteroiden zerstörtes Erz, keine verlorene Ladung. Je Erz zugeordnet über die Zeilen-Nachbarschaft im Log (gemessen: 100% zuordenbar), bewertet zu aktuellen Preisen. Füllt sich rückwirkend aus den Logdateien auf der Platte.'}</div>
+ </div>`;
+}
+// Krit-Ertrag gegen Verschnitt, beides aus demselben Zeitraum.
+function kritCard(k){
+ if(!k||!['heute','tage30'].some(z=>k[z]&&(k[z].gewinn||k[z].verlust)))return '';
+ const en=lang==='en';
+ const zeile=(name,z)=>`<tr><td>${name}</td><td class="r grn">+${fmtM(z.gewinn)}</td>`
+  +`<td class="r in">−${fmtM(z.verlust)}</td>`
+  +`<td class="r ${z.netto<0?'in':'grn'}">${z.netto<0?'−':'+'}${fmtM(Math.abs(z.netto))}</td></tr>`;
+ return `<div class="card" style="grid-column:1/-1">
+  <div class="sect">${en?'⚖ Critical hits against residue (ISK)':'⚖ Kritische Erfolge gegen Verschnitt (ISK)'}</div>
+  <div style="overflow-x:auto"><table>
+  <tr><th>${en?'Period':'Zeitraum'}</th><th class="r">${en?'Gain':'Gewinn'}</th><th class="r">${en?'Loss':'Verlust'}</th><th class="r">${en?'Net':'Netto'}</th></tr>`
+  +zeile(en?'Today':'Heute',k.heute)+zeile(en?'30 days':'30 Tage',k.tage30)
+  +`</table></div>
+  <div class="sub" style="margin-top:8px">${en
+   ?'Collected since '+tagText(k.seit)+', earlier days are not included. Critical hits are estimated from deliveries that are a multiple of your usual amount. Residue without a known ore is left out. Valued at current prices.'
+   :'Gesammelt seit '+tagText(k.seit)+', ältere Tage fehlen. Kritische Erfolge sind aus Lieferungen geschätzt, die ein Vielfaches deiner Normalmenge sind. Verschnitt ohne bekanntes Erz bleibt außen vor. Bewertet zu aktuellen Preisen.'}</div>
  </div>`;
 }
 // Zerstoerte Mining-Kristalle je Monat (Ramone). Quelle ist die exakte
@@ -22732,6 +22989,37 @@ function compCard(comp){
   ${Object.entries(p.chars).map(([n,c])=>row(n,n,c)).join('')}
  </div>`;
 }
+// Gesammelte Werte, die sonst nirgends stehen. Leere Bereiche fehlen ganz.
+function erfahrungCards(e){
+ if(!e)return '';
+ const en=lang==='en';
+ let h='';
+ const k=e.hacks;
+ if(k&&k.n){
+  h+=`<div class="card"><div class="char">${en?'Successful hacks':'Erfolgreiche Hacks'}</div>
+  <div class="sub">${en?'Total':'Insgesamt'}: ${fmt(k.n)}. ${en?'Last 14 days with a hack. Read from the English client message.':'Die letzten 14 Tage mit einem Hack. Gelesen aus der Meldung des englischen Clients.'}</div>
+  <table><thead><tr><th>${en?'Day':'Tag'}</th><th class="r">Hacks</th></tr></thead>`
+  +k.tage.map(t=>`<tr><td>${tagText(t.day)}</td><td class="r">${fmt(t.n)}</td></tr>`).join('')+`</table>
+  <table><thead><tr><th>${en?'Container':'Behälter'}</th><th class="r">${en?'Count':'Anzahl'}</th></tr></thead>`
+  +k.typen.map(t=>`<tr><td>${esc(t[0])}</td><td class="r">${fmt(t[1])}</td></tr>`).join('')+`</table></div>`;
+ }
+ if(e.gegner&&e.gegner.length){
+  const seit=e.gegner_seit?tagText(e.gegner_seit):'';
+  h+=`<div class="card"><div class="char">${en?'Enemies: hits against you':'Gegner: Treffer gegen dich'}</div>
+  <div class="sub">${en?'Missed: all shots that missed you so far.':'Daneben: alle bisherigen Fehlschüsse gegen dich.'} ${seit
+   ?(en?'The hit rate counts hits and misses since '+seit+' and needs at least 10 shots.':'Die Trefferquote zählt Treffer und Fehlschüsse seit '+seit+' und braucht mindestens 10 Schüsse.')
+   :(en?'The hit rate is collected from now on.':'Die Trefferquote wird ab jetzt gesammelt.')}</div>
+  <div style="overflow-x:auto"><table><thead><tr><th>${en?'Enemy':'Gegner'}</th><th class="r">${en?'Missed':'Daneben'}</th><th class="r">${en?'Hit rate':'Trefferquote'}</th></tr></thead>`
+  +e.gegner.map(g=>`<tr><td>${esc(g.name)}</td><td class="r">${fmt(g.daneben)}</td><td class="r">${g.quote==null?'·':g.quote+'%'}</td></tr>`).join('')+`</table></div></div>`;
+ }
+ if(e.stoerungen&&e.stoerungen.length){
+  h+=`<div class="card"><div class="char">${en?'Ore hold full and idle drones':'Laderaum voll und Drohnen ohne Auftrag'}</div>
+  <div class="sub">${en?'Game messages per day, all characters, last 14 days with any. One full hold can produce several messages, for example one per module.':'Spielmeldungen je Tag, alle Charaktere, die letzten 14 Tage mit Meldungen. Eine volle Ladung kann mehrere Meldungen erzeugen, etwa eine je Modul.'}</div>
+  <table><thead><tr><th>${en?'Day':'Tag'}</th><th class="r">${en?'Hold full':'Frachtraum voll'}</th><th class="r">${en?'Drones must unload':'Drohnen müssen verladen'}</th></tr></thead>`
+  +e.stoerungen.map(t=>`<tr><td>${tagText(t.day)}</td><td class="r">${t.voll||'·'}</td><td class="r">${t.drohnen||'·'}</td></tr>`).join('')+`</table></div>`;
+ }
+ return h;
+}
 function renderAnalyse(a){
  lastAnalyse=a;
  $('#empty').hidden=true;
@@ -22752,7 +23040,7 @@ function renderAnalyse(a){
  // Skala: der laengste Tag der Liste, ueber BEIDE Werte (auch die Summe aller
  // Clients), damit der helle Balken nie aus der Zeile laeuft.
  const maxP=Math.max(1,...ptZeilen.map(p=>Math.max(p.minutes,p.client_minutes||0)));
- $('#grid').innerHTML=goalHtml+compCard(a.compression||{})+
+ $('#grid').innerHTML=goalHtml+compCard(a.compression||{})+erfahrungCards(a.erfahrung)+
   `<div class="card"><div class="char">Erz-Effizienz (ISK/m³)</div>
    <div class="sub">Was lohnt sich am meisten pro Laderaum? Die erste Spalte entscheidet, die beiden anderen zeigen, wie viel du davon bisher gefördert hast.</div>
    <table><thead><tr><th>Erz</th><th class="r">ISK je m³</th>
@@ -22843,7 +23131,7 @@ border-radius:8px;padding:6px 10px;margin-bottom:5px}
 .val small{display:block;font-size:9px;color:#5d6b80;font-weight:400}
 .al{font-size:10px;border-radius:6px;padding:4px 8px;margin-top:4px;border:1px solid #1e2636;color:#5d6b80;background:#121722}
 .al.pvp,.al.cargo,.al.drones{color:#e8564f;border-color:#e8564f;font-weight:600}
-.al.depleted,.al.watch{color:#e8c645;border-color:#e8c645}
+.al.depleted,.al.watch,.al.holdfill{color:#e8c645;border-color:#e8c645}
 body.alarm{outline:3px solid #e8564f;outline-offset:-3px}`;
 
 async function toggleOverlay(){
@@ -26680,6 +26968,7 @@ function renderSetup(){
 --------------------------------------------------------------------------- */
 const EN = {
 'Sekunden bis zur Stillstand-Warnung':'Seconds until the standstill warning',
+'Füllstand in Prozent für die Laderaum-Warnung':'Fill level in percent for the ore hold warning',
 'Sekunden Karenz vor einer Modul-Warnung':'Grace seconds before a module warning',
 'Meldung bei abgeschaltetem Laser':'Alert when a laser switches off',
 'ISK-Ziel':'ISK goal',
@@ -27002,6 +27291,7 @@ const EN = {
 'EVE: Mining steht!':'EVE: Mining stopped!','EVE: Drohnen prüfen!':'EVE: Check drones!',
 'EVE: Abbaurate gefallen!':'EVE: Mining rate dropped!','EVE: Bedrohung erkannt!':'EVE: Threat detected!',
 'EVE: Heavy Water fast leer!':'EVE: Heavy Water almost empty!','EVE: Watchlist':'EVE: Watchlist',
+'EVE: Erzladeraum fast voll!':'EVE: ore hold almost full!',
 'Speichern':'Save','nicht gefunden!':'not found!',
 'Erz-Bilanz (nach Wert)':'Ore balance (by value)',
 // Blaetterung\n\n'Je Charakter und Tag. Bounty kommt aus den Gamelogs, Belohnung und Zeitbonus aus dem Wallet-Journal, der Loot ist von dir an den Runs eingetragen. EVE schreibt beim Plündern nichts mit, deshalb steht dort nur, was du selbst hinterlegt hast.':\n 'Per character and day. Bounties come from the game logs, rewards and time bonuses from the wallet journal, and the loot is what you entered on the runs. EVE records nothing when you loot, so that column only holds what you put there yourself.',\n// Loot pro Tag
@@ -27047,6 +27337,7 @@ const EN = {
  'Everything added up since Canary started recording. Total ISK is ore value plus bounties. The ore value is what your ore would fetch on the market today, not what you were paid for it at the time. Bounties are the rewards for NPCs you destroyed. Best day means the day with the highest ISK yield. In the tables, the column headers tell you which number is quantity, volume and value.',
 'Klassisch (das gewohnte Canary-Design)':'Classic (the familiar Canary look)',
 'Sekunden ohne Erz bis zur Stillstand-Warnung (0 = aus)':'Seconds without ore before the idle warning (0 = off)',
+'Prozent Erzladeraum, ab denen gewarnt wird (0 = aus). Braucht den EVE-Login.':'Ore hold percentage that triggers a warning (0 = off). Needs the EVE login.',
 'Sekunden Karenz, bevor eine Modul-Warnung erscheint (0 = sofort)':'Seconds of grace before a module warning appears (0 = at once)',
 '⛔ wann die Meldung „Laser aus, neues Ziel erfassen" kommt':'⛔ when the message "laser off, acquire a new target" appears',
 'immer, bei jeder Abschaltung':'always, on every cutout',
@@ -27253,6 +27544,8 @@ const EN_PATTERNS = [
  [/Bewertung: aktuelle (.+?)-Preise/, 'valued at current $1 prices'],
  // Alarmtexte: die entstehen im Python-Teil und kommen fertig vom Server,
  // deshalb hier beim Anzeigen uebersetzen statt an der Quelle.
+ [/Erzladeraum zu ([0-9]+) % voll \\(geschätzt\\)/, 'ore hold $1 % full (estimated)'],
+ [/Erzladeraum zu ([0-9]+) % voll/, 'ore hold $1 % full'],
  [/Heavy Water fast leer, reicht noch etwa ([0-9]+) Minuten!/,
   'Heavy Water almost empty, about $1 minutes left!'],
  [/Laser und Drohnen prüfen!/, 'Check lasers and drones!'],
@@ -27467,10 +27760,13 @@ const SRV={
  'EVE: Watchlist':'EVE: Watchlist',
  'EVE: Bedrohung erkannt!':'EVE: threat detected!',
  'EVE: Heavy Water fast leer!':'EVE: Heavy Water almost empty!',
+ 'EVE: Erzladeraum fast voll!':'EVE: ore hold almost full!',
  'Dein Browser unterstützt kein schwebendes Overlay (kein Picture-in-Picture).':'Your browser has no floating overlay (no picture-in-picture).',
 };
 const SRV_MUSTER=[
  [/^Keine Skill-Zeile erkannt\\. Erwartet wird eine Zeile je Skill, etwa: Astrogeology IV\\. Gelesen wurde: (.*)$/, 'No skill line recognised. Expected is one line per skill, for example: Astrogeology IV. Read was: $1'],
+ [/^(.*): Erzladeraum zu (\\d+) % voll$/, '$1: ore hold $2 % full'],
+ [/^(.*): Erzladeraum zu (\\d+) % voll \\(geschätzt\\)$/, '$1: ore hold $2 % full (estimated)'],
  [/^(.*): Heavy Water fast leer, reicht noch etwa (\\d+) Minuten!$/, '$1: Heavy Water almost empty, about $2 minutes left!'],
  [/^(.*): Seit (\\d+) Minuten kein Erz\\. Laser und Drohnen prüfen!$/, '$1: no ore for $2 minutes. Check lasers and drones!'],
  [/^(.*): Abbaurate nur noch (\\d+)%\\. Vermutlich ist ein Modul oder eine Drohne aus!$/, '$1: mining rate down to $2%. A module or a drone is probably off!'],
