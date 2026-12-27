@@ -8,6 +8,7 @@ historisch im Browser. Alles lokal, SQLite-Historie, Backups.
 Start:  python eve_dashboard.py   ->  http://localhost:8765
 """
 import base64
+import collections
 import concurrent.futures
 import email.utils
 import gzip
@@ -27,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "3.5.8"
+VERSION = "3.5.9"
 
 # Das Canary-Logo als eingebettetes Bild. Bewusst in der Datei und nicht
 # als Extra-Datei: Canary ist EIN Python-Skript, und der Ladebildschirm
@@ -48,7 +49,7 @@ UPDATE_FILES = ["eve_dashboard.py", "ore_types.json", "ore_refine.json",
                 "mining_tools.json", "mission_sigs.json", "mission_items.json",
                 "mission_fingerprints.json", "market_types.json",
                 "gank_groups.json", "skill_plan.json",
-                "refine_items.json",
+                "refine_items.json", "dscan_types.json",
                 "install.ps1", "uninstall.ps1", "install.sh",
                 "README_INSTALL.md"]
 # BEWUSST NICHT dabei: start_dashboard.bat und start_dashboard.sh. Genau die
@@ -3704,6 +3705,12 @@ DATEN_PRUEFUNG = {
     and bool((d.get("highsec") or {}).get("allianzen")),
     "skill_plan.json": lambda d: isinstance(d, dict)
     and len(d.get("skills") or {}) > 300,
+    # Wichtig fuer alte Installationen: deren Updater kennt dscan_types.json
+    # noch nicht und laedt sie beim Update nicht mit. Nach dem Neustart holt
+    # sie diese Selbstpruefung nach.
+    "dscan_types.json": lambda d: isinstance(d, dict)
+    and len(d.get("gruppen") or {}) > 50
+    and sum(map(len, (d.get("typen") or {}).values())) > 500,
 }
 DATEN_STATUS = {"geprueft": False, "repariert": [], "offen": []}
 
@@ -3718,7 +3725,10 @@ def daten_uebernehmen(name):
     global ORE_TYPES, ORE_BY_TID, ORE_REFINE, MINING_TOOLS, GANK_GROUPS
     global GANK_IDX, MISSION_SIGS, MISSION_ITEMS, MISSION_FP, SITE_SIGS
     global MARKET_TYPES, _MARKET_INDEX, MARKT_NAMEN, NPC_FACTIONS, _SYS_NAMES
-    if name == "ore_types.json":
+    global DSCAN_DATEN
+    if name == "dscan_types.json":
+        DSCAN_DATEN = dscan_index(load_json(name, {}))
+    elif name == "ore_types.json":
         ORE_TYPES = load_json(name, {})
         ORE_BY_TID = {v["typeID"]: (n, v.get("volume", 0.0))
                       for n, v in ORE_TYPES.items()}
@@ -9204,6 +9214,205 @@ class ThreatIntel(threading.Thread):
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9' .-]{1,36}$")
 
 
+# ------------------------------------------------------------------ D-Scan
+# Der kopierte Richtungsscanner ist je Zeile:
+#     TypeID <Tab> Name <Tab> Typname <Tab> Entfernung
+# Die Entfernung ist "-", eine Ganzzahl in m oder km ("1.234 km" deutsch,
+# "1,234 km" englisch) oder eine Kommazahl in AE/AU ("2,5 AE", "2.5 AU").
+# Erkannt wird alles ueber die TypeID, die Sprache des Clients ist egal. Der
+# Name ist frei waehlbar und kann selbst Tabs enthalten, deshalb wird von
+# beiden Enden her gelesen. Ausgewertet wird nur lokal.
+DSCAN_ZEILE = re.compile(
+    r"^ *(\d{1,9})\t(.*)\t([^\t]*)\t *"
+    r"(-|(\d[\d.,'’\s]*?)\s*(km|m|AU|UA|AE|км|м|а\.е\.)) *$")
+DSCAN_MAX = 500000          # Zeichen, weit mehr als jeder echte Scan
+DSCAN_GRID_KM = 8000        # bis hierher gilt ein Objekt als auf dem Grid
+
+
+def dscan_index(daten):
+    """dscan_types.json in die zum Nachschlagen noetige Form bringen."""
+    typ, kat = {}, {}
+    try:
+        for gid, ids in (daten.get("typen") or {}).items():
+            for tid in ids:
+                typ[int(tid)] = int(gid)
+        for gid, g in (daten.get("gruppen") or {}).items():
+            kat[int(gid)] = (int(g[0]), str(g[1]))
+        sonden = {int(x) for x in daten.get("kampfsonden") or []}
+    except (AttributeError, TypeError, ValueError, IndexError):
+        return {"typ": {}, "kat": {}, "sonden": set()}
+    return {"typ": typ, "kat": kat, "sonden": sonden}
+
+
+DSCAN_DATEN = dscan_index(load_json("dscan_types.json", {}))
+
+# Schiffsklassen in Anzeigereihenfolge: Schluessel -> groupIDs
+DSCAN_KLASSEN = (
+    ("frigatte", (25, 237, 324, 830, 831, 834, 893, 1527)),
+    ("zerstoerer", (420, 541, 1305, 1534)),
+    ("kreuzer", (26, 358, 832, 833, 894, 906, 963, 1972)),
+    ("schlachtkreuzer", (419, 540, 1201)),
+    ("schlachtschiff", (27, 898, 900)),
+    ("capital", (30, 485, 547, 659, 1538, 4594, 5120)),
+    ("industrie", (28, 380, 513, 883, 902, 941, 1202)),
+    ("mining", (463, 543, 1283, 4902)),
+    ("sonstschiff", ()),       # Kapsel, Shuttle, Jacht und Unbekanntes
+)
+DSCAN_KLASSE_VON = {g: k for k, ids in DSCAN_KLASSEN for g in ids}
+DSCAN_ZIVIL = ("industrie", "mining", "sonstschiff")
+# Hervorgehobene Gefahren, die wichtigste zuerst
+DSCAN_GEFAHREN = ("bubble", "interdiktor", "hic", "kampfsonde", "forcerecon",
+                  "combatrecon", "tarnbomber", "capital")
+DSCAN_GEFAHR_GRUPPE = {361: "bubble", 548: "bubble", 541: "interdiktor",
+                       894: "hic", 833: "forcerecon", 906: "combatrecon",
+                       834: "tarnbomber", 898: "tarnbomber"}
+DSCAN_ANDERE = ("drohne", "struktur", "stationiert", "sonde", "wrack",
+                "himmel", "sonstiges", "unbekannt")
+
+
+def dscan_entfernung(zahl, einheit):
+    """Entfernung in km. Bei m und km sind Punkt, Komma und Leerzeichen
+    Tausendertrenner, bei AE ist der letzte Punkt oder das letzte Komma das
+    Dezimalzeichen."""
+    if einheit in ("km", "км", "m", "м"):
+        v = float(re.sub(r"\D", "", zahl))
+        return v / 1000.0 if einheit in ("m", "м") else v
+    z = re.sub(r"[^\d.,]", "", zahl).replace(",", ".")
+    ganz, punkt, rest = z.rpartition(".")
+    if punkt:
+        z = ganz.replace(".", "") + "." + rest
+    try:
+        return float(z) * 149597870.7
+    except ValueError:
+        return None
+
+
+def dscan_lesen(text):
+    """(Eintraege, Zahl der nicht lesbaren Zeilen)."""
+    liste, fremd = [], 0
+    for zeile in str(text or "").split("\n"):
+        zeile = zeile.rstrip("\r").lstrip("\ufeff")
+        if not zeile.strip():
+            continue
+        m = DSCAN_ZEILE.match(zeile)
+        if not m:
+            fremd += 1
+            continue
+        km = None if m.group(4) == "-" else dscan_entfernung(m.group(5), m.group(6))
+        liste.append({"tid": int(m.group(1)), "name": m.group(2).strip(),
+                      "typ": m.group(3).strip(), "km": km})
+    return liste, fremd
+
+
+def dscan_erkannt(text):
+    """Ist das eindeutig ein D-Scan? Eine Local-Liste hat keine Tabs, ein
+    Inventar beginnt nicht mit TypeID und endet nicht auf eine Entfernung."""
+    liste, fremd = dscan_lesen(text)
+    return bool(liste) and len(liste) >= 4 * fremd
+
+
+def dscan_art(tid):
+    """(Kategorie, Schiffsklasse oder None, Gefahr oder None, Gruppenname)."""
+    gid = DSCAN_DATEN["typ"].get(tid)
+    if gid is None:
+        return "unbekannt", None, None, ""
+    cat, gname = DSCAN_DATEN["kat"].get(gid, (0, ""))
+    gefahr = DSCAN_GEFAHR_GRUPPE.get(gid)
+    if tid in DSCAN_DATEN["sonden"]:
+        gefahr = "kampfsonde"
+    klasse = None
+    if cat == 6:
+        art = "schiff"
+        klasse = DSCAN_KLASSE_VON.get(gid, "sonstschiff")
+        if klasse == "capital" and not gefahr:
+            gefahr = "capital"
+    elif gefahr == "bubble":
+        art = "bubble"
+    elif cat in (18, 87):
+        art = "drohne"
+    elif cat in (23, 40, 46, 65):
+        art = "struktur"
+    elif cat == 22:
+        art = "stationiert"
+    elif cat == 8:
+        art = "sonde"
+    elif gid == 186:
+        art = "wrack"
+    elif cat == 3 or gid in (6, 7, 8, 9, 10, 988):
+        art = "himmel"
+    else:
+        art = "sonstiges"
+    return art, klasse, gefahr, gname
+
+
+def _dscan_typen(eintraege):
+    """Eintraege je Typ zusammenfassen, haeufigste zuerst."""
+    je = {}
+    for e in eintraege:
+        t = je.setdefault(e["tid"], {
+            "tid": e["tid"], "typ": e["typ"], "gruppe": e["gruppe"],
+            "gefahr": e["gefahr"], "n": 0, "grid": 0, "ohne": 0, "namen": []})
+        t["n"] += 1
+        if e["km"] is None:
+            t["ohne"] += 1
+        elif e["km"] <= DSCAN_GRID_KM:
+            t["grid"] += 1
+        if len(t["namen"]) < 12:
+            t["namen"].append(e["name"])
+    return sorted(je.values(), key=lambda t: (-t["n"], t["typ"].lower()))
+
+
+def _dscan_block(schluessel, eintraege):
+    typen = _dscan_typen(eintraege)
+    return {"k": schluessel, "n": len(eintraege),
+            "grid": sum(t["grid"] for t in typen), "typen": typen}
+
+
+def dscan_vergleich(jetzt, vorher):
+    """Neu und weg gegenueber dem vorigen Scan. Als dasselbe Objekt gilt
+    gleiche TypeID mit gleichem Namen. Drohnen, Wracks, Himmelskoerper und
+    Sonstiges werden nur gezaehlt, sie wuerden die Liste zumuellen."""
+    a = collections.Counter((e["tid"], e["name"]) for e in jetzt)
+    b = collections.Counter((e["tid"], e["name"]) for e in vorher)
+    typ = {e["tid"]: e for e in vorher + jetzt}
+    raus = {}
+    for schluessel, menge in (("neu", a - b), ("weg", b - a)):
+        liste, rest = [], 0
+        for (tid, _name), n in menge.items():
+            e = typ[tid]
+            if e["art"] in ("schiff", "bubble", "struktur", "stationiert") or e["gefahr"]:
+                liste += [dict(e, name=_name, km=None)] * n
+            else:
+                rest += n
+        raus[schluessel] = _dscan_typen(liste)
+        raus[schluessel + "_sonst"] = rest
+    return raus
+
+
+def dscan_auswerten(text, vorher=""):
+    liste, fremd = dscan_lesen(text)
+    if not liste or len(liste) < 4 * fremd:
+        return {"ok": False}
+    alt = dscan_lesen(vorher)[0] if vorher else []
+    for e in liste + alt:
+        e["art"], e["klasse"], e["gefahr"], e["gruppe"] = dscan_art(e["tid"])
+    schiffe = [_dscan_block(k, [e for e in liste if e["klasse"] == k])
+               for k, _ in DSCAN_KLASSEN]
+    gefahren = [_dscan_block(g, [e for e in liste if e["gefahr"] == g])
+                for g in DSCAN_GEFAHREN]
+    andere = [_dscan_block(a, [e for e in liste if e["art"] == a])
+              for a in DSCAN_ANDERE]
+    ships = [e for e in liste if e["art"] == "schiff"]
+    return {"ok": True, "gesamt": len(liste), "fremd": fremd,
+            "ohne_daten": not DSCAN_DATEN["typ"], "grid_km": DSCAN_GRID_KM,
+            "schiffzahl": len(ships),
+            "kampfschiffe": sum(e["klasse"] not in DSCAN_ZIVIL for e in ships),
+            "schiffe": [b for b in schiffe if b["n"]],
+            "gefahren": [b for b in gefahren if b["n"]],
+            "andere": [b for b in andere if b["n"]],
+            "vergleich": dscan_vergleich(liste, alt) if alt else None}
+
+
 class ClipWatch(threading.Thread):
     """Beobachtet die Windows-Zwischenablage (opt-in): Kopiert man im EVE-Local
     die Mitgliederliste (Strg+A, Strg+C), erkennt Canary die Namensliste und
@@ -9216,6 +9425,8 @@ class ClipWatch(threading.Thread):
         self.last = None
         self.names = []   # letzter automatisch erkannter Satz
         self.ts = 0
+        self.dscan = ""   # zuletzt kopierter D-Scan, bleibt auf dem Rechner
+        self.dscan_ts = 0
 
     @staticmethod
     def read_clipboard():
@@ -9259,8 +9470,16 @@ class ClipWatch(threading.Thread):
 
     def check(self):
         text = self.read_clipboard()
-        if text is None or text == self.last or len(text) > 20000:
-            self.last = text if text is not None and len(text) <= 20000 else self.last
+        if text is None or text == self.last or len(text) > DSCAN_MAX:
+            return
+        # D-Scan zuerst: er ist oft laenger als die Grenze fuer die
+        # Local-Liste und darf nie als Pilotenliste gelesen werden.
+        if dscan_erkannt(text):
+            self.last = text
+            self.dscan = text
+            self.dscan_ts = time.time()
+            return
+        if len(text) > 20000:
             return
         self.last = text
         lines = [l.strip() for l in text.splitlines() if l.strip()]
@@ -17017,6 +17236,10 @@ class Handler(BaseHTTPRequestHandler):
             elif view == "intel":
                 data["intel_auto"] = {"ts": clipwatch.ts, "names": clipwatch.names,
                                       "fleets": chatwatch.fleet_groups()}
+                # Den Text nur kurz mitschicken, nicht alle zwei Sekunden ewig
+                if time.time() - clipwatch.dscan_ts < 60:
+                    data["intel_auto"].update(dscan=clipwatch.dscan,
+                                              dscan_ts=clipwatch.dscan_ts)
                 data["blutspur"] = packintel.snapshot()
             elif view == "uhr":
                 data["uhr_liste"] = query_uhr_liste()
@@ -17799,10 +18022,16 @@ class Handler(BaseHTTPRequestHandler):
             return
         elif action == "threat_scan":
             names = [str(n).strip() for n in (body.get("names") or [])][:200]
-            names = [n for n in names if n]
+            # Zeilen mit Tab sind nie Pilotennamen (z.B. ein D-Scan)
+            names = [n for n in names if n and "\t" not in n]
             results = threat.request(names, prio=True)
             self._send(json.dumps({"ok": True, "results": results,
                                    "pending": threat.pending()}))
+            return
+        elif action == "dscan":
+            self._send(json.dumps(dscan_auswerten(
+                str(body.get("text") or "")[:DSCAN_MAX],
+                str(body.get("vorher") or "")[:DSCAN_MAX])))
             return
         elif action == "market_suggest":
             self._send(json.dumps({"items": market_suggest(body.get("q") or "")}))
@@ -18606,6 +18835,22 @@ html[data-skin=photon] .esinudge{border-radius:1px}
 .stat .v{font-size:16px;font-weight:600;margin-top:2px}
 .isk{color:var(--gold)}.out{color:var(--cyan)}.in{color:var(--red)}.grn{color:var(--green)}
 table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}
+/* D-Scan: Raster, das auch auf 375 px ohne Querrollen auskommt */
+.dsraster{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr));gap:10px 18px;margin-top:4px}
+.dsraster>div{min-width:0}
+.dsblock{margin-top:12px}
+.dskopf{display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:2px 0}
+.dszeile{display:flex;align-items:baseline;gap:8px;border-top:1px solid var(--line);padding:3px 0;font-size:12px}
+.dszeile .dstyp{flex:1;min-width:0;overflow-wrap:anywhere}
+.dszeile b{white-space:nowrap}
+.dszeile.gefahr .dstyp{color:var(--red);font-weight:600}
+.dswo{font-size:10.5px;color:var(--dim);text-align:right}
+.dswo.nah{color:var(--gold)}
+.dsgefahr{margin-top:10px;border:1px solid var(--red);border-radius:8px;padding:8px 10px}
+.dsgefahr>b,.dsfort{color:var(--red)}
+.dsneu{color:var(--gold)}
+.dswarn{margin-top:8px;font-size:12px;color:var(--gold)}
+#dscanOut details>summary{cursor:pointer;font-size:12px;color:var(--dim)}
 /* Horizontaler Abstand, sonst kleben Spalten bei langen Zahlen aneinander
    ("33.415 m³681.0 M"). Aussen buendig bleiben, damit nichts einrueckt. */
 td,th{padding:3px 10px;border-top:1px solid var(--line)}
@@ -23670,7 +23915,14 @@ function renderIntel(auto,bs){
   $('#grid').innerHTML=`<div class="card" id="fleetWarn" style="grid-column:1/-1;display:none"></div>
    <div style="grid-column:1/-1;display:flex;gap:8px" id="intelModeRow">
     <span class="pill imode" data-im="scan">🚦 Local-Scan</span>
-    <span class="pill imode" data-im="pack">🩸 Blutspur</span></div>
+    <span class="pill imode" data-im="pack">🩸 Blutspur</span>
+    <span class="pill imode" data-im="dscan">📡 D-Scan</span></div>
+   <div class="card" id="dscanBox" style="grid-column:1/-1;display:none;min-width:0">
+   <b>📡 D-Scan auswerten</b>
+   <div style="font-size:12px;color:var(--dim);margin:6px 0">Im Richtungsscanner alle Einträge markieren, kopieren und hier einfügen. Die Auswertung läuft nur auf deinem Rechner. Ist der Auto-Scan beim Local-Scan an, übernimmt Canary auch einen kopierten D-Scan.</div>
+   <textarea id="dscanIn" rows="4" style="width:100%;box-sizing:border-box" placeholder="D-Scan einfügen …"></textarea>
+   <div style="margin:8px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn" id="dscanGo">Auswerten</button> <button class="btn" id="dscanWeg">Verlauf leeren</button> <span id="dscanStat" style="font-size:12px;color:var(--dim)"></span></div>
+   <div id="dscanOut"></div></div>
    <div id="packBox" style="grid-column:1/-1;display:none;flex-direction:column;gap:14px"></div>
    <div class="card" id="intelBox" style="grid-column:1/-1">
    <b>🚦 Bedrohungs-Ampel (Local-Scan)</b>
@@ -23680,7 +23932,14 @@ function renderIntel(auto,bs){
    <textarea id="intelIn" rows="5" style="width:100%" placeholder="Piloten-Namen einfügen …"></textarea>
    <div style="margin:8px 0"><button class="btn" id="intelGo">Scannen</button> <span id="intelStat" style="font-size:12px;color:var(--dim)"></span></div>
    <div id="intelTbl" style="overflow-x:auto"></div></div>`;
+  dscanStart();
   $('#intelGo').onclick=()=>{
+   // Ein D-Scan im Namensfeld ist keine Pilotenliste
+   if(istDscan($('#intelIn').value)){
+    const t=$('#intelIn').value; $('#intelIn').value='';
+    localStorage.setItem('intelMode','dscan'); syncIntelMode();
+    dscanNeu(t); return;
+   }
    intelNames=[...new Set($('#intelIn').value.split(/\\n/).map(s=>s.trim()).filter(s=>s&&!s.startsWith('[')))].slice(0,200);
    localStorage.setItem('intelNames',JSON.stringify(intelNames));
    intelSettled=false;
@@ -23711,6 +23970,11 @@ function renderIntel(auto,bs){
   $('#intelIn').value=intelNames.join('\\n');
   $('#intelTbl').innerHTML='';
  }
+ if(auto&&auto.dscan&&auto.dscan_ts>Number(localStorage.getItem('dscanAutoTs')||0)){
+  localStorage.setItem('dscanAutoTs',auto.dscan_ts);
+  dscanNeu(auto.dscan);
+ }
+ if(dscanSprache!==lang)dscanZeigen();
  const fw=document.getElementById('fleetWarn');
  if(fw){const h=fleetWarnHtml(auto&&auto.fleets);fw.innerHTML=h;fw.style.display=h?'':'none';}
  lastBs=bs||lastBs;
@@ -23723,6 +23987,128 @@ function syncIntelMode(){
  const ib=document.getElementById('intelBox'),pb=document.getElementById('packBox');
  if(ib)ib.style.display=m==='scan'?'':'none';
  if(pb)pb.style.display=m==='pack'?'flex':'none';
+ const db=document.getElementById('dscanBox');
+ if(db)db.style.display=m==='dscan'?'':'none';
+}
+// ---- D-Scan: kopierten Richtungsscanner auswerten ----
+// Gemerkt werden der letzte und der vorige Scan, nur in diesem Browser.
+let dscanErg=null, dscanSprache=null, dscanLauf=0;
+const DSCAN_TEXT={
+ frigatte:['Frigatten','Frigates'], zerstoerer:['Zerstörer','Destroyers'],
+ kreuzer:['Kreuzer','Cruisers'], schlachtkreuzer:['Schlachtkreuzer','Battlecruisers'],
+ schlachtschiff:['Schlachtschiffe','Battleships'], capital:['Capitals','Capitals'],
+ industrie:['Industrieschiffe','Industrials'], mining:['Mining-Schiffe','Mining ships'],
+ sonstschiff:['Kapseln, Shuttles und Sonstige','Capsules, shuttles and others'],
+ bubble:['Warpstörblase','Warp disruption bubble'], interdiktor:['Interdiktor','Interdictor'],
+ hic:['Schwerer Interdiktor','Heavy interdictor'], kampfsonde:['Kampfsonden','Combat probes'],
+ forcerecon:['Force Recon','Force recon'], combatrecon:['Combat Recon','Combat recon'],
+ tarnbomber:['Black Ops und Stealth Bomber','Black ops and stealth bombers'],
+ drohne:['Drohnen und Jäger','Drones and fighters'], struktur:['Strukturen','Structures'],
+ stationiert:['Stationierte Objekte','Deployables'], sonde:['Sonden','Probes'],
+ wrack:['Wracks','Wrecks'], himmel:['Himmelskörper und Stationen','Celestials and stations'],
+ sonstiges:['Sonstiges','Other'], unbekannt:['Unbekannte Typen','Unknown types']};
+const dscanName=k=>DSCAN_TEXT[k]?DSCAN_TEXT[k][lang==='en'?1:0]:k;
+function istDscan(t){
+ const z=String(t||'').split('\\n').filter(s=>s.trim());
+ const n=z.filter(s=>/^ *\\d+\\t.*\\t.*\\t/.test(s)).length;
+ return n>0&&n>=4*(z.length-n);
+}
+function dscanStand(){return lsGet('dscanStand',null);}
+function dscanStart(){
+ dscanSprache=null;
+ $('#dscanGo').onclick=()=>dscanNeu($('#dscanIn').value);
+ $('#dscanIn').addEventListener('paste',e=>{
+  // Einfügen ersetzt den alten Scan und wertet sofort aus
+  const t=e.clipboardData&&e.clipboardData.getData('text');
+  if(!t)return;
+  e.preventDefault(); $('#dscanIn').value=t; dscanNeu(t);
+ });
+ $('#dscanWeg').onclick=()=>{
+  dscanLauf++; localStorage.removeItem('dscanStand');
+  dscanErg=null; $('#dscanIn').value=''; $('#dscanStat').textContent=''; dscanZeigen();
+ };
+ const s=dscanStand();
+ if(s&&s.text){$('#dscanIn').value=s.text; dscanFragen(s,false);}
+ else dscanZeigen();
+}
+function dscanNeu(text){
+ if(!String(text||'').trim()){
+  $('#dscanStat').textContent=lang==='en'?'Paste a d-scan first.':'Bitte zuerst einen D-Scan einfügen.';
+  return;
+ }
+ const alt=dscanStand();
+ const jetzt=Date.now()/1000;
+ // Derselbe Text noch einmal: der Vergleich mit dem Scan davor bleibt
+ const s=(alt&&alt.text===text)?alt
+  :{text,ts:jetzt,vorher:alt?alt.text:'',vorherTs:alt?alt.ts:0};
+ if($('#dscanIn'))$('#dscanIn').value=text;
+ dscanFragen(s,true);
+}
+async function dscanFragen(s,merken){
+ const lauf=++dscanLauf;
+ let r=null;
+ try{r=await post({action:'dscan',text:s.text,vorher:s.vorher||''});}catch(e){}
+ if(lauf!==dscanLauf||!$('#dscanStat'))return;
+ if(!r||!r.ok){
+  $('#dscanStat').textContent=r
+   ?(lang==='en'?'This does not look like a d-scan.':'Das sieht nicht nach einem D-Scan aus.')
+   :(lang==='en'?'Canary did not answer.':'Canary hat nicht geantwortet.');
+  return;
+ }
+ $('#dscanStat').textContent='';
+ r.ts=s.ts; r.vorherTs=s.vorherTs; dscanErg=r;
+ if(merken){
+  try{localStorage.setItem('dscanStand',JSON.stringify(s));}
+  catch(e){localStorage.removeItem('dscanStand');}
+ }
+ dscanZeigen();
+}
+function dscanZeile(t){
+ const en=lang==='en';
+ const wo=[];
+ if(t.grid)wo.push((t.grid<t.n?t.grid+' ':'')+(en?'on grid':'auf dem Grid'));
+ if(t.ohne===t.n&&t.n)wo.push(en?'distance unknown':'Entfernung unbekannt');
+ const namen=(t.namen||[]).filter(Boolean).join(', ');
+ return `<div class="dszeile${t.gefahr?' gefahr':''}" title="${esc((t.gruppe?t.gruppe+': ':'')+namen)}">`
+  +`<span class="dstyp">${esc(t.typ||('TypeID '+t.tid))}</span>`
+  +(wo.length?`<span class="dswo${t.grid?' nah':''}">${wo.join(' · ')}</span>`:'')
+  +`<b>${t.n}×</b></div>`;
+}
+function dscanZeigen(){
+ const box=document.getElementById('dscanOut'); if(!box)return;
+ dscanSprache=lang;
+ const r=dscanErg, en=lang==='en';
+ if(!r){box.innerHTML='';return;}
+ const zeit=ts=>ts?new Date(ts*1000).toLocaleTimeString(datSprache()):'?';
+ const kopf=(k,b)=>`<div class="dskopf"><b>${esc(dscanName(k))}</b><span class="sub">${b.n}`
+  +(b.grid?` · ${b.grid} ${en?'on grid':'auf dem Grid'}`:'')+`</span></div>`;
+ let h=`<div class="sub">${en?'Scan of':'Scan von'} ${zeit(r.ts)} · ${r.gesamt} ${en?'entries':'Einträge'}`
+  +` · ${r.schiffzahl} ${en?'ships':'Schiffe'} · ${r.kampfschiffe} ${en?'combat ships':'Kampfschiffe'}`
+  +(r.fremd?` · ${r.fremd} ${en?'lines skipped':'Zeilen übersprungen'}`:'')+`</div>`;
+ if(r.ohne_daten)h+=`<div class="dswarn">${en?'The ship type data is still missing, so nothing can be classified. Canary fetches it on the next start.':'Die Schiffstypen-Daten fehlen noch, deshalb kann nichts eingeordnet werden. Canary lädt sie beim nächsten Start nach.'}</div>`;
+ h+=r.gefahren.length
+  ?`<div class="dsgefahr"><b>⚠ ${en?'Threats':'Gefahren'}</b><div class="dsraster">`
+   +r.gefahren.map(b=>`<div>${kopf(b.k,b)}${b.typen.map(dscanZeile).join('')}</div>`).join('')+`</div></div>`
+  :(r.ohne_daten?'':`<div class="sub dsblock">${en?'No bubbles, interdictors, combat probes, recons, bombers or capitals in this scan. Other combat ships can still be dangerous.':'Keine Blasen, Interdiktoren, Kampfsonden, Recons, Bomber oder Capitals in diesem Scan. Andere Kampfschiffe können trotzdem gefährlich sein.'}</div>`);
+ const v=r.vergleich;
+ if(v){
+  const teil=(titel,cls,liste,sonst)=>`<div>`
+   +`<div class="dskopf"><b class="${cls}">${titel}</b><span class="sub">${liste.reduce((a,t)=>a+t.n,0)}</span></div>`
+   // Entfernung zaehlt beim Vergleich nicht, deshalb ohne Ortsangabe
+   +liste.map(t=>dscanZeile(Object.assign({},t,{grid:0,ohne:0}))).join('')
+   +(sonst?`<div class="sub">${en?'plus':'dazu'} ${sonst} ${en?'drones, wrecks and other objects':'Drohnen, Wracks und andere Objekte'}</div>`:'')
+   +`</div>`;
+  h+=`<div class="dsblock"><div class="sub">${en?'Compared with the scan of':'Vergleich mit dem Scan von'} ${zeit(r.vorherTs)}</div>`
+   +(v.neu.length||v.weg.length||v.neu_sonst||v.weg_sonst
+    ?`<div class="dsraster">${teil(en?'＋ New':'＋ Neu','dsneu',v.neu,v.neu_sonst)}${teil(en?'－ Gone':'－ Weg','dsfort',v.weg,v.weg_sonst)}</div>`
+    :`<div class="sub">${en?'No changes.':'Keine Änderungen.'}</div>`)+`</div>`;
+ }
+ if(r.schiffe.length)h+=`<div class="dsraster dsblock">`
+  +r.schiffe.map(b=>`<div>${kopf(b.k,b)}${b.typen.map(dscanZeile).join('')}</div>`).join('')+`</div>`;
+ h+=r.andere.map(b=>`<details class="dsblock"><summary>${esc(dscanName(b.k))} (${b.n}`
+   +(b.grid?`, ${b.grid} ${en?'on grid':'auf dem Grid'}`:'')+`)</summary>${b.typen.map(dscanZeile).join('')}</details>`).join('');
+ h+=`<div class="sub dsblock">${en?'"On grid" means within':'„Auf dem Grid" heißt bis'} ${r.grid_km.toLocaleString(zahlSprache())} km.</div>`;
+ box.innerHTML=h;
 }
 // ---- Blutspur: Gank-Rudel aus dem oeffentlichen Killmail-Strom ----
 let lastBs=null;
@@ -27165,6 +27551,11 @@ const EN = {
 'In die Zwischenablage kopiert. Einfach an Askend schicken.':'Copied to the clipboard. Just send it to Askend.',
 'Kopieren ging nicht, Text ist markiert: Strg+C drücken.':'Copying failed, the text is selected: press Ctrl+C.',
 'Diagnose konnte nicht erstellt werden':'Could not create the diagnostics',
+// D-Scan
+'📡 D-Scan':'📡 D-Scan','📡 D-Scan auswerten':'📡 Analyse d-scan',
+'Im Richtungsscanner alle Einträge markieren, kopieren und hier einfügen. Die Auswertung läuft nur auf deinem Rechner. Ist der Auto-Scan beim Local-Scan an, übernimmt Canary auch einen kopierten D-Scan.':
+ 'Select all entries in the directional scanner, copy them and paste them here. The analysis runs only on your computer. With auto scan enabled in Local scan, Canary also picks up a copied d-scan.',
+'D-Scan einfügen …':'Paste d-scan …','Auswerten':'Analyse','Verlauf leeren':'Clear history',
 // Intel
 'Im EVE-Local-Fenster in die Mitgliederliste klicken, dann':'Click the member list in the EVE local window, then',
 'Piloten-Namen einfügen …':'Paste pilot names …','Scannen':'Scan',

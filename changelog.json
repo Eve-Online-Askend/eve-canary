@@ -1,5 +1,17 @@
 [
  {
+  "v": "3.5.9",
+  "d": "2026-12-27",
+  "de": [
+   "Neu im Intel-Tab: D-Scan. Scan aus dem Spiel kopieren und einfügen, Canary ordnet die Schiffe nach Klassen und hebt Gefahren hervor.",
+   "Der Vergleich zeigt, was seit dem letzten Scan neu ist und was fehlt. Ausgewertet wird nur auf deinem Rechner."
+  ],
+  "en": [
+   "New in the Intel tab: D-Scan. Copy a scan from the game and paste it, Canary groups the ships by class and highlights threats.",
+   "The comparison shows what is new and what is gone since the last scan. It is all evaluated on your computer."
+  ]
+ },
+ {
   "v": "3.5.8",
   "d": "2026-12-27",
   "de": [
