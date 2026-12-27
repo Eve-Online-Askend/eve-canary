@@ -1,15 +1,15 @@
 {
- "stand": "2026-12-27T13:29:15Z",
+ "stand": "2026-12-27T14:33:52Z",
  "installs": {
   "win": 276,
   "lin": 68
  },
  "downloads": {
-  "total": 3138,
-  "versionen": 330,
+  "total": 3146,
+  "versionen": 331,
   "latest": {
    "v": "3.5.9",
-   "d": 0
+   "d": 7
   },
   "top": [
    {
