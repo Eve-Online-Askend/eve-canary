@@ -1,5 +1,5 @@
 {
- "version": "3.5.7",
+ "version": "3.5.8",
  "files": [
   "eve_dashboard.py",
   "ore_types.json",
@@ -23,9 +23,9 @@
   "install.sh"
  ],
  "repo": "Eve-Online-Askend/eve-canary",
- "tag": "v3.5.7",
+ "tag": "v3.5.8",
  "sha256": {
-  "eve_dashboard.py": "2d4fec74d2164e9f19a176a9ece0d78933f30f858a507bc4e23ecc8ffe045ac5",
+  "eve_dashboard.py": "57395192cca211a3ce50c9eed6d8be58b41aeb78269fb85b24941b51d1e69215",
   "ore_types.json": "a704282cb7e6675d4e8cdaf75c778e66044b557765dbed51a2fc3e1b414aac1e",
   "ore_refine.json": "9b887c7d65387cc53be81dfb02738e7a81545b241a256d9a1156b53c4c9202c4",
   "eve_map.json": "3b5e5e06be865e29961f6b8bc8856de6bee8e79540098f3a7ef995a8d0ea84de",
