@@ -10,10 +10,15 @@ stay on your machine. The dashboard speaks German and English, the homepage
 also French and Russian.*
 
 **Homepage & Details:** https://eve-online-askend.github.io/eve-canary/ ·
-**Discord:** https://discord.gg/tKevTeqG
+**Discord:** https://discord.gg/YZ7HZpX4n9
 
 ## Was es kann
 
+- 🎓 **Anfänger Guide**: Neu in EVE? Canary führt dich Schritt für Schritt
+  durch den ersten Monat. Mit Bildern, Schiffen zum Nachbauen, einem kleinen
+  Wörterbuch und Links zu Kanälen, wo du fragen kannst. Mit EVE Login hakt
+  Canary viele Schritte selbst ab. Im Anfänger Modus siehst du nur den Guide
+  und die Live Anzeige.
 - ⛏ **Mining live**: Erz, m³/h, ISK-Wert je Handelsplatz, Kompression,
   Laderaum-Schätzung, Bonus-Erkennung. Je Charakter, Multiboxing-tauglich,
   mit eigener Karten-Reihenfolge und einstellbarer Kartenbreite.

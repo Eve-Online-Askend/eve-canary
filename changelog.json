@@ -1,5 +1,23 @@
 [
  {
+  "v": "3.6.0",
+  "d": "2027-01-01",
+  "de": [
+   "Neu: der Anfänger Guide. Er führt neue Spieler Schritt für Schritt durch den ersten Monat, mit Bildern, Schiffen, Wörtern und Links zu Kanälen.",
+   "Mit EVE Login hakt Canary viele Schritte selbst ab.",
+   "Einmal fragt Canary, wie du es nutzen möchtest: regulär oder im Anfänger Modus. Das kannst du in den Optionen ändern.",
+   "Wallet Buddy: Canary liest mehr von deinen Markteinträgen auf einmal und lässt Käufe und Orders der Corporation weg.",
+   "Frisch installiert findet Canary den Log Ordner jetzt ohne Neustart."
+  ],
+  "en": [
+   "New: the beginner guide. It leads new players step by step through the first month, with pictures, ships, words and links to channels.",
+   "With the EVE login Canary ticks off many steps by itself.",
+   "Canary asks once how you want to use it: regular or beginner mode. You can change this in the options.",
+   "Wallet Buddy: Canary reads more of your market transactions at once and leaves out purchases and orders of the corporation.",
+   "On a fresh install Canary now finds the log folder without a restart."
+  ]
+ },
+ {
   "v": "3.5.9",
   "d": "2026-12-27",
   "de": [

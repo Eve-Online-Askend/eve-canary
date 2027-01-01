@@ -83,7 +83,7 @@ Desktop- und Startmenue-Verknuepfung "EVE Canary" und die Datei
    - Beim Installieren unbedingt **"Add Python to PATH"** anhaken!
    - Keine weiteren Pakete nötig, das Dashboard nutzt nur die Standardbibliothek.
 3. Im EVE-Client muss das **Spielprotokoll** aktiviert sein (ist Standard):
-   Esc-Menü → Einstellungen → dort „Spielprotokoll speichern" / „Log game to file"
+   Esc-Menü → Einstellungen → dort „Spielprotokoll speichern" / „Capture Gamelog"
    aktivieren. Für die System-Anzeige zusätzlich „Chat protokollieren".
 
 ## Installation

@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "3.5.9"
+VERSION = "3.6.0"
 
 # Das Canary-Logo als eingebettetes Bild. Bewusst in der Datei und nicht
 # als Extra-Datei: Canary ist EIN Python-Skript, und der Ladebildschirm
@@ -49,7 +49,7 @@ UPDATE_FILES = ["eve_dashboard.py", "ore_types.json", "ore_refine.json",
                 "mining_tools.json", "mission_sigs.json", "mission_items.json",
                 "mission_fingerprints.json", "market_types.json",
                 "gank_groups.json", "skill_plan.json",
-                "refine_items.json", "dscan_types.json",
+                "refine_items.json", "dscan_types.json", "guide_start.json",
                 "install.ps1", "uninstall.ps1", "install.sh",
                 "README_INSTALL.md"]
 # BEWUSST NICHT dabei: start_dashboard.bat und start_dashboard.sh. Genau die
@@ -2007,6 +2007,10 @@ def load_config():
     cfg = {"port": PORT_DEFAULT, "region": "10000002", "log_dir": None,
            "mode": "all", "install_ts": time.time(),
            "goal": None, "watchlist": [], "idle_warn": 240, "heavy_water": {},
+           # Tab "Anfaenger", siehe guide_einstellungen().
+           "guide": {},
+           # Startwahl: "" = noch nicht gefragt, "regulaer" oder "anfaenger".
+           "modus": "",
            "eigenbeschuss_warnen": False,
            "char_versteckt": [],
            # Karenzzeit fuer die Modul-Warnung, in Sekunden. 0 = sofort.
@@ -3711,6 +3715,8 @@ DATEN_PRUEFUNG = {
     "dscan_types.json": lambda d: isinstance(d, dict)
     and len(d.get("gruppen") or {}) > 50
     and sum(map(len, (d.get("typen") or {}).values())) > 500,
+    # Wie dscan_types.json: alte Updater kennen die Datei nicht.
+    "guide_start.json": lambda d: isinstance(d, dict) and bool(d.get("phasen")),
 }
 DATEN_STATUS = {"geprueft": False, "repariert": [], "offen": []}
 
@@ -5171,9 +5177,21 @@ class Ingest(threading.Thread):
     def log_dir(self):
         return Path(CONFIG["log_dir"]) if CONFIG["log_dir"] else None
 
+    def ordner_suchen(self):
+        """Frisch installiert, EVE hat noch nie ein Log geschrieben: dann blieb
+        der Ordner bis zum Neustart leer. Deshalb weiter danach sehen."""
+        if CONFIG["log_dir"] or time.time() < getattr(self, "ordner_next", 0):
+            return
+        self.ordner_next = time.time() + 30
+        d = find_log_dir()
+        if d:
+            CONFIG["log_dir"] = str(d)
+            save_config()
+
     def run(self):
         while True:
             try:
+                self.ordner_suchen()
                 self.tick()
                 self.check_idle()
                 self.hw_tick()
@@ -7138,6 +7156,7 @@ def _canary_cid():
 
 
 CANARY_CID = _canary_cid()
+TX_SEITEN = 20      # Obergrenze beim Zurueckblaettern der Transaktionen
 HW_TYPE_ID = 16272  # Heavy Water
 # Wallet-Journal-Typen fuer die Missions-Statistik
 JOURNAL_TYPES = {"agent_mission_reward", "agent_mission_time_bonus_reward",
@@ -7503,6 +7522,7 @@ class Esi(threading.Thread):
     def __init__(self):
         super().__init__()
         self.pending = {}     # state -> (code_verifier, Startzeit) laufender Logins
+        self.wecken = threading.Event()   # naechsten Abgleich sofort anstossen
         self.status = {}      # char -> Klartext-Status fuer die Optionen-Seite
         self.type_cache = {}  # type_id -> Name (Schiffstypen, öffentlicher Endpunkt)
         self.type_miss = {}   # type_id -> ts des letzten Fehlschlags (Negativ-Cache)
@@ -7600,6 +7620,7 @@ class Esi(threading.Thread):
                 self.cfg()["chars"] = neu
             save_config()
             self.status[name] = "verbunden"
+            self.wecken.set()
             return None
         except Exception as e:
             return f"Token-Tausch fehlgeschlagen: {e}"
@@ -7970,7 +7991,11 @@ class Esi(threading.Thread):
         # Text-Schluessel kennt.
         c["hold_skills"] = {str(sk): int(lvl.get(sk, 0))
                             for sk in ERZLADERAUM_SKILLS}
-        c["skills_next"] = time.time() + 6 * 3600
+        omega_skills_merken(name, data)
+        # Beim Charakter des Anfaenger Guides aendern sich die Skills laufend,
+        # sechs Stunden waeren zu alt.
+        neuling = guide_einstellungen(CONFIG.get("guide"))["char"] == name
+        c["skills_next"] = time.time() + (15 * 60 if neuling else 6 * 3600)
 
     def sync_mining(self, name, c):
         """Mining Ledger aus ESI (Scope esi-industry): serverseitig geförderte
@@ -8800,16 +8825,46 @@ class Esi(threading.Thread):
         esi-wallet.read_character_wallet.v1 wie das Journal. ESI liefert die
         letzten ~1000 Ausfuehrungen, die lokale Historie waechst darueber
         hinaus, weil jede Zeile eine feste transaction_id hat."""
-        data, _ = self._get(c, f"/characters/{c['char_id']}/wallet/transactions/")
-        with DB_LOCK:
-            for t in data:
-                ts = datetime.fromisoformat(
-                    t["date"].replace("Z", "+00:00")).timestamp()
-                DB.execute("INSERT OR IGNORE INTO trades VALUES(?,?,?,?,?,?,?,?)",
-                           (t["transaction_id"], name, ts, t["type_id"],
-                            t["quantity"], t["unit_price"],
-                            1 if t["is_buy"] else 0, t.get("location_id") or 0))
-            DB.commit()
+        pfad = f"/characters/{c['char_id']}/wallet/transactions/"
+        # Zurueckblaettern (from_id), bis eine schon bekannte Nummer kommt. Die
+        # Marke wandert erst nach einem vollstaendigen Durchlauf weiter: bricht
+        # ESI mittendrin ab, wird die Luecke beim naechsten Mal nachgeholt.
+        marke = "tx_bis:" + name
+        bis = meta_get(marke)
+        if bis is None:
+            with DB_LOCK:
+                bis = DB.execute("SELECT MAX(tx_id) FROM trades WHERE char=?",
+                                 (name,)).fetchone()[0] or 0
+            meta_set(marke, bis)
+        bis = int(bis)
+        alle, fertig = [], False
+        try:
+            seite, _ = self._get(c, pfad)
+            alle += seite
+            for _n in range(TX_SEITEN - 1):
+                if not seite:
+                    break
+                unten = min(t["transaction_id"] for t in seite)
+                if unten <= bis:
+                    break
+                seite, _ = self._get(c, pfad, {"from_id": unten})
+                seite = [t for t in seite if t["transaction_id"] < unten]
+                alle += seite
+            fertig = True
+        finally:
+            with DB_LOCK:
+                for t in alle:
+                    if t.get("is_personal") is False:
+                        continue           # Kaeufe fuer die Corp-Kasse
+                    ts = datetime.fromisoformat(
+                        t["date"].replace("Z", "+00:00")).timestamp()
+                    DB.execute("INSERT OR IGNORE INTO trades VALUES(?,?,?,?,?,?,?,?)",
+                               (t["transaction_id"], name, ts, t["type_id"],
+                                t["quantity"], t["unit_price"],
+                                1 if t["is_buy"] else 0, t.get("location_id") or 0))
+                DB.commit()
+            if fertig and alle:
+                meta_set(marke, max(bis, max(t["transaction_id"] for t in alle)))
         # Offene Orders sind optional: sie haengen an einem ZUSAETZLICHEN Scope.
         # Fehlt er (Char noch nicht neu verbunden), bleibt der Rest nutzbar.
         try:
@@ -8818,7 +8873,8 @@ class Esi(threading.Thread):
                             "price": o["price"], "rest": o.get("volume_remain") or 0,
                             "total": o.get("volume_total") or 0,
                             "loc_id": o.get("location_id") or 0,
-                            "issued": o.get("issued")} for o in orders]
+                            "issued": o.get("issued")}
+                           for o in orders if not o.get("is_corporation")]
             c["orders_scope"] = True
         except Exception:
             c.pop("orders", None)
@@ -8972,7 +9028,12 @@ class Esi(threading.Thread):
                 self.poll()
             except Exception as e:
                 log_error("CN-ESI-01", "Esi.poll", e)
-            time.sleep(120)
+            try:
+                guide_tick()
+            except Exception as e:
+                log_error("CN-SRV-01", "guide_tick", e)
+            self.wecken.wait(120)
+            self.wecken.clear()
 
 
 # ---------------------------------------------------------------- Bedrohungs-Ampel (öffentliche APIs)
@@ -13840,6 +13901,8 @@ def query_analyse():
 
 def state_info():
     return {"region": CONFIG["region"], "regions": REGIONS, "mode": CONFIG["mode"],
+            "modus": CONFIG.get("modus", ""),
+            "guide_da": bool(guide_inhalt().get("phasen")),
             # Lokaler Demo-Schalter: blendet den "Simulation"-Play-Button im
             # Missionen-Tab ein. Steht nur in der lokalen config.json (wird nie
             # mit ausgeliefert), fuer Nutzer ohne das Flag existiert der Button nicht.
@@ -16297,6 +16360,367 @@ def abyss_filament_preise(schluessel):
     return out
 
 
+# ---- Anfaenger Guide. Eigener Bereich: eigene Inhaltsdatei guide_start.json,
+# eigener fest gewaehlter Charakter, eigene Haken. Canary hakt ab, was es in Logs, Wallet, Skills und Karte sieht.
+GUIDE_DATEI = APP_DIR / "guide_start.json"
+GUIDE_LOCK = threading.RLock()
+_GUIDE_REGION = {}
+_GUIDE = {"marke": None, "daten": {}}
+GUIDE_PRUEFARTEN = ("manuell", "logs", "log", "wallet", "skills", "wahl",
+                    "erfolg", "verkauf", "ausserhalb", "systeme", "spielercorp")
+GUIDE_WAHL = {"bergbau": "ore", "erkundung": "hack", "kampf": "bounty"}
+# Darunter liegen die NPC Corporations, ab hier beginnen die Spieler Corps.
+GUIDE_SPIELERCORP_AB = 98000000
+
+
+def omega_skills_merken(name, data):
+    """Skillstand aus sync_skills ablegen, je Skill (aktiv, trainiert). Darf den
+    Skill-Abgleich nie scheitern lassen."""
+    try:
+        skills, punkte = {}, {}
+        for s in data.get("skills") or []:
+            trainiert = int(s.get("trained_skill_level") or 0)
+            if s.get("skillpoints_in_skill") is not None:
+                punkte[str(int(s["skill_id"]))] = int(s["skillpoints_in_skill"])
+            skills[str(int(s["skill_id"]))] = [
+                int(s.get("active_skill_level", trainiert) or 0), trainiert]
+        if data.get("total_sp") is None and not skills:
+            return
+        meta_set("omega_skills:" + name, json.dumps(
+            {"ts": int(time.time()), "sp": int(data.get("total_sp") or 0),
+             "frei": int(data.get("unallocated_sp") or 0), "skills": skills,
+             "punkte": punkte}))
+    except Exception as e:
+        log_error("CN-DB-01", "omega_skills_merken", e)
+
+
+def omega_skills(name):
+    try:
+        d = json.loads(meta_get("omega_skills:" + name) or "null")
+        return d if isinstance(d, dict) and isinstance(d.get("skills"), dict) else None
+    except Exception:
+        return None
+
+
+def guide_einstellungen(roh):
+    r = roh if isinstance(roh, dict) else {}
+    d = lambda k: r.get(k) if isinstance(r.get(k), dict) else {}
+    return {"char": str(r.get("char") or "")[:80],
+            "wahl": r.get("wahl") if r.get("wahl") in GUIDE_WAHL else "",
+            "hand": {str(k)[:60]: True for k, v in d("hand").items() if v is True},
+            "weiter": {str(k)[:60]: True for k, v in d("weiter").items() if v is True}}
+
+
+def guide_pruefen(roh):
+    """Nur das erwartete Format durchlassen. Unbrauchbare Eintraege fallen weg."""
+    if not isinstance(roh, dict):
+        return {}
+    liste = lambda v: v if isinstance(v, list) else []
+
+    def paar(v):
+        if not isinstance(v, dict):
+            return None
+        de, en = (v.get(k) if isinstance(v.get(k), str) else "" for k in ("de", "en"))
+        return {"de": de or en, "en": en or de} if de or en else None
+
+    def zeilen(v):
+        v = v if isinstance(v, dict) else {}
+        de, en = ([x for x in liste(v.get(k)) if isinstance(x, str) and x]
+                  for k in ("de", "en"))
+        return {"de": de or en, "en": en or de}
+
+    def texte(v):
+        return [x for x in liste(v) if isinstance(x, str) and x][:20]
+
+    phasen, gesehen = [], set()
+    for p in liste(roh.get("phasen")):
+        if not (isinstance(p, dict) and isinstance(p.get("id"), str) and paar(p.get("titel"))):
+            continue
+        schritte = []
+        for a in liste(p.get("schritte")):
+            if not (isinstance(a, dict) and isinstance(a.get("id"), str) and a["id"]
+                    and a["id"] not in gesehen and paar(a.get("titel"))):
+                continue
+            gesehen.add(a["id"])
+            pr = a.get("pruefung") if isinstance(a.get("pruefung"), dict) else {}
+            az = a.get("anzeichen") if isinstance(a.get("anzeichen"), dict) else {}
+            q = a.get("quelle")
+            schritte.append({
+                "id": a["id"][:60], "titel": paar(a["titel"]), "warum": paar(a.get("warum")),
+                "wie": zeilen(a.get("wie")), "freiwillig": a.get("freiwillig") is True,
+                "quelle": q if isinstance(q, str) and q.startswith("https://") else "",
+                "pruefung": pr if pr.get("art") in GUIDE_PRUEFARTEN else {"art": "manuell"},
+                "anzeichen": {"log": texte(az.get("log")), "wallet": texte(az.get("wallet"))}})
+        if schritte:
+            phasen.append({"id": p["id"][:60], "titel": paar(p["titel"]),
+                           "ziel": paar(p.get("ziel")), "schritte": schritte})
+    karten = []
+    for k in liste(roh.get("karten")):
+        if not (isinstance(k, dict) and isinstance(k.get("id"), str) and paar(k.get("titel"))):
+            continue
+        q = k.get("quelle")
+        karten.append({"id": k["id"][:60], "bereich": str(k.get("bereich") or "")[:30],
+                       "titel": paar(k["titel"]), "punkte": zeilen(k.get("punkte")),
+                       "quelle": q if isinstance(q, str) and q.startswith("https://") else ""})
+    fittings = []
+    for f in liste(roh.get("fittings")):
+        if not (isinstance(f, dict) and all(isinstance(f.get(x), str) for x in
+                                             ("id", "aktivitaet", "schiff", "eft"))):
+            continue
+        fittings.append({
+            "id": f["id"][:60], "aktivitaet": f["aktivitaet"], "schiff": f["schiff"][:60],
+            "volk": str(f.get("volk") or "")[:30], "eft": f["eft"][:4000],
+            "info": paar({"de": f.get("info_de"), "en": f.get("info_en")}),
+            "schiff_id": f["schiff_id"] if isinstance(f.get("schiff_id"), int) else 0,
+            "teile": {str(n)[:80]: t for n, t in (f.get("teile") or {}).items() if isinstance(t, int)}
+                     if isinstance(f.get("teile"), dict) else {},
+            "preis": f.get("preis_isk") if isinstance(f.get("preis_isk"), (int, float)) else None,
+            "skills": [{"name": str(x.get("name"))[:60], "typeID": x["typeID"], "stufe": x["stufe"]}
+                       for x in liste(f.get("skills")) if isinstance(x, dict)
+                       and isinstance(x.get("typeID"), int) and isinstance(x.get("stufe"), int)]})
+    kanaele = []
+    for g in liste(roh.get("kanaele")):
+        if not (isinstance(g, dict) and isinstance(g.get("id"), str)):
+            continue
+        eintraege = []
+        for e in liste(g.get("eintraege")):
+            if not (isinstance(e, dict) and isinstance(e.get("name"), str)):
+                continue
+            url = e.get("url")
+            eintraege.append({
+                "name": e["name"][:80], "sprache": str(e.get("sprache") or "")[:5],
+                "url": url if isinstance(url, str) and url.startswith("https://") else "",
+                "info": paar({"de": e.get("info_de"), "en": e.get("info_en")}),
+                "stand": str(e.get("stand") or "")[:20]})
+        kanaele.append({"id": g["id"][:20], "eintraege": eintraege})
+    return {
+        "karten": karten, "fittings": fittings, "kanaele": kanaele,
+        "stand": str(roh.get("stand") or "")[:20],
+        "phasen": phasen,
+        "regeln": [paar(x) for x in liste(roh.get("regeln")) if paar(x)],
+        "woerter": [{"wort": x["wort"], "de": x.get("de"), "en": x.get("en") or x.get("de")}
+                    for x in liste(roh.get("woerter")) if isinstance(x, dict)
+                    and isinstance(x.get("wort"), str) and isinstance(x.get("de"), str)]}
+
+
+def guide_inhalt():
+    try:
+        st = os.stat(GUIDE_DATEI)
+        marke = (str(GUIDE_DATEI), st.st_mtime_ns, st.st_size)
+    except OSError:
+        return {}
+    if marke != _GUIDE["marke"]:
+        try:
+            if st.st_size > 2000000:
+                raise ValueError("Datei zu gross")
+            daten = guide_pruefen(json.loads(GUIDE_DATEI.read_text(encoding="utf-8-sig")))
+        except Exception as e:
+            log_error("CN-CFG-02", "guide_start.json", e)
+            daten = {}
+        _GUIDE.update(marke=marke, daten=daten)
+    return _GUIDE["daten"]
+
+
+def guide_chars():
+    return (CONFIG.get("esi") or {}).get("chars") or {}
+
+
+GUIDE_ZENTREN = ("Jita", "Amarr", "Dodixie", "Rens", "Hek")
+_GUIDE_KARTE = {}
+
+
+def guide_handelskarte():
+    """Kuerzeste Highsec-Wege von Jita zu den anderen Handelsplaetzen, einmal berechnet."""
+    if not _GUIDE_KARTE:
+        syst = (load_json("eve_map.json", None) or {}).get("systems") or {}
+        nach_name = {v[0]: k for k, v in syst.items() if v[0] in GUIDE_ZENTREN}
+        zentren, routen = [], []
+        start = nach_name.get("Jita")
+        if start:
+            # Breitensuche nur durch Highsec (Status ab 0,45).
+            vorher, reihe = {start: None}, collections.deque([start])
+            while reihe:
+                a = reihe.popleft()
+                for b in syst[a][5]:
+                    b = str(b)
+                    if b not in vorher and b in syst and syst[b][1] >= 0.45:
+                        vorher[b] = a
+                        reihe.append(b)
+            xy = lambda k: [syst[k][2], -syst[k][3]]
+            for name in GUIDE_ZENTREN:
+                k = nach_name.get(name)
+                if not k:
+                    continue
+                zentren.append({"name": name, "xy": xy(k)})
+                if name != "Jita" and k in vorher:
+                    weg = []
+                    while k is not None:
+                        weg.append(xy(k))
+                        k = vorher[k]
+                    routen.append({"nach": name, "spruenge": len(weg) - 1, "weg": weg[::-1]})
+        _GUIDE_KARTE.update(zentren=zentren, routen=routen)
+    return _GUIDE_KARTE
+
+
+def guide_regionen():
+    """System -> Region, einmal aus der Karte gelesen."""
+    if not _GUIDE_REGION:
+        karte = load_json("eve_map.json", None) or {}
+        _GUIDE_REGION.update({v[0]: v[4] for v in (karte.get("systems") or {}).values()
+                              if isinstance(v, list) and len(v) > 4})
+    return _GUIDE_REGION
+
+
+def guide_signale(name):
+    """Was Canary ueber diesen Charakter selbst weiss."""
+    with DB_LOCK:
+        logs = DB.execute("SELECT 1 FROM files WHERE char_name=? LIMIT 1", (name,)).fetchone()
+        arten = {r[0] for r in DB.execute(
+            "SELECT DISTINCT kind FROM daily WHERE char_name=? AND value>0", (name,))}
+        wallet = {r[0] for r in DB.execute(
+            "SELECT DISTINCT ref_type FROM wbook WHERE char=?", (name,))}
+        verkauft = DB.execute("SELECT 1 FROM trades WHERE char=? AND is_buy=0 LIMIT 1",
+                              (name,)).fetchone()
+        besucht = [r[0] for r in DB.execute("SELECT system FROM besuche WHERE char=?", (name,))]
+    region = guide_regionen()
+    skills = (omega_skills(name) or {}).get("skills") or {}
+    return {"logs": bool(logs), "arten": arten, "wallet": wallet, "verkauft": bool(verkauft),
+            "besucht": len(besucht), "regionen": {region[s] for s in besucht if s in region},
+            "skills": skills, "corp": (guide_chars().get(name) or {}).get("corp_id")}
+
+
+def guide_erkannt(pr, sig, wahl):
+    """Gilt der Schritt nach den Daten als erledigt?"""
+    art = pr.get("art")
+    if art == "logs":
+        return sig["logs"]
+    if art == "log":
+        return bool(sig["arten"] & set(pr.get("kinds") or []))
+    if art == "wallet":
+        return bool(sig["wallet"] & set(pr.get("ref_types") or []))
+    if art == "skills":
+        ids, stufe = pr.get("ids") or [], pr.get("stufe") or 1
+        return bool(ids) and all((sig["skills"].get(str(i)) or [0])[0] >= stufe for i in ids)
+    if art == "wahl":
+        return bool(wahl)
+    if art == "verkauf":
+        return sig["verkauft"]
+    if art == "ausserhalb":
+        return bool(sig["regionen"] - {pr.get("region")})
+    if art == "systeme":
+        return sig["besucht"] >= (pr.get("mind") or 1)
+    if art == "spielercorp":
+        return (sig["corp"] or 0) >= GUIDE_SPIELERCORP_AB
+    return False
+
+
+def query_guide(jetzt=None):
+    with GUIDE_LOCK:
+        return _query_guide(jetzt)
+
+
+def _query_guide(jetzt=None):
+    e = guide_einstellungen(CONFIG.get("guide"))
+    inhalt = guide_inhalt()
+    name = e["char"]
+    aus = {"da": bool(inhalt.get("phasen")), "char": name, "wahl": e["wahl"],
+           "chars": sorted(guide_chars(), key=str.lower), "inhalt": inhalt,
+           "verbunden": name in guide_chars(), "stand": {}, "uebersprungen": e["weiter"],
+           "naechster": None, "fertig": 0, "gesamt": 0, "skills": None, "karte": guide_handelskarte()}
+    if not name or not aus["da"]:
+        return aus
+    sig = guide_signale(name)
+    # Aktive Stufe je Skill, fuer den Abgleich mit den Fittings.
+    if sig["skills"]:
+        aus["skills"] = {k: v[0] for k, v in sig["skills"].items()}
+    # Was einmal erkannt wurde, bleibt stehen (z.B. Corp wieder verlassen).
+    try:
+        fest = json.loads(meta_get("guide_fp:" + name) or "{}")
+        assert isinstance(fest, dict)
+    except Exception:
+        fest = {}
+    neu = dict(fest)
+    heute = datetime.fromtimestamp(jetzt or time.time()).strftime("%Y-%m-%d")
+    freiwillig = None
+    for p in inhalt["phasen"]:
+        for a in p["schritte"]:
+            k = a["id"]
+            aus["gesamt"] += 1
+            if a["pruefung"]["art"] != "wahl" and guide_erkannt(a["pruefung"], sig, e["wahl"]):
+                neu.setdefault(k, heute)
+            if a["pruefung"]["art"] == "wahl" and e["wahl"]:
+                stand = {"fertig": "auto"}
+            elif k in neu:
+                stand = {"fertig": "auto", "datum": neu[k]}
+            elif e["hand"].get(k):
+                stand = {"fertig": "hand"}
+            else:
+                stand = {"fertig": ""}
+                az = a["anzeichen"]
+                log = set(az["log"])
+                if a["pruefung"]["art"] == "erfolg" and e["wahl"]:
+                    log.add(GUIDE_WAHL[e["wahl"]])
+                if sig["arten"] & log or sig["wallet"] & set(az["wallet"]):
+                    stand["anzeichen"] = True
+            aus["stand"][k] = stand
+            if stand["fertig"]:
+                aus["fertig"] += 1
+            elif p["id"] not in e["weiter"]:
+                if not a["freiwillig"] and aus["naechster"] is None:
+                    aus["naechster"] = k
+                elif a["freiwillig"] and freiwillig is None:
+                    freiwillig = k
+    aus["naechster"] = aus["naechster"] or freiwillig
+    if neu != fest:
+        meta_set("guide_fp:" + name, json.dumps(neu))
+    return aus
+
+
+def guide_aktion(body):
+    with GUIDE_LOCK:
+        return _guide_aktion(body)
+
+
+def _guide_aktion(body):
+    """Aenderungen aus dem Tab. Der Charakter wird einmal fest gewaehlt, wechseln
+    geht nur ueber "neu starten", dabei fallen alle Haken weg."""
+    e = guide_einstellungen(CONFIG.get("guide"))
+    was = body.get("was")
+    if was == "char":
+        if e["char"] or body.get("char") not in guide_chars():
+            return False
+        e["char"] = body["char"]
+        CONFIG["guide"] = e   # vor dem Wecken, sonst gilt er noch nicht als Neuling
+        guide_chars()[e["char"]]["skills_next"] = 0
+        esi.wecken.set()
+    elif was == "wahl" and body.get("wahl") in GUIDE_WAHL:
+        if e["wahl"] != body["wahl"]:
+            e["hand"].pop("erfolg", None)   # gilt je Taetigkeit
+        e["wahl"] = body["wahl"]
+    elif was in ("hand", "weiter") and isinstance(body.get("id"), str):
+        if body.get("an") is True:
+            e[was][body["id"][:60]] = True
+        else:
+            e[was].pop(body["id"][:60], None)
+    elif was == "neu" and body.get("sicher") is True:
+        with DB_LOCK:
+            DB.execute("DELETE FROM meta WHERE key=?", ("guide_fp:" + e["char"],))
+            DB.commit()
+        e = guide_einstellungen({})
+    else:
+        return False
+    CONFIG["guide"] = e
+    return True
+
+
+def guide_tick():
+    """Die Corporation des Guide Charakters gelegentlich nachsehen."""
+    name = guide_einstellungen(CONFIG.get("guide"))["char"]
+    c = guide_chars().get(name)
+    if c and c.get("char_id"):
+        esi.corp_id(c)
+
+
 def query_pve_bilanz(chars=None, tage=30):
     """Was das Kaempfen eingebracht hat, je Charakter.
 
@@ -17348,6 +17772,8 @@ class Handler(BaseHTTPRequestHandler):
                 data["timeline"] = query_timelines()
             elif view == "profil":
                 data["profiles"] = query_profiles()
+            elif view == "guide":
+                data["guide"] = query_guide()
             elif view in ("rechner", "beute"):
                 pass  # beide holen ihre Daten per POST, sonst liefe hier
                       # unnoetig die grosse Gesamt-Abfrage mit
@@ -17728,6 +18154,10 @@ class Handler(BaseHTTPRequestHandler):
             packintel._resolve_names()
             self._send(json.dumps({"ok": True, "ingested": n}))
             return
+        elif action == "modus":
+            if body.get("modus") not in ("regulaer", "anfaenger"):
+                return self._deny()
+            CONFIG["modus"] = body["modus"]
         elif action == "count_me":
             CONFIG["count_me"] = bool(body.get("on"))
         elif action == "auto_update":
@@ -18225,6 +18655,9 @@ class Handler(BaseHTTPRequestHandler):
             isk = body.get("isk")
             CONFIG["goal"] = ({"isk": int(isk), "deadline": str(body.get("deadline") or "")}
                               if isk else None)
+        elif action == "guide":
+            if not guide_aktion(body):
+                return self._deny()
         elif action == "backup":
             name = do_backup()
             self._send(json.dumps({"ok": True, "file": name}))
@@ -18678,6 +19111,319 @@ tr.lvl-red td{background:rgba(232,86,79,.10)}
 tr.lvl-yellow td{background:rgba(228,179,76,.07)}
 #intelTbl a{color:inherit}
 #grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:14px;align-items:start}
+html[data-modus=anfaenger] nav span[data-v]:not([data-v=guide]):not([data-v=live]){display:none}
+html[data-guide=fehlt] nav span[data-v=guide]{display:none}
+#gdRoot, html.gdSeite{
+ --g-bg:#f5f6fb; --g-surface:#ffffff; --g-soft:#eef1fa; --g-ink:#18213a; --g-ink2:#4a546e;
+ --g-line:#dde2ef; --g-edge:#79839f; --g-primary:#3346c4; --g-primary-hover:#25359f; --g-on-primary:#ffffff;
+ --g-primary-soft:#e8ebfd; --g-ok:#146c43; --g-ok-soft:#e2f3e9; --g-warn:#855400; --g-warn-soft:#fff2d3;
+ --g-danger:#b3261e; --g-danger-soft:#fdeceb; --g-shadow:0 1px 2px rgba(24,33,58,.06),0 8px 24px rgba(24,33,58,.07);
+ --g-hero:linear-gradient(135deg,#e8ebfd 0%,#f3ecfb 55%,#fdf0e6 100%);
+ color-scheme:light;
+}
+html[data-theme=dark] #gdRoot, html.gdSeite[data-theme=dark]{
+ --g-bg:#10131f; --g-surface:#191e2f; --g-soft:#222944; --g-ink:#eef0fa; --g-ink2:#b6bed8;
+ --g-line:#303858; --g-edge:#737da3; --g-primary:#aab6ff; --g-primary-hover:#c4ccff; --g-on-primary:#10142e;
+ --g-primary-soft:#272e57; --g-ok:#75d9a5; --g-ok-soft:#17372b; --g-warn:#f2c461; --g-warn-soft:#3a2f14;
+ --g-danger:#ffa39b; --g-danger-soft:#42201f; --g-shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.28);
+ --g-hero:linear-gradient(135deg,#232a52 0%,#2a2446 55%,#36262c 100%);
+ color-scheme:dark;
+}
+#gdRoot, html.gdSeite:not(#_){
+ --bg:var(--g-bg); --card:var(--g-surface); --inset:var(--g-soft); --line:var(--g-line); --txt:var(--g-ink);
+ --dim:var(--g-ink2); --white:var(--g-ink); --cyan:var(--g-primary); --green:var(--g-ok); --gold:var(--g-warn); --red:var(--g-danger);
+}
+html.gdSeite body{background:var(--g-bg);color:var(--g-ink)}
+:where(#gdRoot) *{margin:0;padding:0;box-sizing:border-box}
+#gdRoot{display:block;width:100%;max-width:1040px;margin:0 auto;color:var(--g-ink);font:17px/1.6 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-variant-numeric:normal;text-align:left;overflow-wrap:break-word;-webkit-text-size-adjust:100%;min-width:0}
+#gdRoot *{font-family:inherit;min-width:0}
+#gdRoot pre, #gdRoot pre *{font-family:ui-monospace,Consolas,monospace}
+#gdRoot [hidden]{display:none !important}
+#gdRoot img, #gdRoot svg{max-width:100%}
+#gdRoot a{color:var(--g-primary);text-underline-offset:3px}
+#gdRoot :focus-visible{outline:3px solid var(--g-primary);outline-offset:3px}
+#gdRoot h1.g-h1{font-size:34px;line-height:1.18;font-weight:750;letter-spacing:-.01em;color:var(--g-ink)}
+#gdRoot h2.g-h2{font-size:25px;line-height:1.25;font-weight:700;color:var(--g-ink)}
+#gdRoot h3.g-h3{font-size:19px;line-height:1.35;font-weight:700;color:var(--g-ink)}
+#gdRoot .g-lead{font-size:19px;line-height:1.55;color:var(--g-ink2);max-width:60ch}
+#gdRoot .g-muted{color:var(--g-ink2);font-size:15px}
+#gdRoot .g-eyebrow{font-size:14px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--g-primary)}
+#gdRoot .g-section{margin-top:56px}
+#gdRoot .g-head{margin-bottom:20px}
+#gdRoot .g-box{background:var(--g-surface);border:1px solid var(--g-line);border-radius:18px;padding:24px;box-shadow:var(--g-shadow)}
+#gdRoot .g-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:24px}
+#gdRoot .g-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;max-width:100%;padding:10px 22px;border:1.5px solid var(--g-edge);border-radius:12px;background:var(--g-surface);color:var(--g-ink);font-size:16px;font-weight:650;line-height:1.3;cursor:pointer;text-decoration:none;text-align:center}
+#gdRoot .g-btn:hover{border-color:var(--g-primary);background:var(--g-primary-soft)}
+#gdRoot .g-btn.is-primary{background:var(--g-primary);border-color:var(--g-primary);color:var(--g-on-primary)}
+#gdRoot .g-btn.is-primary:hover{background:var(--g-primary-hover);border-color:var(--g-primary-hover)}
+#gdRoot .g-btn.is-quiet{border-color:transparent;background:transparent;color:var(--g-primary);text-decoration:underline}
+#gdRoot .g-badge{display:inline-block;padding:2px 12px;border-radius:99px;font-size:14px;font-weight:650;line-height:1.7;background:var(--g-soft);color:var(--g-ink2)}
+#gdRoot .g-badge.is-ok{background:var(--g-ok-soft);color:var(--g-ok)}
+#gdRoot .g-badge.is-warn{background:var(--g-warn-soft);color:var(--g-warn)}
+#gdRoot .g-badge.is-primary{background:var(--g-primary-soft);color:var(--g-primary)}
+#gdRoot .g-note{display:flex;gap:14px;align-items:flex-start;padding:16px 20px;border-radius:14px;background:var(--g-primary-soft);margin-top:20px}
+#gdRoot .g-note.is-warn{background:var(--g-warn-soft)}
+#gdRoot .g-note svg{width:26px;height:26px;flex:none;margin-top:1px}
+#gdRoot .g-hero{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:32px;padding:40px;border-radius:26px;background:var(--g-hero);border:1px solid var(--g-line)}
+#gdRoot .g-hero .g-h1{margin:8px 0 12px}
+#gdRoot .g-hero .g-lead{color:var(--g-ink)}
+#gdRoot .g-hero-side{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center}
+#gdRoot .g-art{width:100%;max-width:280px;height:auto}
+#gdRoot .g-progress{width:100%;max-width:280px}
+#gdRoot .g-bar{height:12px;border-radius:99px;background:var(--g-surface);border:1px solid var(--g-edge);overflow:hidden}
+#gdRoot .g-bar>span{display:block;height:100%;background:var(--g-ok);border-radius:99px}
+#gdRoot ol.g-how{list-style:none;counter-reset:g;display:grid;gap:12px;margin-top:20px}
+#gdRoot ol.g-how>li{counter-increment:g;display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;align-items:start}
+#gdRoot ol.g-how>li::before{content:counter(g);display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:var(--g-surface);border:2px solid var(--g-primary);color:var(--g-primary);font-size:15px;font-weight:750}
+#gdRoot .gdRing{display:inline-flex;align-items:center;justify-content:center;width:52px;height:52px;border-radius:50%;flex:none;vertical-align:middle}
+#gdRoot .gdRing>span{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:var(--g-surface);color:var(--g-ink);font-size:17px;font-weight:750}
+#gdRoot ol.g-path{list-style:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+#gdRoot .g-station{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;height:100%;padding:18px 12px;border:1px solid var(--g-line);border-radius:18px;background:var(--g-surface);color:var(--g-ink);font-size:16px;font-weight:650;line-height:1.35;text-align:center;cursor:pointer;box-shadow:var(--g-shadow)}
+#gdRoot .g-station:hover{border-color:var(--g-primary)}
+#gdRoot .g-station small{font-size:14px;font-weight:500;color:var(--g-ink2)}
+#gdRoot .g-station.is-now{border:2px solid var(--g-primary);background:var(--g-primary-soft)}
+#gdRoot .g-station.is-now small{color:var(--g-ink)}
+#gdRoot ol.g-path>li:not(:last-child){position:relative}
+#gdRoot ol.g-path>li:not(:nth-child(4n)):not(:last-child)::after{content:"";position:absolute;top:44px;left:100%;width:16px;border-top:3px dotted var(--g-edge)}
+#gdRoot .g-choice{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px}
+#gdRoot .g-choice-card{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:22px;border:1.5px solid var(--g-line);border-radius:18px;background:var(--g-surface);color:var(--g-ink);font-size:16px;line-height:1.5;text-align:left;cursor:pointer;box-shadow:var(--g-shadow)}
+#gdRoot .g-choice-card:hover{border-color:var(--g-primary)}
+#gdRoot .g-choice-card b{font-size:19px}
+#gdRoot .g-choice-card svg{width:56px;height:56px;color:var(--g-primary)}
+#gdRoot .g-choice-card[aria-pressed=true]{border:2.5px solid var(--g-primary);background:var(--g-primary-soft)}
+#gdRoot .g-zones{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px}
+#gdRoot .g-zone{padding:20px;border-radius:16px;border-top:6px solid}
+#gdRoot .g-zone.is-ok{background:var(--g-ok-soft);border-color:var(--g-ok)}
+#gdRoot .g-zone.is-warn{background:var(--g-warn-soft);border-color:var(--g-warn)}
+#gdRoot .g-zone.is-danger{background:var(--g-danger-soft);border-color:var(--g-danger)}
+#gdRoot .g-zone b{display:block;font-size:19px}
+#gdRoot summary{cursor:pointer;list-style:none}
+#gdRoot summary::-webkit-details-marker{display:none}
+#gdRoot summary:focus-visible{outline-offset:-3px}
+#gdRoot .g-stage-head{display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin-bottom:24px}
+#gdRoot .g-stage-head>div{flex:1 1 240px}
+#gdRoot .g-steps{display:grid;gap:14px}
+#gdRoot details.g-step,#gdRoot details.g-acc{background:var(--g-surface);border:1px solid var(--g-line);border-radius:16px;box-shadow:var(--g-shadow);scroll-margin-top:16px}
+#gdRoot details.g-step>summary,#gdRoot details.g-acc>summary{display:flex;align-items:center;gap:14px;min-height:64px;padding:14px 20px;border-radius:16px;font-size:18px;font-weight:650;line-height:1.35}
+#gdRoot details.g-step>summary>span:nth-child(2),#gdRoot details.g-acc>summary>span:first-child{flex:1}
+#gdRoot details.g-step>summary:hover,#gdRoot details.g-acc>summary:hover{background:var(--g-soft)}
+#gdRoot details.g-step>summary::after,#gdRoot details.g-acc>summary::after{content:"";width:10px;height:10px;flex:none;border-right:2.5px solid var(--g-ink2);border-bottom:2.5px solid var(--g-ink2);transform:rotate(45deg);margin:0 4px 4px 0}
+#gdRoot details.g-step[open]>summary::after,#gdRoot details.g-acc[open]>summary::after{transform:rotate(225deg);margin-bottom:-4px}
+#gdRoot .g-check{display:flex;align-items:center;justify-content:center;width:34px;height:34px;flex:none;border-radius:50%;border:2px solid var(--g-edge);font-size:16px;font-weight:750;color:var(--g-ink2)}
+#gdRoot .g-step.is-done .g-check{background:var(--g-ok);border-color:var(--g-ok);color:var(--g-surface)}
+#gdRoot .g-step.is-now{border:2px solid var(--g-primary)}
+#gdRoot .g-step.is-now .g-check{border-color:var(--g-primary);color:var(--g-primary)}
+#gdRoot .g-body{padding:4px 20px 24px;border-top:1px solid var(--g-line)}
+#gdRoot .g-body>*+*{margin-top:16px}
+#gdRoot .g-body>p:first-child{margin-top:16px}
+#gdRoot .g-body ul,#gdRoot .g-box ul{padding-left:22px;display:grid;gap:8px}
+#gdRoot .g-step-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:24px;align-items:start}
+#gdRoot .gdBilder{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:16px}
+#gdRoot .gdBild{background:var(--g-surface);border:1px solid var(--g-line);border-radius:16px;padding:18px;max-width:480px}
+#gdRoot .gdBilder .gdBild{max-width:none;box-shadow:var(--g-shadow)}
+#gdRoot .gdBild figcaption{font-weight:700;font-size:17px;margin-bottom:12px}
+#gdRoot .gdBild svg{display:block;width:100%;height:auto;font-size:14px;fill:var(--g-ink)}
+#gdRoot .gdBild svg .fett{font-weight:700}
+#gdRoot .gdBild svg .leise{fill:var(--g-ink2);font-size:13px}
+#gdRoot .gdBild svg.g-karte text{paint-order:stroke;stroke:var(--g-surface);stroke-width:4px;stroke-linejoin:round}
+#gdRoot .g-fits{grid-auto-flow:dense;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:16px}
+#gdRoot details.g-fit{background:var(--g-surface);border:1px solid var(--g-line);border-radius:18px;box-shadow:var(--g-shadow);overflow:hidden;scroll-margin-top:16px}
+#gdRoot details.g-fit>summary{display:flex;flex-direction:column;gap:10px;padding:14px;height:100%;border-radius:18px}
+#gdRoot details.g-fit>summary:hover{background:var(--g-soft)}
+#gdRoot .g-render{display:block;width:100%;height:auto;aspect-ratio:16/11;object-fit:cover;border-radius:12px;background:radial-gradient(circle at 50% 60%,#2b355c,#0b0e1a 75%);color:#c7cde6;font-size:14px}
+#gdRoot .g-fit-name{display:block;font-size:19px;font-weight:700;line-height:1.3}
+#gdRoot details.g-fit[open]{grid-column:1/-1}
+#gdRoot details.g-fit[open]>summary{flex-direction:row;flex-wrap:wrap;align-items:center;height:auto;padding:20px 24px}
+#gdRoot details.g-fit[open]>summary .g-render{width:120px}
+#gdRoot .g-fit-body{padding:4px 24px 28px;border-top:1px solid var(--g-line)}
+#gdRoot .g-fit-body>*+*{margin-top:24px}
+#gdRoot .g-fit-top{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:24px;align-items:start;padding-top:24px;margin-top:0}
+#gdRoot .g-fit-top .g-render{aspect-ratio:1}
+#gdRoot .g-slots{display:grid;gap:14px}
+#gdRoot .g-rack{display:grid;grid-template-columns:84px minmax(0,1fr);gap:12px;align-items:start;padding-top:14px;border-top:1px solid var(--g-line)}
+#gdRoot .g-rack>b{font-size:15px;padding-top:12px}
+#gdRoot .g-rack>div{display:flex;flex-wrap:wrap;gap:8px}
+#gdRoot .gdTeil{display:flex;align-items:center;gap:10px;background:var(--g-soft);border:1px solid var(--g-line);border-radius:12px;padding:6px 14px 6px 6px;font-size:15px;line-height:1.35;max-width:100%}
+#gdRoot .gdTeil img{width:40px;height:40px;flex:none;border-radius:8px;background:#0b0e1a}
+#gdRoot ol.g-flow{list-style:none;counter-reset:f;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:16px}
+#gdRoot ol.g-flow>li{counter-increment:f;background:var(--g-soft);border-radius:14px;padding:18px;text-align:center}
+#gdRoot ol.g-flow>li::before{content:counter(f);display:flex;align-items:center;justify-content:center;width:34px;height:34px;margin:0 auto 10px;border-radius:50%;background:var(--g-primary);color:var(--g-on-primary);font-weight:750;font-size:15px}
+#gdRoot .gdSkills{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:0 32px;margin-top:8px}
+#gdRoot .gdSkill{display:grid;grid-template-columns:minmax(0,1fr) auto 18px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--g-line);font-size:15px}
+#gdRoot .gdPips{display:inline-flex;gap:3px}
+#gdRoot .gdPips i{width:14px;height:14px;border-radius:4px;border:1.5px solid var(--g-edge);background:transparent}
+#gdRoot .gdPips i.soll{border:2.5px solid var(--g-warn);background:var(--g-warn-soft)}
+#gdRoot .gdPips i.da{background:var(--g-ok);border-color:var(--g-ok)}
+#gdRoot pre.gdEft{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--g-soft);border-radius:12px;padding:16px;font-size:14px;line-height:1.5;margin-top:10px}
+#gdRoot .g-more>summary{color:var(--g-primary);font-weight:650;text-decoration:underline;min-height:44px;display:flex;align-items:center}
+#gdRoot .g-topics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+#gdRoot .g-topic{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;width:100%;padding:18px 10px;border:1px solid var(--g-line);border-radius:16px;background:var(--g-surface);color:var(--g-ink);font-size:15px;font-weight:650;line-height:1.35;text-align:center;cursor:pointer}
+#gdRoot .g-topic:hover{border-color:var(--g-primary);background:var(--g-primary-soft)}
+#gdRoot .g-topic svg{width:40px;height:40px;color:var(--g-primary)}
+#gdRoot .g-list{display:grid;gap:12px}
+#gdRoot .g-links{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:16px}
+#gdRoot .g-link{background:var(--g-surface);border:1px solid var(--g-line);border-radius:16px;padding:18px 20px;box-shadow:var(--g-shadow)}
+#gdRoot .g-link a,#gdRoot .g-link>b{display:inline-block;font-size:18px;font-weight:700;margin-right:8px}
+#gdRoot .g-link p{margin-top:8px;font-size:16px}
+#gdRoot ol.g-rules{list-style:none;counter-reset:r;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
+#gdRoot ol.g-rules>li{counter-increment:r;display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;align-items:center;background:var(--g-surface);border:1px solid var(--g-line);border-radius:14px;padding:14px 16px}
+#gdRoot ol.g-rules>li::before{content:counter(r);display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:10px;background:var(--g-warn-soft);color:var(--g-warn);font-weight:750;font-size:15px}
+#gdRoot .g-words{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:0 32px;margin-top:16px}
+#gdRoot .g-word{padding:14px 0;border-bottom:1px solid var(--g-line)}
+#gdRoot .g-word b{display:block}
+#gdRoot .g-foot{margin-top:56px;padding-top:24px;border-top:1px solid var(--g-line);display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
+@media (max-width:760px){
+ #gdRoot{font-size:16px}
+ #gdRoot h1.g-h1{font-size:27px}
+ #gdRoot h2.g-h2{font-size:22px}
+ #gdRoot .g-lead{font-size:17px}
+ #gdRoot .g-section{margin-top:40px}
+ #gdRoot .g-box{padding:18px}
+ #gdRoot .g-hero{grid-template-columns:minmax(0,1fr);padding:22px 18px;border-radius:20px}
+ #gdRoot .g-art{display:none}
+ #gdRoot .g-actions .g-btn{width:100%}
+ #gdRoot ol.g-path{grid-template-columns:minmax(0,1fr);gap:14px}
+ #gdRoot .g-station{flex-direction:row;text-align:left;padding:12px 14px}
+ #gdRoot .g-station>span:nth-child(2){flex:1}
+ #gdRoot ol.g-path>li:not(:last-child)::after,#gdRoot ol.g-path>li:not(:nth-child(4n)):not(:last-child)::after{content:"";position:absolute;top:100%;left:39px;width:0;height:14px;border:0;border-left:3px dotted var(--g-edge)}
+ #gdRoot details.g-step>summary,#gdRoot details.g-acc>summary{padding:12px 14px;gap:10px;font-size:17px}
+ #gdRoot .g-body{padding:4px 14px 20px}
+ #gdRoot .g-fit-body{padding:4px 16px 20px}
+ #gdRoot details.g-fit[open]>summary{padding:14px 16px}
+ #gdRoot .g-rack{grid-template-columns:minmax(0,1fr);gap:6px}
+ #gdRoot .g-rack>b{padding-top:0}
+ #gdRoot .gdBild{padding:12px}
+ #gdRoot .g-topics{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (prefers-reduced-motion:no-preference){
+ #gdRoot .g-btn,#gdRoot .g-tab,#gdRoot .g-tile,#gdRoot .g-station,#gdRoot .g-choice-card,#gdRoot .g-topic{transition:background-color .15s,border-color .15s}
+}
+/* Anfaenger Guide als eigene Seite. Die Klasse gdSeite steht nur am html,
+   solange der Tab offen ist; der Canary-Kopf ist dann ausgeblendet. */
+html.gdSeite body>header,html.gdSeite body>nav,html.gdSeite #gruss,html.gdSeite #viewinfo,
+html.gdSeite #esihinweis,html.gdSeite #livebar,html.gdSeite #hero{display:none !important}
+html.gdSeite:not(#_) body{background:var(--g-bg);color:var(--g-ink);padding:16px 16px 32px}
+html.gdSeite:not(#_) body::after{display:none}
+html.gdSeite:not(#_) #grid{display:block;margin:0}
+#gdRoot .g-header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;padding:4px 0 24px}
+#gdRoot .g-brand{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:750;line-height:1.2;border:0;background:transparent;color:var(--g-ink);cursor:pointer;min-height:46px}
+#gdRoot .g-brand svg{width:38px;height:38px;flex:none}
+#gdRoot .g-brand small{display:block;font-size:13px;font-weight:600;color:var(--g-ink2)}
+#gdRoot .g-searchbox{display:flex;align-items:center;gap:6px;flex:1 1 120px;justify-content:flex-end}
+#gdRoot input.g-search{width:100%;max-width:340px;min-height:46px;padding:8px 16px;border:1.5px solid var(--g-edge);border-radius:12px;background:var(--g-surface);color:var(--g-ink);font-size:16px}
+#gdRoot input.g-search::placeholder{color:var(--g-ink2);opacity:1}
+#gdRoot input.g-search::-webkit-search-cancel-button{display:none}
+#gdRoot .g-tools{display:flex;align-items:center;gap:8px;position:relative}
+#gdRoot .g-tool{display:inline-flex;align-items:center;justify-content:center;min-width:46px;min-height:46px;padding:6px 12px;border:1.5px solid var(--g-edge);border-radius:12px;background:var(--g-surface);color:var(--g-ink);font-size:15px;font-weight:700;cursor:pointer}
+#gdRoot .g-tool:hover{border-color:var(--g-primary);background:var(--g-primary-soft)}
+#gdRoot .g-tool[aria-pressed=true]{background:var(--g-primary);border-color:var(--g-primary);color:var(--g-on-primary)}
+#gdRoot .g-tool svg{width:22px;height:22px}
+#gdRoot .g-lupe{display:none}
+#gdRoot .g-seg{display:flex;gap:4px}
+#gdRoot .g-menu{position:absolute;top:calc(100% + 8px);right:0;z-index:50;width:280px;max-width:86vw;display:grid;gap:4px;padding:10px;background:var(--g-surface);border:1px solid var(--g-line);border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.25)}
+#gdRoot .g-menu button{min-height:44px;padding:8px 14px;border:0;border-radius:10px;background:transparent;color:var(--g-ink);font-size:16px;text-align:left;cursor:pointer}
+#gdRoot .g-menu button:hover{background:var(--g-soft)}
+#gdRoot .g-menu .g-muted{padding:4px 14px}
+#gdRoot .g-menu .g-nurschmal{display:none}
+#gdRoot .g-tabs{display:flex;flex:1 0 100%;flex-wrap:wrap;gap:6px;padding:6px;background:var(--g-surface);border:1px solid var(--g-line);border-radius:16px}
+#gdRoot .g-tab{flex:1 1 auto;min-height:46px;padding:8px 16px;border:0;border-radius:11px;background:transparent;color:var(--g-ink2);font-size:16px;font-weight:600;line-height:1.3;cursor:pointer}
+#gdRoot .g-tab:hover{background:var(--g-soft);color:var(--g-ink)}
+#gdRoot .g-tab[aria-current=page]{background:var(--g-primary);color:var(--g-on-primary)}
+#gdRoot .g-bottom{display:none}
+#gdRoot .g-center{text-align:center}
+#gdRoot .g-stack>*+*{margin-top:20px}
+#gdRoot .g-progress-line{margin-top:20px}
+#gdRoot .g-btn.is-quiet{padding-left:2px;padding-right:2px}
+#gdRoot .g-note+.g-stage-head,#gdRoot .g-way+.g-stage-head{margin-top:32px}
+#gdRoot .g-progress-line .g-bar{max-width:420px;margin-top:8px;background:var(--g-soft)}
+#gdRoot .g-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:32px}
+#gdRoot .g-tile{display:flex;flex-direction:column;align-items:center;gap:10px;width:100%;padding:24px 12px;border:1px solid var(--g-line);border-radius:18px;background:var(--g-surface);box-shadow:var(--g-shadow);color:var(--g-ink);font-size:17px;font-weight:700;line-height:1.35;cursor:pointer}
+#gdRoot .g-tile:hover{border-color:var(--g-primary);background:var(--g-primary-soft)}
+#gdRoot .g-tile svg{width:52px;height:52px;color:var(--g-primary)}
+#gdRoot .g-rule{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:32px}
+#gdRoot .g-rule>svg{width:40px;height:40px;flex:none;color:var(--g-warn)}
+#gdRoot .g-rule>p{flex:1 1 220px;font-weight:650}
+#gdRoot .g-way{display:grid;gap:12px;margin-bottom:40px}
+#gdRoot .g-way ol.g-path>li{min-width:0}
+#gdRoot .g-way .is-later .g-station{background:var(--g-soft);box-shadow:none}
+#gdRoot .g-later{flex:none;white-space:nowrap;font-size:14px;font-weight:700;color:var(--g-ink2)}
+#gdRoot .g-kurz{display:none}
+#gdRoot .g-fit-top p+p{margin-top:14px}
+#gdRoot .g-fit-top details p{margin-top:8px}
+#gdRoot .g-pick{display:inline-block;margin-top:auto;padding:6px 16px;border-radius:10px;background:var(--g-primary);color:var(--g-on-primary);font-weight:700}
+#gdRoot button.g-wort{display:inline;padding:0;margin:0;border:0;background:transparent;color:inherit;font:inherit;line-height:inherit;text-align:inherit;text-decoration:underline dotted var(--g-primary);text-decoration-thickness:2px;text-underline-offset:4px;cursor:help}
+#gdRoot .g-tipp{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:60;width:min(420px,calc(100% - 24px));padding:14px 18px;background:var(--g-surface);color:var(--g-ink);border:2px solid var(--g-primary);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.25);font-size:16px}
+#gdRoot .g-tipp.is-oben{bottom:auto;top:16px}
+#gdRoot .g-tipp b{display:block}
+#gdRoot .g-links .g-link{scroll-margin-top:16px}
+#gdRoot .g-station.is-shown{outline:3px solid var(--g-primary);outline-offset:1px}
+#gdRoot .g-badges{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+#gdRoot .g-pic{width:22px;height:22px;flex:none;color:var(--g-primary)}
+#gdRoot .g-back{margin-bottom:12px}
+#gdRoot .g-render-small{width:100%}
+#gdRoot details.g-group>summary{display:flex;align-items:center;gap:10px;min-height:52px;font-size:21px;font-weight:700}
+#gdRoot details.g-group>summary::after{content:"+";font-size:24px;color:var(--g-primary)}
+#gdRoot details.g-group[open]>summary::after{content:""}
+#gdRoot .g-words{grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr))}
+#gdRoot .g-word{scroll-margin-top:16px}
+#gdRoot .g-links a.g-link{display:block;text-decoration:none;color:var(--g-ink)}
+#gdRoot .g-links a.g-link:hover{border-color:var(--g-primary);background:var(--g-primary-soft)}
+#gdRoot a.g-link b{display:inline-block;font-size:18px;color:var(--g-primary);text-decoration:underline;margin-right:8px}
+#gdRoot .g-link .g-btn{margin-top:12px}
+#gdRoot .g-ask{background:var(--g-hero);border:1px solid var(--g-line);border-radius:22px;padding:28px}
+#gdRoot .g-hits{display:grid;gap:8px;margin-top:8px}
+#gdRoot .g-hit{display:block;width:100%;min-height:48px;padding:12px 18px;border:1px solid var(--g-line);border-radius:12px;background:var(--g-surface);color:var(--g-ink);font-size:16px;text-align:left;cursor:pointer}
+#gdRoot .g-hit:hover{border-color:var(--g-primary);background:var(--g-primary-soft)}
+@media (max-width:760px){
+ html.gdSeite:not(#_) body{padding:10px 12px 100px}
+ #gdRoot .g-header{position:relative;gap:10px;flex-wrap:wrap;padding-bottom:16px}
+ #gdRoot .g-brand{font-size:17px;flex:1 1 0;text-align:left}
+ #gdRoot .g-brand svg{width:32px;height:32px}
+ #gdRoot .g-tools{gap:6px;position:static}
+ #gdRoot .g-tool{min-width:44px;min-height:44px;padding:4px 8px}
+ #gdRoot .g-nurbreit{display:none}
+ #gdRoot .g-kurz{display:inline}
+ #gdRoot .g-tipp{bottom:78px}
+ #gdRoot .g-tipp.is-oben{bottom:auto}
+ #gdRoot .g-lupe{display:inline-flex}
+ #gdRoot .g-menu .g-nurschmal{display:block}
+ #gdRoot .g-searchbox{display:none;order:5;flex:1 0 100%}
+ #gdRoot .g-header.suchoffen .g-searchbox{display:flex}
+ #gdRoot input.g-search{max-width:none}
+ #gdRoot .g-tabs{display:none}
+ #gdRoot .g-bottom{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;left:0;right:0;bottom:0;z-index:40;padding:4px 4px calc(4px + env(safe-area-inset-bottom));background:var(--g-surface);border-top:1px solid var(--g-line)}
+ #gdRoot .g-bottom button{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:54px;padding:6px 0;border:0;border-radius:10px;background:transparent;color:var(--g-ink2);font-size:12.5px;font-weight:650;line-height:1.2;text-align:center;cursor:pointer}
+ #gdRoot .g-bottom button svg{width:22px;height:22px}
+ #gdRoot .g-bottom button[aria-current=page]{background:var(--g-primary);color:var(--g-on-primary)}
+ #gdRoot .g-tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+ #gdRoot .g-way{display:flex;overflow-x:auto;gap:12px;align-items:stretch;padding:4px 2px 8px;scroll-snap-type:x proximity}
+ #gdRoot .g-way ol.g-path{display:flex;gap:12px;flex:none}
+ #gdRoot .g-way ol.g-path>li{flex:0 0 132px;scroll-snap-align:center}
+ #gdRoot .g-way ol.g-path>li::after{display:none}
+ #gdRoot .g-way .g-station{flex-direction:column;text-align:center;padding:12px 8px;font-size:15px}
+ #gdRoot .g-later{align-self:center}
+ #gdRoot .g-ask{padding:18px}
+ #gdRoot .g-hero-side:not(:has(.gdBild)){display:none}
+ #gdRoot details.g-step>summary{flex-wrap:wrap}
+ #gdRoot details.g-step>summary>span:nth-child(2){flex:1 1 150px}
+}
+#startWahl{--g-surface:#ffffff;--g-soft:#eef1fa;--g-ink:#18213a;--g-ink2:#4a546e;--g-line:#dde2ef;--g-edge:#79839f;--g-primary:#3346c4;--g-on-primary:#ffffff;--g-primary-soft:#e8ebfd;position:fixed;inset:0;z-index:9000;display:flex;padding:16px;overflow:auto;background:rgba(16,19,31,.72);font:17px/1.6 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+html[data-theme=dark] #startWahl{--g-surface:#191e2f;--g-soft:#222944;--g-ink:#eef0fa;--g-ink2:#b6bed8;--g-line:#303858;--g-edge:#737da3;--g-primary:#aab6ff;--g-on-primary:#10142e;--g-primary-soft:#272e57}
+#startWahl>div{box-sizing:border-box;width:100%;max-width:640px;margin:auto;padding:28px;background:var(--g-surface);color:var(--g-ink);border:1px solid var(--g-line);border-radius:24px;box-shadow:0 24px 80px rgba(0,0,0,.35)}
+#startWahl h2{margin:0 0 16px;font-size:26px;line-height:1.25}
+#startWahl p{margin:16px 0 0;font-size:15px;color:var(--g-ink2)}
+#startWahl button{font-family:inherit;cursor:pointer;border:1.5px solid var(--g-edge);background:var(--g-surface);color:var(--g-ink);border-radius:14px}
+#startWahl button:hover{border-color:var(--g-primary);background:var(--g-primary-soft)}
+#startWahl button:focus-visible{outline:3px solid var(--g-primary);outline-offset:3px}
+#startWahl [data-m]{display:flex;gap:16px;align-items:center;width:100%;margin-top:12px;padding:18px;font-size:16px;line-height:1.5;text-align:left}
+#startWahl [data-m] svg{width:48px;height:48px;flex:none;color:var(--g-primary)}
+#startWahl [data-m] b{display:block;font-size:19px}
+#startWahl .g-sprachen{display:flex;gap:8px;margin-top:16px}
+#startWahl [data-s]{min-height:44px;padding:8px 18px;font-size:15px}
+#startWahl [data-s][aria-pressed=true]{background:var(--g-primary);border-color:var(--g-primary);color:var(--g-on-primary)}
+.omPane{grid-column:1/-1;min-width:0;display:flex;flex-direction:column;gap:14px}
+.omPane[hidden]{display:none}
+.omPane,.omPane [id]{scroll-margin-top:56px}
 @media (max-width:900px){#grid{grid-template-columns:1fr}}
 #hero:not(:empty){margin-bottom:12px}
 /* Der Infokasten selbst hat keinen eigenen Abstand, sein innerer Kasten
@@ -19673,6 +20419,7 @@ padding:7px 14px;border-radius:8px;cursor:pointer;margin:4px 6px 0 0}
  <span data-v="planeten">🪐 Planeten</span>
  <span data-v="vault">💎 Erz-Schatzkammer</span>
  <span data-v="wallet">🧾 Wallet Buddy</span>
+ <span data-v="guide">🎓 Anfänger</span>
  <span data-v="beute">📦 Beute</span>
  <span data-v="rechner">💰 ISKray</span>
  <span data-v="jobs">💼 Jobs</span>
@@ -19839,6 +20586,7 @@ padding:7px 14px;border-radius:8px;cursor:pointer;margin:4px 6px 0 0}
   <label id="autostartRow"><input type="checkbox" id="autostart"> Canary beim Systemstart automatisch mitstarten (still im Hintergrund, ohne Konsolenfenster)</label>
   <label><input type="checkbox" id="autoUpdate"> Neue Versionen selbst installieren</label>
   <div class="hint">Standardmäßig aus. Ist es an, holt Canary eine neue Version von allein, sobald sie da ist, und startet sich dabei neu. Das dauert ein paar Sekunden, in denen keine Alarme kommen und das Overlay leer bleibt. Verloren geht nichts: die laufende Sitzung baut sich danach aus deinen Logdateien wieder auf. Geprüft wird viertelstündlich, geladen wird nur aus dem offiziellen Release, und der neue Code wird vor dem Einspielen auf Fehler geprüft. Schlägt etwas fehl, bleibt der alte Stand stehen. Gewünscht von Dune2Man.</div>
+  <label id="anfZeile"><input type="checkbox" id="anfModus"> Anfänger Modus: nur Anfänger Guide und Live zeigen</label>
   <label><input type="checkbox" id="countMe"> Anonym mitzählen lassen</label>
   <div class="hint">Einmal am Tag holt Canary eine leere Datei von GitHub, deren Name nur das Datum enthält. Gesendet wird dabei nichts: keine Kennung, keine Namen, keine Spieldaten. GitHub zählt nur, wie oft die Datei ausgeliefert wurde, und daraus wird sichtbar, wie viele Installationen es gibt. Ohne diese Zahl gibt es keinen Nachweis für die EVE-Partnerschaft.</div>
   <label><input type="checkbox" id="shareOre"> Erz-Erträge für die Homepage-Statistik freigeben</label>
@@ -20118,7 +20866,7 @@ function lsGet(key,fallback){try{const v=localStorage.getItem(key);return v==nul
 // Muss ALLE Bereiche aus dem nav enthalten, sonst landet ein direkt
 // aufgerufener Pfad oder die Zurueck-Taste stumm auf "live". Genau das ist
 // dem Wallet-Tab passiert, er fehlte hier seit seiner Einfuehrung.
-const VIEWS=['live','month','total','analyse','intel','missionen','timeline','profil','abyss','industrie','planeten','vault','wallet','beute','rechner','jobs'];
+const VIEWS=['live','month','total','analyse','intel','missionen','timeline','profil','abyss','industrie','planeten','vault','wallet','guide','beute','rechner','jobs'];
 // Filament-Stufen in der Reihenfolge T1 bis T6 und die fuenf Wetterlagen. Die
 // Namen sind die englischen aus dem Spiel, denn genau die schreibt Canary in
 // den Namen des Laufs und liest sie dort auch wieder heraus.
@@ -20138,7 +20886,7 @@ function abyssNotiz(label){
 //   teil = laeuft aus den Logs, ESI ergaenzt einzelne Angaben
 const ESI_TABS={
  industrie:'voll', planeten:'voll', vault:'voll', wallet:'voll',
- live:'teil', missionen:'teil', profil:'teil', timeline:'teil', abyss:'teil'};
+ live:'teil', missionen:'teil', profil:'teil', timeline:'teil', abyss:'teil', guide:'voll'};
 // Welche Berechtigung diese Ansicht wirklich braucht. Ohne das warnte jeder
 // ESI-Tab, sobald IRGENDEINE Freigabe fehlte: nach dem Industrie-Update
 // standen acht Warnungen da, obwohl nur eine Ansicht betroffen war.
@@ -20146,7 +20894,7 @@ const ESI_TABS={
 const ESI_SCOPE={
  industrie:'industry', planeten:'planets', vault:'assets', wallet:'wallet',
  live:'assets', missionen:'wallet', profil:'wallet', timeline:'wallet',
- abyss:'location'};
+ abyss:'location', guide:'wallet'};
 // Was genau ESI in dieser Ansicht beisteuert. Steht im Mouseover, damit die
 // Markierung nicht nur warnt, sondern erklaert.
 const ESI_WAS={
@@ -20158,7 +20906,8 @@ const ESI_WAS={
  missionen:'Belohnungen und Zeitboni aus dem Journal, Schiff beim Abyss',
  profil:'Porträt, Kontostand und Schiff',
  timeline:'die ESI-Ereignisse im Verlauf',
- abyss:'das geflogene Schiff je Durchgang'};
+ abyss:'das geflogene Schiff je Durchgang',
+ guide:'Skills, Wallet und Verkäufe zum Abhaken'};
 const ESI_WAS_EN={
  industrie:'manufacturing, research and how long they take',
  planeten:'colonies, extractors and expiry times',
@@ -20168,7 +20917,8 @@ const ESI_WAS_EN={
  missionen:'rewards and time bonuses from the journal, ship in the abyss',
  profil:'portrait, balance and ship',
  timeline:'the ESI events in the timeline',
- abyss:'the ship flown in each run'};
+ abyss:'the ship flown in each run',
+ guide:'skills, wallet and sales for ticking off steps'};
 // Markierung an den Tabs auffrischen. Drei Zustaende: gebraucht und verbunden,
 // gebraucht und NICHT verbunden, gebraucht aber ein Char muss neu verbunden
 // werden (fehlender Scope, z.B. nach dem Industrie-Update).
@@ -20275,6 +21025,7 @@ function esiTabs(){
 }
 let view=location.pathname.replace(/^\\//,'')||'live', state=null, lastAlertId=Number(localStorage.getItem('lastAlertId')||0);
 if(!VIEWS.includes(view))view='live';
+document.documentElement.classList.toggle('gdSeite',view==='guide');
 window.addEventListener('popstate',()=>{
  view=location.pathname.replace(/^\\//,'')||'live';
  if(!VIEWS.includes(view))view='live';
@@ -20289,6 +21040,7 @@ else if(matchMedia('(prefers-color-scheme: light)').matches)document.documentEle
 const savedSkin=localStorage.getItem('skin');
 if(savedSkin)document.documentElement.dataset.skin=savedSkin;
 $('#autostart').onchange=async()=>{const r=await post({action:'autostart',on:$('#autostart').checked});if(r.state)state=r.state;syncOpts();};
+$('#anfModus').onchange=()=>modusSetzen($('#anfModus').checked?'anfaenger':'regulaer');
 $('#countMe').onchange=()=>post({action:'count_me',on:$('#countMe').checked});
 $('#autoUpdate').onchange=()=>post({action:'auto_update',on:$('#autoUpdate').checked});
 $('#eigenWarn').onchange=()=>post({action:'eigenbeschuss',on:$('#eigenWarn').checked});
@@ -20361,6 +21113,8 @@ $('#fontsize').onclick=()=>{fontsize=fontsize%3+1;localStorage.setItem('fontsize
 // woher kommen die Daten. Der Datenherkunfts-Satz ist Absicht, damit jeder
 // nachlesen kann, was den Rechner verlaesst.
 const VIEW_INFO={
+ guide:{d:'Hier wirst du als neuer Spieler Schritt für Schritt durch deinen ersten Monat geführt. Du wählst einmal deinen Charakter, und Canary zeigt dir immer den nächsten Schritt.',
+  q:'Daten: deine Spiel-Logs und, mit EVE-Login, Skills, Wallet, Verkäufe und die Corporation dieses Charakters. Es wird nichts über dich gesendet.'},
  live:{d:'Hier siehst du, was gerade passiert. Für jeden Charakter eine Karte mit Erz, ISK, Schaden und Warnungen. Die Zahlen werden alle zwei Sekunden frisch aus deinen Logdateien gelesen.',
   q:'Daten: die Logdateien, die dein EVE-Client auf diesem Rechner schreibt. Marktpreise von Fuzzwork. Wenn du den EVE-Login benutzt, kommen Schiff, Kontostand und Frachtraum-Wert dazu, die sind bis zu eine Stunde alt.'},
  month:{d:'Die letzten 30 Tage, ein Balken für jeden Tag. So siehst du auf einen Blick, an welchen Tagen du viel geschafft hast.',
@@ -20394,6 +21148,8 @@ const VIEW_INFO={
  jobs:{d:'Die Job-Börse. Spieler-Corps schreiben Aufträge für alle aus, und manche zahlen fürs Minen einen festen Betrag je Einheit, zusätzlich zu deinem Erz. Canary zeigt die Aufträge mit Erz-Bezug, vergleicht den Satz mit dem Marktpreis und rechnet aus deinem eigenen Schnitt aus, was ein Beitritt dir am Tag brächte.',
   q:'Daten: die öffentliche Auftragsliste von EVE, ohne Login. Marktpreise wie überall von ESI und Fuzzwork. Deine Förderzahlen bleiben auf diesem Rechner, für die Rechnung wird nichts über dich gesendet.'}};
 function renderViewInfo(){
+ // Der Anfaenger Guide ist eine eigene Seite, siehe CSS zu html.gdSeite.
+ document.documentElement.classList.toggle('gdSeite',view==='guide');
  const box=$('#viewinfo');if(!box)return;
  // Vorgabe: offen in der klassischen Fassung, zugeklappt in der kompakten.
  // Wer den kompakten Kopf waehlt, will Platz, und dieser Kasten wird
@@ -20725,6 +21481,7 @@ function syncOpts(){
  // Autostart gibt es nur auf Windows und Linux — sonst Zeile ausblenden
  $('#autostartRow').hidden=state.autostart_ok===false;
  $('#countMe').checked=state.count_me!==false;
+ $('#anfModus').checked=state.modus==='anfaenger';
  $('#autoUpdate').checked=state.auto_update===true;
  $('#eigenWarn').checked=state.eigenbeschuss_warnen===true;
  {const vs=state.char_versteckt||[], wrap=$('#verstecktWrap');
@@ -27330,8 +28087,12 @@ function renderSetup(){
   </div>
   <div class="hint" id="setupStat" style="margin-top:8px"></div>
   <div class="sub" style="margin-top:12px">${lang==='en'
-    ?'The game log also has to be on in the EVE client: Esc &rarr; Settings &rarr; „Log game to file".'
+    ?'The game log also has to be on in the EVE client: Esc &rarr; Settings &rarr; „Capture Gamelog".'
     :'Im EVE-Client muss außerdem das Spielprotokoll aktiv sein: Esc &rarr; Einstellungen &rarr; „Spielprotokoll speichern".'}</div>
+  ${state&&state.guide_da?`<div class="sub" style="margin-top:12px">${lang==='en'
+    ?'New to EVE and no logs yet? The beginner guide works without them.'
+    :'Ganz neu in EVE und noch keine Logs? Der Anfänger Guide geht auch ohne.'}</div>
+  <button class="btn" id="setupGuide" style="margin-top:6px">${lang==='en'?'🎓 Open the beginner guide':'🎓 Zum Anfänger Guide'}</button>`:''}
  </div>`;
  const go=async()=>{
   const st=$('#setupStat');st.textContent=lang==='en'?'Checking …':'Prüfe …';st.style.color='';
@@ -27341,6 +28102,7 @@ function renderSetup(){
   if(r.ok){if(r.state)state=r.state;box.dataset.built='';box.hidden=true;box.innerHTML='';tick();}
  };
  $('#setupGo').onclick=go;
+ const gk=$('#setupGuide'); if(gk)gk.onclick=()=>modusGehe('guide');
  $('#setupDir').onkeydown=e=>{if(e.key==='Enter')go();};
  if(state&&state.log_dir)$('#setupDir').value=state.log_dir;
  $('#setupDir').focus();
@@ -27353,6 +28115,10 @@ function renderSetup(){
    Weitere Sprache: zweite Tabelle anlegen und in DICTS eintragen.
 --------------------------------------------------------------------------- */
 const EN = {
+'🎓 Anfänger':'🎓 Beginners',
+'Anfänger Modus: nur Anfänger Guide und Live zeigen':'Beginner mode: show only the beginner guide and Live',
+'Hier wirst du als neuer Spieler Schritt für Schritt durch deinen ersten Monat geführt. Du wählst einmal deinen Charakter, und Canary zeigt dir immer den nächsten Schritt.':'As a new player you are guided step by step through your first month. You choose your character once, and Canary always shows you the next step.',
+'Daten: deine Spiel-Logs und, mit EVE-Login, Skills, Wallet, Verkäufe und die Corporation dieses Charakters. Es wird nichts über dich gesendet.':'Data: your game logs and, with the EVE login, skills, wallet, sales and the corporation of this character. Nothing about you is sent.',
 'Sekunden bis zur Stillstand-Warnung':'Seconds until the standstill warning',
 'Füllstand in Prozent für die Laderaum-Warnung':'Fill level in percent for the ore hold warning',
 'Sekunden Karenz vor einer Modul-Warnung':'Grace seconds before a module warning',
@@ -27864,7 +28630,7 @@ const EN = {
  'Once a day Canary fetches an empty file from GitHub whose name only contains the date. Nothing is sent: no identifier, no names, no game data. GitHub merely counts how often that file was served, which shows how many installations exist. Without that number there is no proof for the EVE partnership.',
 'Schriftgröße (3 Stufen)':'Font size (3 steps)',
 'Warte auf Gamelog-Daten … (EVE-Client an? Im Client „Spielprotokoll speichern" aktivieren.)':
- 'Waiting for game log data … (Is the EVE client running? Enable „Log game to file" in the client.)',
+ 'Waiting for game log data … (Is the EVE client running? Enable „Capture Gamelog" in the client.)',
 'Heavy Water im Laderaum (Stück). Nach dem Nachfüllen einfach Enter drücken, 0 entfernt die Anzeige':
  'Heavy Water in the cargo hold (units). After refilling just press Enter, 0 removes the display',
 'Piloten-Namen einfügen … (Auto-Scan gibt es nur unter Windows)':
@@ -28408,6 +29174,724 @@ new MutationObserver(()=>{
  }
 }).observe(document.body,{childList:true,subtree:true});
 
+// ---------- Startwahl: regulär oder Anfänger Modus
+let modusStand=null;
+function modusGehe(v){const t=document.querySelector('nav span[data-v="'+v+'"]');if(t)t.click();}
+// Erzwungene Umleitung: ersetzt den Verlaufseintrag, sonst haengt "Zurueck" fest.
+function modusZeige(v){
+ view=v;
+ document.querySelectorAll('nav span').forEach(x=>x.classList.toggle('on',x.dataset.v===v));
+ history.replaceState(null,'','/'+v);
+ renderViewInfo();tick();
+}
+async function modusSetzen(m){
+ const r=await omSenden({action:'modus',modus:m});
+ if(r&&r.state){state=r.state;modusAnwenden();if(m==='anfaenger')modusGehe('guide');tick();}
+}
+function modusAnwenden(){
+ if(!state||state.modus===undefined)return;
+ // Ohne guide_start.json gibt es weder Auswahl noch Tab.
+ const da=state.guide_da===true;
+ document.documentElement.dataset.guide=da?'':'fehlt';
+ const zeile=$('#anfZeile'); if(zeile)zeile.hidden=!da;
+ const m=da?state.modus:'regulaer';
+ if(m===''){startWahlZeigen();return;}
+ startWahlWeg();
+ document.documentElement.dataset.modus=m;
+ // Im Anfänger Modus startet Canary beim Guide. Wer auf einem ausgeblendeten
+ // Tab steht, wird auch dorthin gebracht.
+ if(m==='anfaenger'&&((modusStand===null&&view==='live'&&location.pathname==='/')||(view!=='live'&&view!=='guide'))){
+  modusStand=m; modusZeige('guide'); return;
+ }
+ modusStand=m;
+}
+function startWahlZeigen(){
+ let w=$('#startWahl');
+ if(w&&w.dataset.lang===lang)return;
+ if(!w){w=document.createElement('div');w.id='startWahl';w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');w.setAttribute('aria-labelledby','startWahlTitel');document.body.appendChild(w);}
+ w.dataset.lang=lang;
+ const wahl=(m,icon,titel,text)=>`<button type="button" data-m="${m}">${icon}<span><b>${titel}</b>${text}</span></button>`;
+ w.innerHTML=`<div><h2 id="startWahlTitel">${gdT('Wie möchtest du Canary nutzen?','How would you like to use Canary?')}</h2>
+  ${wahl('regulaer',gdIcon('bilder'),gdT('Regulär','Regular'),gdT('Alle Bereiche, für Spieler, die EVE schon kennen.','All areas, for players who already know EVE.'))}
+  ${wahl('anfaenger',gdIcon('kompass'),gdT('🎓 Anfänger Modus','🎓 Beginner mode'),gdT('Du bist neu in EVE. Canary zeigt nur den Anfänger Guide und Live und führt dich Schritt für Schritt.','You are new to EVE. Canary shows only the beginner guide and Live and guides you step by step.'))}
+  <p>${gdT('Ändern kannst du das jederzeit in den Optionen.','You can change this anytime in the options.')}</p>
+  <div class="g-sprachen"><button type="button" data-s="de" aria-pressed="${lang!=='en'}">Deutsch</button><button type="button" data-s="en" aria-pressed="${lang==='en'}">English</button></div></div>`;
+ w.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{setLang(b.dataset.s);startWahlZeigen();});
+ w.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>modusSetzen(b.dataset.m));
+ // Der Rest der Seite ist solange gesperrt, Dialoge bleiben bedienbar.
+ [...document.body.children].forEach(x=>{if(x!==w&&x.tagName!=='SCRIPT'&&x.tagName!=='DIALOG'&&!x.inert){x.inert=true;x.dataset.gdSperre='1';}});
+ w.querySelector('[data-m]').focus();
+}
+function startWahlWeg(){
+ const w=$('#startWahl'); if(!w)return;
+ w.remove();
+ document.querySelectorAll('[data-gd-sperre]').forEach(x=>{x.inert=false;delete x.dataset.gdSperre;});
+}
+
+// ---------- Anfänger Guide
+// Eine kleine Website im Tab: Start, Mein Weg, Schiffe, Nachschlagen, Hilfe.
+// Die Unterseite steht im Hash. Kopf und Suchfeld werden nur beim
+// Sprachwechsel gebaut, der 2-Sekunden-Takt zeichnet nur den Inhalt neu.
+let gdSuche='', gdDaten=null, gdSchritt=null, gdVorher=null, gdKopiert='', gdZiel='';
+const gdOffen=new Set();
+const gdT=(de,en)=>lang==='en'?en:de;
+const gdX=p=>p?p[lang==='en'?'en':'de']:'';
+const GD_SEITEN=['start','weg','schiffe','wissen','hilfe'];
+const gdSeitenName=s=>({start:gdT('Start','Home'),weg:gdT('Mein Weg','My path'),schiffe:gdT('Schiffe','Ships'),wissen:gdT('Nachschlagen','Look up'),hilfe:gdT('Hilfe','Help')})[s];
+const GD_ICONS={
+ start:'<path d="M7 22 24 8l17 14M12 20v20h24V20"/>',
+ weg:'<path d="M12 40c0-12 24-8 24-20M12 40h.1"/><circle cx="36" cy="12" r="6"/>',
+ schiffe:'<path d="M24 5l8 20 10 10-12-2-6 10-6-10-12 2 10-10z"/>',
+ wissen:'<circle cx="21" cy="21" r="13"/><path d="m31 31 10 10"/>',
+ hilfe:'<circle cx="24" cy="24" r="18"/><path d="M18 19a6 6 0 1 1 9 5c-2 1-3 3-3 5M24 35v1"/>',
+ sicher:'<path d="M24 5c9 4 14 5 14 5v14c0 9-6 15-14 19-8-4-14-10-14-19V10s5-1 14-5zM17 24l5 5 9-10"/>',
+ woerter:'<path d="M8 9h12c3 0 4 2 4 4 0-2 1-4 4-4h12v30H28c-2 0-4 1-4 3 0-2-2-3-4-3H8zM24 13v29"/>',
+ bilder:'<rect x="6" y="9" width="36" height="30" rx="5"/><circle cx="17" cy="19" r="4"/><path d="m8 37 13-12 9 8 5-5 7 7"/>',
+ kompass:'<circle cx="24" cy="24" r="18"/><path d="m31 17-5 11-9 3 5-11z"/>',
+ steuerung:'<rect x="13" y="6" width="22" height="36" rx="11"/><path d="M24 6v14M13 22h22"/>',
+ bergbau:'<path d="M10 38 30 18M18 10c10-2 18 4 20 16-6-7-11-10-20-16z"/>',
+ erkundung:'<circle cx="21" cy="21" r="13"/><path d="m31 31 10 10M21 14v7l5 3"/>',
+ kampf:'<circle cx="24" cy="24" r="14"/><path d="M24 4v10M24 34v10M4 24h10M34 24h10"/>',
+ geld:'<ellipse cx="24" cy="13" rx="15" ry="6"/><path d="M9 13v22c0 3 7 6 15 6s15-3 15-6V13M9 24c0 3 7 6 15 6s15-3 15-6"/>',
+ warnung:'<path d="M24 6 44 40H4zM24 19v10M24 34v1"/>',
+ lupe:'<circle cx="21" cy="21" r="13"/><path d="m31 31 10 10"/>'
+};
+const gdIcon=(n,klasse)=>`<svg ${klasse?'class="'+klasse+'" ':''}viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${GD_ICONS[n]}</svg>`;
+const GD_LOGO='<svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="var(--g-primary)"/><path d="M9 30c4-10 11-16 22-18" fill="none" stroke="var(--g-on-primary)" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 6"/><circle cx="30" cy="12" r="5" fill="var(--g-on-primary)"/><circle cx="10" cy="30" r="3" fill="var(--g-on-primary)"/></svg>';
+const gdArt=()=>'<svg class="g-art" viewBox="0 0 280 170" aria-hidden="true"><ellipse cx="140" cy="92" rx="124" ry="52" fill="none" stroke="var(--g-edge)" stroke-width="2" stroke-dasharray="3 8" transform="rotate(-14 140 92)"/><circle cx="130" cy="92" r="46" fill="var(--g-primary)"/><path d="M92 74c20 8 52 8 76-2M86 102c26 12 62 10 88-4" fill="none" stroke="var(--g-on-primary)" stroke-width="5" stroke-linecap="round" opacity=".55"/><circle cx="34" cy="128" r="9" fill="var(--g-ok)"/><circle cx="212" cy="30" r="13" fill="var(--g-warn)"/><path d="m262 70-34 4 9 9-6 12z" fill="var(--g-ink)"/><g fill="var(--g-ink2)"><circle cx="44" cy="34" r="2.5"/><circle cx="96" cy="14" r="2"/><circle cx="248" cy="138" r="2.5"/><circle cx="178" cy="158" r="2"/></g></svg>';
+// Knopf mit Klick-Wert. art: '' normal, 'is-primary' Hauptknopf, 'is-quiet' leise.
+const gdKnopf=(a,text,v,art,extra)=>`<button type="button" class="g-btn${art?' '+art:''}" data-g="${a}" data-v="${esc(v||'')}" ${extra||''}>${esc(text)}</button>`;
+// Nur https, immer in neuem Tab und ohne Rueckweg.
+const gdExtern=(url,text,klasse,extra)=>String(url||'').indexOf('https://')===0?`<a ${klasse?'class="'+klasse+'" ':''}${extra||''} href="${esc(url)}" target="_blank" rel="noopener noreferrer">${text}</a>`:'';
+const gdNotiz=(text,art)=>`<div class="g-note${art?' is-warn':''}">${gdIcon(art?'warnung':'kompass')}<p>${esc(text)}</p></div>`;
+const gdKopf=(auge,titel,text)=>`<div class="g-head">${auge?`<p class="g-eyebrow">${esc(auge)}</p>`:''}<h1 class="g-h1">${esc(titel)}</h1>${text?`<p class="g-lead">${esc(text)}</p>`:''}</div>`;
+const gdSchritte=g=>g.inhalt.phasen.flatMap(p=>p.schritte.map(a=>({p,a})));
+const gdFertig=(g,p)=>p.schritte.filter(a=>(g.stand[a.id]||{}).fertig).length;
+
+// ----- Ort und Wege
+function gdOrt(){
+ const teile=location.hash.slice(1).split('/');
+ const seite=GD_SEITEN.indexOf(teile[0])>=0?teile[0]:'start';
+ let sub=''; try{sub=decodeURIComponent(teile[1]||'');}catch(e){}
+ return {seite,sub};
+}
+function gdSucheZu(){
+ const k=$('#gdKopf'); if(k&&k.firstElementChild)k.firstElementChild.classList.remove('suchoffen');
+}
+function gdTippZu(){
+ const t=$('#gdTipp'); if(t)t.hidden=true;
+ document.querySelectorAll('#gdRoot .g-wort[aria-expanded=true]').forEach(x=>x.setAttribute('aria-expanded','false'));
+}
+function gdTippAuf(b){
+ const t=$('#gdTipp'), w=gdDaten.inhalt.woerter.find(x=>x.wort===b.dataset.v); if(!t||!w)return;
+ gdTippZu();
+ t.innerHTML=`<b>${esc(w.wort)}</b>${esc(gdX(w))}`;
+ t.classList.toggle('is-oben',b.getBoundingClientRect().bottom>window.innerHeight*0.6);
+ t.hidden=false; b.setAttribute('aria-expanded','true');
+}
+function gdGehe(ziel){
+ gdSucheZu(); gdTippZu();
+ const neu='/guide'+(ziel&&ziel!=='start'?'#'+ziel:'');
+ if(location.pathname+location.hash!==neu)history.pushState(null,'',neu);
+ gdSuche=''; gdKopiert=''; const f=$('#gdFeld'); if(f)f.value='';
+ renderGuide(gdDaten);
+ window.scrollTo(0,0);
+}
+async function gdZurueckZuCanary(){
+ if(state&&state.modus==='anfaenger')await modusSetzen('regulaer');
+ modusGehe('live');
+}
+const gdRueckText=()=>state&&state.modus==='anfaenger'?gdT('Ganz Canary zeigen','Show all of Canary'):gdT('Zurück zu Canary','Back to Canary');
+
+// ----- Kopf
+function gdKopfHtml(){
+ const reiter=s=>`<button type="button" class="g-tab" data-g="gehe" data-v="${s}">${gdSeitenName(s)}</button>`;
+ const sprache=(l,klasse)=>`<button type="button" class="g-tool ${klasse||''}" data-g="sprache" data-v="${l}" aria-pressed="${lang===l}" aria-label="${l==='de'?'Deutsch':'English'}">${l.toUpperCase()}</button>`;
+ return `<div class="g-header">
+  <button type="button" class="g-brand" data-g="gehe" data-v="start">${GD_LOGO}<span>Canary<small>${gdT('Anfänger Guide','Beginner Guide')}</small></span></button>
+  <div class="g-searchbox" role="search"><input type="search" id="gdFeld" class="g-search" autocomplete="off" placeholder="${gdT('Was suchst du?','What are you looking for?')}" aria-label="${gdT('Was suchst du?','What are you looking for?')}" value="${esc(gdSuche)}"><button type="button" class="g-tool" data-g="leeren" id="gdLeeren" aria-label="${gdT('Suche schließen','Close search')}" hidden>✕</button></div>
+  <div class="g-tools">
+   <button type="button" class="g-tool g-lupe" data-g="lupe" aria-label="${gdT('Suchen','Search')}">${gdIcon('lupe')}</button>
+   <div class="g-seg g-nurbreit">${sprache('de')}${sprache('en')}</div>
+   <button type="button" class="g-tool g-nurbreit" data-g="thema" title="${gdT('Hell oder dunkel','Light or dark')}" aria-label="${gdT('Hell oder dunkel','Light or dark')}">◐</button>
+   <button type="button" class="g-tool" data-g="live" title="${gdT('Live Anzeige','Live view')}"><span class="g-nurbreit">${gdT('Live Anzeige','Live view')}</span><span class="g-kurz">Live</span></button>
+   <button type="button" class="g-tool" data-g="menue" title="${gdT('Menü','Menu')}" aria-expanded="false" aria-controls="gdMenu"><span class="g-nurbreit">⋯&nbsp;</span>${gdT('Menü','Menu')}</button>
+   <div class="g-menu" id="gdMenu" hidden>
+    <p class="g-muted" id="gdWer"></p>
+    <div class="g-nurschmal">${sprache('de')} ${sprache('en')}</div>
+    <button type="button" class="g-nurschmal" data-g="thema">◐ ${gdT('Hell oder dunkel','Light or dark')}</button>
+    <button type="button" data-g="optionen">⚙ ${gdT('Optionen','Options')}</button>
+    <button type="button" data-g="schrift">A+ ${gdT('Schriftgröße','Font size')}</button>
+    <button type="button" data-g="neu" id="gdNeu">${gdT('Charakter wechseln','Change character')}</button>
+    <button type="button" data-g="canary" id="gdRueck"></button>
+   </div>
+  </div>
+  <div class="g-tabs" role="navigation" aria-label="${gdT('Bereiche des Guides','Guide sections')}">${GD_SEITEN.map(reiter).join('')}</div>
+  <div class="g-bottom" role="navigation" aria-label="${gdT('Bereiche des Guides','Guide sections')}">${GD_SEITEN.map(s=>`<button type="button" data-g="gehe" data-v="${s}">${gdIcon(s)}<span>${s==='wissen'?gdT('Wissen','Look up'):gdSeitenName(s)}</span></button>`).join('')}</div>
+ </div>`;
+}
+// Aendert nur Eigenschaften, der Kopf wird dabei nicht neu gebaut.
+function gdKopfStand(g,ort){
+ $('#gdRoot').querySelectorAll('.g-tabs [data-v],.g-bottom [data-v]').forEach(b=>{
+  if(b.dataset.v===ort.seite&&!gdSuche)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
+ const wer=g.char?g.char+' · '+g.fertig+' '+gdT('von','of')+' '+g.gesamt+' '+gdT('Schritten','steps'):gdT('Noch kein Charakter gewählt','No character chosen yet');
+ if($('#gdWer').textContent!==wer)$('#gdWer').textContent=wer;
+ $('#gdNeu').hidden=!g.char;
+ const rueck=gdRueckText(); if($('#gdRueck').textContent!==rueck)$('#gdRueck').textContent=rueck;
+ $('#gdLeeren').hidden=!gdSuche;
+}
+function gdMenue(auf){
+ const m=$('#gdMenu'); if(!m)return;
+ m.hidden=!auf;
+ const b=document.querySelector('#gdRoot [data-g="menue"]'); if(b)b.setAttribute('aria-expanded',String(auf));
+}
+document.addEventListener('click',e=>{const m=$('#gdMenu'); if(m&&!m.hidden&&e.target.closest&&!e.target.closest('.g-tools'))gdMenue(false);});
+
+// ----- Start
+function gdWahlKarten(g){
+ const k=[['bergbau',gdT('Bergbau','Mining'),gdT('Ruhig und planbar: Erz abbauen und verkaufen. Die Venture kannst du sofort fliegen.','Calm and predictable: mine ore and sell it. You can fly the Venture right away.')],
+  ['erkundung',gdT('Erkundung','Exploration'),gdT('Signale suchen, Behälter hacken, Beute finden.','Scan signals, hack containers, find loot.')],
+  ['kampf',gdT('Kampf','Combat'),gdT('Missionen fliegen und Piraten besiegen.','Fly missions and beat pirates.')]];
+ return `<p><b>${gdT('Tippe auf eine Karte.','Tap a card.')}</b></p><div class="g-choice">${k.map(x=>`<button type="button" class="g-choice-card" data-g="wahl" data-v="${x[0]}" aria-pressed="${g.wahl===x[0]}">${gdIcon(x[0])}<b>${x[1]}</b><span>${x[2]}</span>${g.wahl===x[0]?`<span class="g-badge is-primary">✓ ${gdT('gewählt','chosen')}</span>`:`<span class="g-pick">${gdT('Das wähle ich','I choose this')}</span>`}</button>`).join('')}</div>`;
+}
+function gdWarnungen(g){
+ // Solange der Schritt zum Spielprotokoll noch offen ist, braucht es keine Warnung.
+ const logsDran=!g.char||(!(g.stand.logs||{}).fertig&&!g.uebersprungen.stunde);
+ return (state&&state.log_ok===false&&!logsDran?`<div class="g-note">${gdIcon('kompass')}<div><p><b>${gdT('Noch sehe ich dein Spiel nicht.','I cannot see your game yet.')}</b> ${gdT('Das ist nicht schlimm. Den Ordner kannst du auch oben unter Live Anzeige angeben.','That is fine. You can also enter the folder under Live view at the top.')}</p><div class="g-actions" style="margin-top:12px">${gdKnopf('zeig',gdT('Zeig mir wie','Show me how'),'logs')}</div></div></div>`:'')
+  +(g.char&&!g.verbunden?gdNotiz(gdT('Dieser Charakter ist nicht mehr verbunden. Skills, Geld und Corporation werden nicht aktualisiert.','This character is no longer connected. Skills, wallet and corporation are not updated.'),true):'');
+}
+function gdStartHtml(g){
+ const willkommen=(titel,text,inhalt)=>`<div class="g-hero"><div><h1 class="g-h1">${titel}</h1><p class="g-lead">${text}</p>${inhalt}</div><div class="g-hero-side">${gdArt()}</div></div>`;
+ let oben;
+ if(!g.char&&!g.chars.length)
+  oben=willkommen(gdT('Willkommen in EVE!','Welcome to EVE!'),gdT('Melde deinen Charakter an. Dann zeigt dir Canary immer den nächsten Schritt.','Sign in your character. Canary then always shows you the next step.'),
+   `<div class="g-actions">${gdKnopf('login',gdT('Mit EVE anmelden','Log in with EVE'),'','is-primary')}</div>`);
+ else if(!g.char)
+  oben=willkommen(gdT('Wer bist du?','Who are you?'),gdT('Tippe auf deinen neuen Charakter. Wechseln kannst du später im Menü.','Tap your new character. You can change it later in the menu.'),
+   `<div class="g-actions">${g.chars.map(n=>gdKnopf('char',n,n,'is-primary')).join('')}</div><div class="g-actions">${gdKnopf('login',gdT('Anderen anmelden','Log in another'),'','is-quiet')}</div>`);
+ else{
+  const dran=gdSchritte(g).find(x=>x.a.id===g.naechster);
+  if(!dran)oben=willkommen(gdT('Geschafft!','You did it!'),gdT('Alle offenen Schritte sind erledigt oder übersprungen. Jetzt findest du Leute zum Spielen.','All open steps are done or skipped. Now find people to play with.'),
+    `<div class="g-actions">${gdKnopf('gehe',gdT('Zu den Kanälen','To the channels'),'hilfe','is-primary')}</div>`);
+  else{
+   const n=gdFertig(g,dran.p), von=dran.p.schritte.length, bild=gdBild(g,GD_BILD_SCHRITT[dran.a.id]);
+   const wahl=dran.a.pruefung.art==='wahl';
+   oben=`<div class="g-hero"><div><p class="g-eyebrow">${gdT('Das machst du jetzt','Do this now')} · ${esc(gdX(dran.p.titel))}</p><h1 class="g-h1">${esc(gdX(dran.a.titel))}</h1><p class="g-lead">${gdText(gdX(dran.a.warum)||'',new Set())}</p>
+     ${wahl?'':`<div class="g-actions">${gdKnopf('zeig',gdT('Zeig mir wie','Show me how'),dran.a.id,'is-primary')}</div>`}
+     <div class="g-progress-line"><b>${esc(gdX(dran.p.titel))}: ${n} ${gdT('von','of')} ${von}</b><div class="g-bar" role="progressbar" aria-label="${gdT('Fortschritt der Etappe','Stage progress')}" aria-valuemin="0" aria-valuemax="${von}" aria-valuenow="${n}"><span style="width:${von?Math.round(100*n/von):0}%"></span></div></div></div>
+     <div class="g-hero-side">${bild||gdArt()}</div></div>${wahl?`<div class="g-section">${gdWahlKarten(g)}</div>`:''}`;
+  }
+ }
+ const kachel=(ziel,icon,text)=>`<button type="button" class="g-tile" data-g="gehe" data-v="${ziel}">${gdIcon(icon)}<span>${text}</span></button>`;
+ return oben+gdWarnungen(g)
+  +`<div class="g-tiles">${kachel('schiffe','schiffe',gdT('Schiffe','Ships'))}${kachel('wissen','wissen',gdT('Nachschlagen','Look up'))}${kachel('hilfe','hilfe',gdT('Hilfe','Help'))}${kachel('wissen/sicher','sicher',gdT('Sicher bleiben','Stay safe'))}</div>`
+  +(g.inhalt.regeln.length?`<div class="g-box g-rule">${gdIcon('sicher')}<p>${esc(gdX(g.inhalt.regeln[0]))}</p>${gdKnopf('gehe',gdT('Alle '+g.inhalt.regeln.length+' Regeln','All '+g.inhalt.regeln.length+' rules'),'wissen/sicher','is-quiet')}</div>`:'');
+}
+
+// ----- Mein Weg
+function gdRing(n,von,nr){
+ const p=von?Math.round(100*n/von):0;
+ return `<span class="gdRing" style="background:conic-gradient(var(--green) ${p}%,var(--line) 0)" aria-hidden="true"><span>${n===von&&von?'✓':nr}</span></span>`;
+}
+function gdReiseHtml(g,gezeigt){
+ const dran=gdSchritte(g).find(x=>x.a.id===g.naechster);
+ const station=(p,i)=>{
+  const n=gdFertig(g,p), jetzt=dran&&dran.p.id===p.id;
+  return `<li><button type="button" class="g-station${jetzt?' is-now':''}${gezeigt===p.id?' is-shown':''}" data-g="etappe" data-v="${esc(p.id)}"${gezeigt===p.id?' aria-current="step"':''}>${gdRing(n,p.schritte.length,i+1)}<span>${esc(gdX(p.titel))}</span><small>${jetzt?gdT('du bist hier','you are here')+' · ':''}${n} ${gdT('von','of')} ${p.schritte.length}${g.uebersprungen[p.id]?' · '+gdT('übersprungen','skipped'):''}</small></button></li>`;};
+ const alle=g.inhalt.phasen;
+ return `<div class="g-way"><ol class="g-path">${alle.slice(0,4).map(station).join('')}</ol>${alle.length>4?`<p class="g-later">${gdT('Später','Later')}</p><ol class="g-path is-later">${alle.slice(4).map((p,i)=>station(p,i+4)).join('')}</ol>`:''}</div>`;
+}
+function gdAktionen(g,a){
+ const st=g.stand[a.id]||{fertig:''};
+ if(a.pruefung.art==='wahl')return gdWahlKarten(g);
+ if(st.fertig==='auto')
+  return `<p><span class="g-badge is-ok">✓ ${gdT('Von Canary erkannt','Detected by Canary')}${st.datum?' · '+esc(tagText(st.datum)):''}</span></p>`;
+ if(st.fertig==='hand')
+  return `<div class="g-actions">${gdKnopf('zurueck',gdT('Haken entfernen','Remove tick'),a.id)}</div>`;
+ const art=a.pruefung.art;
+ let hinweis='';
+ if(art==='erfolg'&&!g.wahl)hinweis=gdT('Wähle zuerst eine Tätigkeit.','Choose an activity first.');
+ else if(art==='erfolg'&&g.wahl==='erkundung')hinweis=gdT('Ein gelungenes Hacken erkennt Canary nur mit englischem Client.','Canary only detects a successful hack with an English client.');
+ else if(st.anzeichen)hinweis=gdT('Canary sieht dazu schon etwas. Wenn du fertig bist, hake ab.','Canary already sees something for this. Tick it once you are done.');
+ else if(art!=='manuell'&&art!=='erfolg')hinweis=gdT('Canary erkennt das selbst, das kann bis zu einer Stunde dauern.','Canary detects this itself, which can take up to an hour.');
+ return (hinweis?`<p class="g-muted">${esc(hinweis)}</p>`:'')
+  +`<div class="g-actions">${gdKnopf('haken',gdT('✓ Erledigt','✓ Done'),a.id,'is-primary')}</div>`;
+}
+function gdSchrittHtml(g,a){
+ const ok=!!(g.stand[a.id]||{}).fertig, jetzt=a.id===g.naechster;
+ const wie=gdX(a.wie)||[], bild=gdBild(g,GD_BILD_SCHRITT[a.id]);
+ const gesehen=new Set(), warum=gdText(gdX(a.warum)||'',gesehen);
+ const anleitung=wie.length&&a.pruefung.art!=='wahl'?`<div><h3 class="g-h3">${gdT("So geht's",'How to do it')}</h3><ol class="g-how">${wie.map(x=>`<li><span>${gdText(x,gesehen)}</span></li>`).join('')}</ol></div>`:'';
+ return `<details class="g-step${ok?' is-done':''}${jetzt?' is-now':''}" data-gd="s:${esc(a.id)}"><summary><span class="g-check" aria-hidden="true">${ok?'✓':jetzt?'➜':''}</span><span>${esc(gdX(a.titel))}</span><span class="g-badges">${a.freiwillig?`<span class="g-badge">${gdT('Freiwillig','Optional')}</span>`:''}${ok?`<span class="g-badge is-ok">${gdT('erledigt','done')}</span>`:jetzt?`<span class="g-badge is-primary">${gdT('jetzt','now')}</span>`:''}</span></summary>
+  <div class="g-body"><p>${warum}</p>${bild?`<div class="g-step-cols">${anleitung}${bild}</div>`:anleitung}
+  ${a.quelle?`<p class="g-muted">${gdExtern(a.quelle,gdT('Quelle: Anleitung im Netz','Source: guide on the web'))}</p>`:''}${gdAktionen(g,a)}</div></details>`;
+}
+function gdWegHtml(g,sub){
+ if(!g.char)return gdKopf('',gdT('Dein Weg','Your path'),gdT('Dafür muss Canary wissen, wer du bist.','For this Canary needs to know who you are.'))+`<div class="g-actions">${gdKnopf('gehe',gdT('Charakter wählen','Choose character'),'start','is-primary')}</div>`;
+ const dran=gdSchritte(g).find(x=>x.a.id===g.naechster);
+ const alle=g.inhalt.phasen;
+ const p=alle.find(x=>x.id===sub)||(dran?dran.p:alle[alle.length-1]);
+ const nr=alle.indexOf(p)+1, n=gdFertig(g,p), weg=!!g.uebersprungen[p.id];
+ return `<div class="g-head"><h2 class="g-h2">${gdT('Dein Weg','Your path')}</h2><p class="g-muted">${gdT('Tippe auf eine Etappe, um ihre Schritte zu sehen.','Tap a stage to see its steps.')}</p></div>`
+  +gdReiseHtml(g,p.id)+gdWarnungen(g)
+  +`<div class="g-stage-head">${gdRing(n,p.schritte.length,nr)}<div><p class="g-eyebrow">${gdT('Etappe','Stage')} ${nr} ${gdT('von','of')} ${alle.length} · ${n} ${gdT('von','of')} ${p.schritte.length} ${gdT('Schritten','steps')}</p><h1 class="g-h1">${esc(gdX(p.titel))}</h1><p class="g-lead">${esc(gdX(p.ziel))}</p></div></div>
+   <div class="g-steps">${p.schritte.map(a=>gdSchrittHtml(g,a)).join('')}</div>
+   <div class="g-actions">${weg?gdKnopf('nichtweiter',gdT('Etappe wieder einplanen','Include this stage again'),p.id):gdKnopf('weiter',gdT('Das kann ich schon, Etappe überspringen','I know this, skip the stage'),p.id)}</div>`;
+}
+
+// ----- Schiffe
+// Fitting aus dem Importtext: Blöcke sind Unten, Mitte, Oben, Rigs, danach Drohnen und Fracht.
+const GD_BILD='https://images.evetech.net/types/';
+function gdTeile(f){
+ const bloecke=[[]];
+ f.eft.split(String.fromCharCode(10)).slice(1).forEach(z=>{
+  z=z.trim();
+  if(!z){bloecke.push([]);return;}
+  let name=z.split(',')[0], anzahl=1; const i=name.lastIndexOf(' x');
+  if(i>0&&Number(name.slice(i+2))){anzahl=Number(name.slice(i+2));name=name.slice(0,i);}
+  bloecke[bloecke.length-1].push([name,anzahl]);
+ });
+ return bloecke;
+}
+function gdSlotsHtml(f){
+ const b=gdTeile(f);
+ const namen=[gdT('Unten','Low'),gdT('Mitte','Mid'),gdT('Oben','High'),'Rigs'];
+ const teil=x=>`<div class="gdTeil">${f.teile[x[0]]?`<img src="${GD_BILD}${encodeURIComponent(f.teile[x[0]])}/icon?size=64" alt="" width="40" height="40" loading="lazy">`:''}<span>${x[1]>1?x[1]+' × ':''}${esc(x[0])}</span></div>`;
+ const zeile=(titel,liste)=>liste.length?`<div class="g-rack"><b>${titel}</b><div>${liste.map(teil).join('')}</div></div>`:'';
+ // Reihenfolge wie im Spiel: Oben zuerst.
+ return zeile(namen[2],b[2]||[])+zeile(namen[1],b[1]||[])+zeile(namen[0],b[0]||[])+zeile(namen[3],b[3]||[])+zeile(gdT('Dazu','Extra'),b.slice(4).flat());
+}
+function gdPunkte(g,s){
+ const hat=g.skills?(g.skills[String(s.typeID)]||0):0;
+ let k='';
+ for(let i=1;i<=5;i++)k+=`<i class="${i<=Math.min(hat,s.stufe)?'da':i<=s.stufe?'soll':''}"></i>`;
+ return `<div class="gdSkill"><span>${esc(s.name)}</span><span class="gdPips" role="img" aria-label="${gdT('Stufe','Level')} ${esc(s.stufe)}${g.skills?', '+gdT('du hast','you have')+' '+esc(hat):''}">${k}</span>${g.skills&&hat>=s.stufe?'<span>✓</span>':'<span></span>'}</div>`;
+}
+const gdTaetigkeit=a=>({bergbau:gdT('Bergbau','Mining'),erkundung:gdT('Erkundung','Exploration'),kampf:gdT('Kampf','Combat')})[a]||a;
+function gdPreis(p){
+ if(Math.round(p/1000)*1000>=1e6){const z=(p/1e6).toFixed(1);return (lang==='en'?z:z.replace('.',','))+' '+gdT('Mio.','M');}
+ return Math.round(p/1000)+' '+gdT('Tausend','k');
+}
+// Die ersten zwei Saetze sofort, der Rest unter "Mehr dazu".
+function gdKurz(t){
+ const i=t.indexOf('. '), j=i<0?-1:t.indexOf('. ',i+2);
+ return j<0?[t,'']:[t.slice(0,j+1),t.slice(j+2)];
+}
+function gdFitHtml(g,f){
+ const info=gdKurz(gdX(f.info)||''), gesehen=new Set();
+ const fehlt=g.skills?f.skills.filter(s=>(g.skills[String(s.typeID)]||0)<s.stufe).length:null;
+ const bild=(groesse,breit,hoch,alt)=>f.schiff_id?`<img class="g-render" src="${GD_BILD}${encodeURIComponent(f.schiff_id)}/render?size=${groesse}" alt="${esc(alt)}" width="${breit}" height="${hoch}" loading="lazy">`:'';
+ const kopiert=gdKopiert===f.id;
+ return `<details class="g-fit" data-gd="f:${esc(f.id)}"><summary>${bild(256,256,176,'')}<span><span class="g-fit-name">${esc(f.schiff)}</span><span class="g-muted">${esc(gdTaetigkeit(f.aktivitaet))} · ${esc(f.volk)}</span></span>
+  ${fehlt===null?'':fehlt?`<span class="g-badge is-warn">${fehlt} ${fehlt===1?gdT('Skill fehlt noch','skill still missing'):gdT('Skills fehlen noch','skills still missing')}</span>`:`<span class="g-badge is-ok">${gdT('du kannst es fliegen','you can fly it')}</span>`}</summary>
+  <div class="g-fit-body"><div class="g-fit-top">${bild(512,512,512,f.schiff)}<div>${f.preis?`<p><span class="g-badge is-primary">${gdT('Etwa','About')} ${gdPreis(f.preis)} ISK ${gdT('in Jita, Stand','in Jita, as of')} ${esc(tagText(g.inhalt.stand))}</span></p>`:''}<p>${gdText(info[0],gesehen)}</p>${info[1]?`<details class="g-more" data-gd="i:${esc(f.id)}"><summary>${gdT('Mehr dazu','More about it')}</summary><p>${gdText(info[1],gesehen)}</p></details>`:''}</div></div>
+  <div><h3 class="g-h3">${gdT('So kommt das Fitting ins Spiel','How to get the fit into the game')}</h3><ol class="g-flow" style="margin-top:12px"><li>${gdT('Hier auf Fitting kopieren klicken.','Click Copy fit here.')}</li><li>${gdT('Im Spiel das Ausrüstungsfenster öffnen (Alt und F).','Open the fitting window in game (Alt and F).')}</li><li>${gdT('Aus der Zwischenablage importieren.','Import from the clipboard.')}</li></ol>
+   <div class="g-actions">${gdKnopf('kopieren',kopiert?gdT('✓ Kopiert','✓ Copied'):gdT('Fitting kopieren','Copy fit'),f.id,'is-primary')}</div>
+   ${kopiert?`<p class="g-muted" role="status">${gdT('Jetzt im Spiel: Ausrüstungsfenster, aus Zwischenablage importieren.','Now in game: fitting window, import from clipboard.')}</p>`:''}</div>
+  <div><h3 class="g-h3">${gdT('Was eingebaut wird','What gets fitted')}</h3><div class="g-slots">${gdSlotsHtml(f)}</div></div>
+  <details class="g-more" data-gd="t:${esc(f.id)}"><summary>${gdT('Importtext zeigen','Show import text')}</summary><pre class="gdEft">${esc(f.eft)}</pre></details>
+  <div><h3 class="g-h3">${gdT('Diese Skills brauchst du','Skills you need')}</h3><p class="g-muted">${gdT('Grün: hast du. Gelber Rahmen: fehlt noch.','Green: you have it. Yellow frame: still missing.')}${g.skills?'':' '+gdT('Canary kennt deine Skills noch nicht, deshalb ist alles gelb.','Canary does not know your skills yet, so everything is yellow.')}</p><div class="gdSkills">${f.skills.map(s=>gdPunkte(g,s)).join('')}</div></div></div></details>`;
+}
+function gdSchiffeHtml(g){
+ const gruppen=['bergbau','erkundung','kampf'];
+ if(g.wahl)gruppen.sort((a,b)=>(b===g.wahl)-(a===g.wahl));
+ return gdKopf('',gdT('Deine Schiffe','Your ships'),gdT('Nimm das Schiff zu dem Volk, das du beim Erstellen deines Charakters gewählt hast. Die Ausrüstung ist ein Vorschlag. Im Spiel ist sie noch nicht erprobt.','Take the ship of the race you chose when you created your character. The fitting is a suggestion. It has not been tested in game yet.'))
+  +gruppen.map(a=>{
+   const karten=`<div class="g-fits">${g.inhalt.fittings.filter(f=>f.aktivitaet===a).map(f=>gdFitHtml(g,f)).join('')}</div>`;
+   return !g.wahl||a===g.wahl?`<div class="g-section"><div class="g-head"><h2 class="g-h2">${gdTaetigkeit(a)}</h2></div>${karten}</div>`
+    :`<details class="g-group g-section" data-gd="g:${a}"><summary>${gdTaetigkeit(a)}</summary>${karten}</details>`;}).join('');
+}
+
+// ----- Nachschlagen
+const GD_THEMEN=[['steuerung','Steuerung','Controls'],['bergbau','Bergbau','Mining'],['erkundung','Erkundung','Exploration'],['kampf','Kampf','Combat'],['geld','Geld und Handel','Money and trade']];
+const GD_HILFE_BEREICHE=['verlust','hilfe','links'];
+// Adressen im Text anklickbar machen. Erst escapen, dann verlinken.
+function gdLinks(t){
+ const muster=new RegExp('(https://)?([a-z0-9-]+[.])+(com|org|net|de|tech)([/][A-Za-z0-9_./-]*[A-Za-z0-9_-])?','g');
+ return esc(t).replace(muster,m=>`<a href="${m.indexOf('https://')===0?m:'https://'+m}" target="_blank" rel="noopener noreferrer">${m}</a>`);
+}
+// Begriffe aus der Woerterliste unterstreichen, je Block nur beim ersten Mal.
+let gdMuster=null, gdMusterVon=null;
+function gdText(t,gesehen){
+ const g=gdDaten;
+ if(gdMusterVon!==g.inhalt.woerter){
+  gdMusterVon=g.inhalt.woerter;
+  const namen=g.inhalt.woerter.map(w=>[w.wort.split(' (')[0],w.wort]).sort((a,b)=>b[0].length-a[0].length);
+  const frei='A-Za-zÄÖÜäöüß0-9-';
+  gdMuster={karte:new Map(namen),re:namen.length?new RegExp('(^|[^'+frei+'])('+namen.map(n=>n[0]).join('|')+')((?:s|n|en)?)(?!['+frei+'])','g'):null};
+ }
+ const teile=gdLinks(t).split(new RegExp('(<a [^>]*>[^<]*</a>)'));
+ if(!gdMuster.re)return teile.join('');
+ return teile.map((x,i)=>i%2?x:x.replace(gdMuster.re,(alles,vor,name,ende)=>{
+  const wort=gdMuster.karte.get(name);
+  if(!wort||gesehen.has(wort))return alles;
+  gesehen.add(wort);
+  return `${vor}<button type="button" class="g-wort" data-g="wort" data-v="${esc(wort)}" aria-expanded="false" aria-describedby="gdTipp">${name}${ende}</button>`;})).join('');
+}
+function gdKartenListe(g,liste){
+ return `<div class="g-list">${liste.map(x=>{
+  const bild=gdBild(g,GD_BILD_KARTE[x.id]), gesehen=new Set();
+  return `<details class="g-acc" data-gd="k:${esc(x.id)}"><summary><span>${esc(gdX(x.titel))}</span>${bild?gdIcon('bilder','g-pic'):''}</summary><div class="g-body">${bild}<ul>${(gdX(x.punkte)||[]).map(t=>`<li>${gdText(t,gesehen)}</li>`).join('')}</ul>${x.quelle?`<p class="g-muted">${gdExtern(x.quelle,gdT('Quelle: Anleitung im Netz','Source: guide on the web'))}</p>`:''}</div></details>`;}).join('')}</div>`;
+}
+const gdRegelnHtml=g=>`<ol class="g-rules">${g.inhalt.regeln.map(r=>`<li><span>${esc(gdX(r))}</span></li>`).join('')}</ol>`;
+function gdZonen(){
+ const z=[['is-ok','Highsec '+gdT('1,0 bis 0,5','1.0 to 0.5'),gdT('Die Polizei (CONCORD) kommt. Trotzdem nicht völlig sicher.','The police (CONCORD) responds. Still not completely safe.')],
+  ['is-warn','Lowsec '+gdT('0,4 bis 0,1','0.4 to 0.1'),gdT('Keine CONCORD. Gefahr!','No CONCORD. Danger!')],
+  ['is-danger','Nullsec '+gdT('0,0','0.0'),gdT('Keine Regeln. Sehr gefährlich.','No rules. Very dangerous.')]];
+ return `<div class="g-zones">${z.map(x=>`<div class="g-zone ${x[0]}"><b>${x[1]}</b>${x[2]}</div>`).join('')}</div>`;
+}
+const gdWoerter=g=>g.inhalt.woerter.slice().sort((a,b)=>a.wort.localeCompare(b.wort));
+function gdWissenHtml(g,sub){
+ const zurueck=`<div class="g-back">${gdKnopf('gehe',gdT('← Alle Themen','← All topics'),'wissen','is-quiet')}</div>`;
+ const thema=GD_THEMEN.find(x=>x[0]===sub);
+ if(thema)return zurueck+gdKopf(gdT('Nachschlagen','Look up'),gdT(thema[1],thema[2]),'')+gdKartenListe(g,g.inhalt.karten.filter(x=>x.bereich===sub));
+ if(sub==='woerter')return zurueck+gdKopf(gdT('Nachschlagen','Look up'),gdT('Was heißt das?','What does it mean?'),'')
+  +`<div class="g-words">${gdWoerter(g).map(w=>`<div class="g-word" data-wort="${esc(w.wort)}"><b>${esc(w.wort)}</b>${esc(gdX(w))}</div>`).join('')}</div>`;
+ if(sub==='sicher')return zurueck+gdKopf(gdT('Nachschlagen','Look up'),gdT('So bleibst du sicher','Stay safe'),'')
+  +gdZonen()+`<div class="g-section">${gdRegelnHtml(g)}</div>`;
+ if(sub==='bilder')return zurueck+gdKopf(gdT('Nachschlagen','Look up'),gdT('Die wichtigsten Abläufe als Bild','The main steps as pictures'),'')
+  +`<div class="gdBilder">${['sicherheit','bergbau','scannen','hacken','dscan','handel','verlust','karte'].map(x=>gdBild(g,x)).join('')}</div>`;
+ const themen=GD_THEMEN.slice();
+ if(g.wahl)themen.sort((a,b)=>(b[0]===g.wahl)-(a[0]===g.wahl));
+ const kachel=(v,icon,text)=>`<button type="button" class="g-topic" data-g="gehe" data-v="wissen/${v}">${gdIcon(icon)}<span>${text}</span></button>`;
+ return gdKopf('',gdT('Was willst du wissen?','What do you want to know?'),'')
+  +`<div class="g-topics">${themen.map(x=>kachel(x[0],x[0],gdT(x[1],x[2]))).join('')}${kachel('woerter','woerter',gdT('Wörter','Words'))}${kachel('sicher','sicher',gdT('Sicher bleiben','Stay safe'))}${kachel('bilder','bilder',gdT('Bilder','Pictures'))}</div>`;
+}
+
+// ----- Hilfe
+// "Anfänger-Hilfe (Rookie Help)": deutsch der Name davor, englisch der in Klammern.
+function gdKanalName(e){
+ const i=e.name.indexOf(' (');
+ if(e.url||i<0)return e.name;
+ return lang==='en'?e.name.slice(i+2,e.name.length-1):e.name.slice(0,i);
+}
+const gdNameKnopf=(e,art)=>{const n=gdKanalName(e);return gdKnopf('name',gdKopiert==='n:'+n?gdT('✓ Kopiert','✓ Copied'):gdT('Name kopieren','Copy name'),n,art);};
+function gdKanalHtml(e,gruppe){
+ const innen=`<b>${esc(e.name)}</b><span class="g-badge">${e.sprache==='de'?gdT('deutsch','German'):gdT('englisch','English')}</span><p>${esc(gdX(e.info))}</p>`;
+ const marke=`data-kanal="${esc(gruppe+'|'+e.name)}"`;
+ return e.url?gdExtern(e.url,innen,'g-link',marke):`<div class="g-link" ${marke}>${innen}${gdNameKnopf(e)}</div>`;
+}
+function gdHilfeHtml(g){
+ const kanaele=g.inhalt.kanaele, chat=kanaele.find(k=>k.id==='chat'), erster=chat&&(chat.eintraege.find(e=>e.name.indexOf(lang==='en'?'Anfänger-Hilfe':'German Help')===0)||chat.eintraege[0]);
+ const titel={chat:gdT('Im Spiel','In game'),discord:'Discord',youtube:'YouTube',twitch:'Twitch'};
+ const ich=lang==='en'?'en':'de';
+ const karten=g.inhalt.karten.filter(x=>GD_HILFE_BEREICHE.indexOf(x.bereich)>=0)
+  .sort((a,b)=>GD_HILFE_BEREICHE.indexOf(a.bereich)-GD_HILFE_BEREICHE.indexOf(b.bereich));
+ return gdKopf('',gdT('Du brauchst Hilfe?','Need help?'),'')
+  +(erster?`<div class="g-ask"><h2 class="g-h2">${gdT('Frag einfach','Just ask')}</h2><p class="g-lead">${esc(gdKanalName(erster))}</p><p>${esc(gdX(erster.info))} ${gdT('Beim Chatfenster auf das Plus klicken und den Namen suchen.','In game click the plus in the chat window and search the name.')}</p><div class="g-actions">${gdNameKnopf(erster,'is-primary')}</div></div>`:'')
+  +gdNotiz(gdT('Gib nirgends dein Passwort ein und zahle nie etwas im Voraus. Geprüft wurde, dass es die Seiten und Einladungen gibt, nicht was dort geschrieben wird.','Never type your password anywhere and never pay anything first. We checked that the pages and invites exist, not what is written there.'),true)
+  +`<div class="g-section"><div class="g-head"><h2 class="g-h2">${gdT('Hier kannst du fragen','Where you can ask')}</h2><p class="g-muted">${gdT('Geprüft am','Checked on')} ${esc(tagText(g.inhalt.stand))}.</p></div>
+   ${['chat','discord','youtube','twitch'].map(id=>{
+    const gr=kanaele.find(k=>k.id===id); if(!gr)return '';
+    const liste=gr.eintraege.slice().sort((a,b)=>(b.sprache===ich)-(a.sprache===ich));
+    const alle=gdOffen.has('a:'+id);
+    return `<div class="g-stack" data-gruppe="${id}"><h3 class="g-h3">${titel[id]}</h3><div class="g-links">${(alle?liste:liste.slice(0,3)).map(e=>gdKanalHtml(e,id)).join('')}</div>${!alle&&liste.length>3?`<div>${gdKnopf('alle',gdT('Alle '+liste.length+' zeigen','Show all '+liste.length),id)}</div>`:''}</div>`;}).join('<br>')}</div>`
+  +`<div class="g-section"><div class="g-head"><h2 class="g-h2">${gdT('Etwas ist schiefgegangen?','Something went wrong?')}</h2></div>${gdKartenListe(g,karten)}</div>`;
+}
+
+// ----- Suche
+function gdTreffer(g){
+ const f=gdSuche.trim().toLowerCase();
+ const passt=t=>t.toLowerCase().indexOf(f)>=0;
+ const txt=p=>{const x=gdX(p);return Array.isArray(x)?x.join(' '):x||'';};
+ const gruppen=[];
+ const dazu=(titel,liste)=>{if(liste.length)gruppen.push([titel,liste.slice(0,5)]);};
+ if(g.char)dazu(gdT('Schritte','Steps'),gdSchritte(g).filter(x=>passt(txt(x.a.titel)+' '+txt(x.a.warum)+' '+txt(x.a.wie))).map(x=>['s:'+x.a.id,txt(x.a.titel)]));
+ dazu(gdT('Themen','Topics'),g.inhalt.karten.filter(x=>passt(txt(x.titel)+' '+txt(x.punkte))).map(x=>['k:'+x.id,txt(x.titel)]));
+ dazu(gdT('Wörter','Words'),gdWoerter(g).filter(w=>passt(w.wort+' '+txt(w))).map(w=>['w:'+w.wort,w.wort+': '+txt(w)]));
+ dazu(gdT('Schiffe','Ships'),g.inhalt.fittings.filter(x=>passt(x.schiff+' '+x.volk+' '+gdTaetigkeit(x.aktivitaet)+' '+txt(x.info))).map(x=>['f:'+x.id,x.schiff+' · '+gdTaetigkeit(x.aktivitaet)]));
+ dazu(gdT('Kanäle','Channels'),g.inhalt.kanaele.flatMap(k=>k.eintraege.map(e=>[k.id,e])).filter(x=>passt(x[1].name+' '+gdX(x[1].info))).map(x=>['c:'+x[0]+'|'+x[1].name,x[1].name]));
+ dazu(gdT('Regeln','Rules'),g.inhalt.regeln.filter(r=>passt(txt(r))).map(r=>['r:',txt(r)]));
+ return gruppen;
+}
+function gdSucheHtml(g){
+ const gruppen=gdTreffer(g);
+ if(!gruppen.length)return `<div class="g-box"><p>${gdT('Nichts gefunden. Frag im Chat German Help.','Nothing found. Ask in the Rookie Help chat.')}</p><div class="g-actions">${gdKnopf('gehe',gdT('Zur Hilfe','To help'),'hilfe','is-primary')}</div></div>`;
+ return gruppen.map(gr=>`<div class="g-section" style="margin-top:0;margin-bottom:28px"><h2 class="g-h3">${gr[0]}</h2><div class="g-hits">${gr[1].map(t=>`<button type="button" class="g-hit" data-g="treffer" data-v="${esc(t[0])}">${esc(t[1])}</button>`).join('')}</div></div>`).join('');
+}
+function gdOeffne(v){
+ const g=gdDaten, art=v.slice(0,1), id=v.slice(2);
+ let ziel='start';
+ if(art==='s'){const x=gdSchritte(g).find(s=>s.a.id===id); if(x){ziel='weg/'+x.p.id;gdSchritt=id;gdZiel='s:'+id;}}
+ else if(art==='k'){
+  const k=g.inhalt.karten.find(x=>x.id===id);
+  if(k){ziel=GD_THEMEN.some(t=>t[0]===k.bereich)?'wissen/'+k.bereich:'hilfe';gdNurKarte(v);gdZiel=v;}
+ }
+ else if(art==='w'){ziel='wissen/woerter';gdZiel=v;}
+ else if(art==='f'){const x=g.inhalt.fittings.find(f=>f.id===id); if(x){ziel='schiffe';gdOffen.add('g:'+x.aktivitaet);gdOffen.add(v);gdZiel=v;}}
+ else if(art==='c'){ziel='hilfe';gdOffen.add('a:'+id.split('|')[0]);gdZiel=v;}
+ else ziel='wissen/sicher';
+ const inhalt=$('#gdInhalt'); if(inhalt)delete inhalt.dataset.h;
+ gdGehe(ziel);
+}
+function gdNurKarte(k){
+ [...gdOffen].forEach(x=>{if(x.indexOf('k:')===0)gdOffen.delete(x);});
+ gdOffen.add(k);
+}
+
+// ----- Schaubilder
+const gdSvg=(h,titel,inhalt,klasse)=>`<figure class="gdBild"><figcaption>${titel}</figcaption><svg ${klasse?'class="'+klasse+'" ':''}viewBox="0 0 320 ${h}" role="img" aria-label="${titel}">${inhalt}</svg></figure>`;
+const gdTx=(x,y,t,extra)=>`<text x="${x}" y="${y}" ${extra||''}>${t}</text>`;
+const gdKasten=(x,y,b,h,farbe)=>`<rect x="${x}" y="${y}" width="${b}" height="${h}" rx="8" fill="var(--inset)" stroke="var(--${farbe||'line'})" stroke-width="1.5"/>`;
+const gdPfeil=(x1,y1,x2,y2)=>{const w=Math.atan2(y2-y1,x2-x1),a=(d)=>(x2-7*Math.cos(w+d)).toFixed(1)+','+(y2-7*Math.sin(w+d)).toFixed(1);
+ return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--cyan)" stroke-width="2"/><polygon points="${x2},${y2} ${a(0.5)} ${a(-0.5)}" fill="var(--cyan)"/>`;};
+const GD_BILDER={
+ sicherheit:()=>gdSvg(132,gdT('Wie sicher ist es?','How safe is it?'),
+  [['green','Highsec',gdT('1,0 bis 0,5','1.0 to 0.5'),gdT('Polizei (CONCORD) kommt','Police (CONCORD) responds')],
+   ['gold','Lowsec',gdT('0,4 bis 0,1','0.4 to 0.1'),gdT('Keine CONCORD. Gefahr!','No CONCORD. Danger!')],
+   ['red','Nullsec',gdT('0,0','0.0'),gdT('Keine Regeln. Sehr gefährlich','No rules. Very dangerous')]].map((z,i)=>
+   `<rect x="4" y="${4+i*42}" width="10" height="36" rx="3" fill="var(--${z[0]})"/>`+gdTx(22,20+i*42,z[1],'class="fett"')+gdTx(22,35+i*42,z[2],'class="leise"')+gdTx(100,27+i*42,z[3])).join('')),
+ bergbau:()=>gdSvg(140,gdT('Bergbau: nah genug heran','Mining: get close enough'),
+  `<circle cx="236" cy="70" r="62" fill="none" stroke="var(--cyan)" stroke-dasharray="5 5"/>
+   <polygon points="224,54 250,50 264,68 252,90 228,86 216,70" fill="var(--dim)"/>
+   <polygon points="178,70 150,58 156,70 150,82" fill="var(--txt)"/>
+   <line x1="180" y1="70" x2="218" y2="70" stroke="var(--green)" stroke-width="3"/>`
+  +gdTx(236,116,gdT('Asteroid','Asteroid'),'text-anchor="middle" class="leise"')+gdTx(8,28,gdT('1. Näher als 10 km','1. Closer than 10 km'))+gdTx(8,50,gdT('2. Aufschalten','2. Lock target'))+gdTx(8,72,gdT('3. Laser an','3. Lasers on'))+gdTx(8,124,gdT('Gestrichelt: 10 km (Miner I)','Dashed: 10 km (Miner I)'),'class="leise"')),
+ scannen:()=>gdSvg(118,gdT('Scannen: Kreis immer kleiner','Scanning: ever smaller circle'),
+  [[34,30,'25 %',gdT('Art','Type')],[114,20,'75 %',gdT('Name','Name')],[194,11,'100 %',gdT('Hinwarpen','Warp there')]].map((z,i)=>
+   `<circle cx="${z[0]+8}" cy="46" r="${z[1]}" fill="none" stroke="var(--cyan)" stroke-width="2"/><circle cx="${z[0]+8}" cy="46" r="4" fill="var(--gold)"/>`+gdTx(z[0]+8,94,z[2],'text-anchor="middle" class="fett"')+gdTx(z[0]+8,110,z[3],'text-anchor="middle" class="leise"')+(i<2?gdPfeil(z[0]+42,46,z[0]+62,46):'')).join('')
+  +`<polygon points="262,46 300,30 292,46 300,62" fill="var(--txt)"/>`),
+ hacken:()=>gdSvg(150,gdT('Hacken: den Kern finden','Hacking: find the core'),
+  [[30,70,80,40],[30,70,80,105],[80,40,140,62],[80,105,140,62],[140,62,196,34],[140,62,196,100],[196,34,262,66],[196,100,262,66]].map(l=>`<line x1="${l[0]}" y1="${l[1]}" x2="${l[2]}" y2="${l[3]}" stroke="var(--line)" stroke-width="3"/>`).join('')
+  +[[30,70,'green'],[80,40,'dim'],[80,105,'dim'],[140,62,'red'],[196,34,'gold'],[196,100,'dim'],[262,66,'cyan']].map(k=>`<circle cx="${k[0]}" cy="${k[1]}" r="14" fill="var(--${k[2]})"/>`).join('')
+  +gdTx(30,100,gdT('Start','Start'),'text-anchor="middle"')+gdTx(140,92,gdT('Abwehr','Defense'),'text-anchor="middle"')+gdTx(196,14,gdT('Helfer','Utility'),'text-anchor="middle"')+gdTx(262,98,gdT('Kern','Core'),'text-anchor="middle" class="fett"')+gdTx(8,142,gdT('Kern auf 0 bringen, dein Virus darf nicht auf 0.','Bring the core to 0, keep your virus above 0.'),'class="leise"')),
+ handel:()=>gdSvg(140,gdT('Verkaufen: zwei Wege','Selling: two ways'),
+  gdKasten(4,40,80,44,'cyan')+gdTx(44,67,gdT('Deine Ware','Your goods'),'text-anchor="middle"')+gdPfeil(86,52,128,30)+gdPfeil(86,72,128,104)
+  +gdKasten(132,6,184,52)+gdTx(140,27,gdT('Sofort verkaufen','Sell now'),'class="fett"')+gdTx(140,46,gdT('schnell, oft weniger ISK','fast, often less ISK'))
+  +gdKasten(132,80,184,52)+gdTx(140,101,'Sell Order','class="fett"')+gdTx(140,120,gdT('dein Preis, du wartest','your price, you wait'))),
+ verlust:()=>gdSvg(112,gdT('Schiff verloren, was nun?','Ship lost, what now?'),
+  [[4,'red',gdT('Schiff weg','Ship gone')],[84,'gold',gdT('Kapsel','Capsule')],[164,'green',gdT('Station','Station')],[244,'cyan',gdT('Neu los','Go again')]].map((z,i)=>
+   gdKasten(z[0],20,72,40,z[1])+gdTx(z[0]+36,45,z[2],'text-anchor="middle"')+(i<3?gdPfeil(z[0]+73,40,z[0]+83,40):'')).join('')
+  +gdTx(8,86,gdT('Kapsel wegwarpen: sofort, immer wieder klicken.','Warp your capsule out at once, keep clicking.'),'class="leise"')+gdTx(8,104,gdT('Geht sie kaputt, wachst du im Klon auf.','If it dies, you wake up in your clone.'),'class="leise"')),
+ dscan:()=>gdSvg(130,gdT('Richtungsscan (Alt und D)','Directional scan (Alt and D)'),
+  `<path d="M40 65 L250 12 A220 220 0 0 1 250 118 Z" fill="var(--cyan)" opacity="0.16"/>
+   <polygon points="52,65 28,54 34,65 28,76" fill="var(--txt)"/>
+   <circle cx="180" cy="50" r="6" fill="var(--red)"/><circle cx="216" cy="84" r="6" fill="var(--gold)"/><circle cx="92" cy="112" r="6" fill="var(--dim)"/>`
+  +gdTx(192,54,gdT('Schiff','Ship'))+gdTx(228,88,gdT('Sonden','Probes'))+gdTx(104,118,gdT('außerhalb: nicht in der Liste','outside: not listed'),'class="leise"'))
+};
+const GD_BILD_KARTE={'bergbau-ablauf':'bergbau','erkundung-scannen':'scannen','erkundung-hacken':'hacken','markt-order':'handel','verlust-schiff':'verlust','handelszentren':'karte'};
+const GD_BILD_SCHRITT={sicherheit:'sicherheit',dscan:'dscan',erfolg:'bergbau',verkaufen:'handel','w2-order':'handel',verlust:'verlust','w4-fundstellen':'dscan'};
+// Wege zwischen den Handelsplätzen, vom Server aus der Sternenkarte berechnet.
+function gdKarteSvg(g){
+ const k=g.karte;
+ if(!k||!k.zentren.length)return '';
+ const alle=k.zentren.map(z=>z.xy).concat(...k.routen.map(r=>r.weg));
+ const xs=alle.map(p=>p[0]), ys=alle.map(p=>p[1]);
+ const x0=Math.min(...xs), y0=Math.min(...ys), m=Math.min(270/((Math.max(...xs)-x0)||1),190/((Math.max(...ys)-y0)||1));
+ const P=p=>[(25+(p[0]-x0)*m).toFixed(1),(25+(p[1]-y0)*m).toFixed(1)];
+ const hoch=Math.round(50+(Math.max(...ys)-y0)*m);
+ return gdSvg(hoch+34,gdT('Handelsplätze und Wege ab Jita','Trade hubs and routes from Jita'),
+  k.routen.map(r=>`<polyline points="${r.weg.map(p=>P(p).join(',')).join(' ')}" fill="none" stroke="var(--cyan)" stroke-width="1.5" opacity="0.6"/>`).join('')
+  +k.zentren.map(z=>{const p=P(z.xy), r=k.routen.find(x=>x.nach===z.name);
+    return `<circle cx="${p[0]}" cy="${p[1]}" r="${z.name==='Jita'?9:6}" fill="var(--${z.name==='Jita'?'gold':'cyan'})"/>`
+     +gdTx(p[0],Number(p[1])-12,esc(z.name)+(r?' · '+r.spruenge:''),`text-anchor="middle" class="${z.name==='Jita'?'fett':''}"`);}).join('')
+  +gdTx(8,hoch+14,gdT('Zahl: Sprünge ab Jita durch Highsec.','Number: jumps from Jita through highsec.'),'class="leise"')+gdTx(8,hoch+30,gdT('Im Spiel die Route auf "sicherer" stellen.','In game set your route to "prefer safer".'),'class="leise"'),'g-karte');
+}
+const gdBild=(g,id)=>id==='karte'?gdKarteSvg(g):(GD_BILDER[id]?GD_BILDER[id]():'');
+
+// ----- Zeichnen
+function renderGuide(g){
+ if(!g||view!=='guide')return;
+ gdDaten=g;
+ $('#empty').hidden=true;
+ let wurzel=$('#gdRoot');
+ if(!wurzel){
+  $('#grid').innerHTML='<div class="omPane g-app" id="gdRoot"><div id="gdKopf"></div><div id="gdInhalt"></div><div class="g-tipp" id="gdTipp" role="status" hidden></div></div>';
+  gdSuche='';
+  wurzel=$('#gdRoot'); wurzel.onclick=gdKlick;
+  wurzel.oninput=ev=>{if(ev.target.id==='gdFeld'){gdSuche=ev.target.value;renderGuide(gdDaten);}};
+  wurzel.addEventListener('focusin',ev=>{if(ev.target.classList.contains('g-wort'))gdTippAuf(ev.target);});
+  wurzel.addEventListener('focusout',ev=>{
+   if(ev.target.classList.contains('g-wort'))gdTippZu();
+   // Wer mit der Tabtaste aus dem Menü geht, schliesst es.
+   const n=ev.relatedTarget;
+   if(n&&ev.target.closest('.g-tools')&&!n.closest('.g-tools'))gdMenue(false);
+  });
+  wurzel.onkeydown=ev=>{
+   if(ev.key!=='Escape')return;
+   const m=$('#gdMenu');
+   if(m&&!m.hidden){gdMenue(false);const b=wurzel.querySelector('[data-g="menue"]');if(b)b.focus();}
+   else if(gdSuche){ev.preventDefault();gdSuche='';$('#gdFeld').value='';renderGuide(gdDaten);}
+  };
+ }
+ const kopf=$('#gdKopf');
+ if(kopf.dataset.lang!==lang){kopf.dataset.lang=lang;kopf.innerHTML=gdKopfHtml();}
+ const feld=$('#gdFeld'); if(feld&&feld!==document.activeElement&&feld.value!==gdSuche)feld.value=gdSuche;
+ const ort=gdOrt();
+ // Neuer naechster Schritt: ihn aufklappen und der Etappe folgen.
+ if(g.char&&g.naechster!==gdVorher){
+  if(gdVorher!==null){
+   gdSchritt=null;
+   const alt=g.inhalt&&gdSchritte(g).find(x=>x.a.id===gdVorher);
+   if(alt&&ort.seite==='weg'&&ort.sub===alt.p.id){history.replaceState(null,'','/guide#weg');ort.sub='';}
+  }
+  gdVorher=g.naechster;
+ }
+ gdKopfStand(g,ort);
+ let html;
+ if(!g.da)html=`<div class="g-box"><p>${gdT('Die Datei guide_start.json fehlt.','The file guide_start.json is missing.')}</p></div>`;
+ else{
+  html=gdSuche.trim()?gdSucheHtml(g)
+   :ort.seite==='weg'?gdWegHtml(g,ort.sub)
+   :ort.seite==='schiffe'?gdSchiffeHtml(g)
+   :ort.seite==='wissen'?gdWissenHtml(g,ort.sub)
+   :ort.seite==='hilfe'?gdHilfeHtml(g)
+   :gdStartHtml(g);
+  html+=`<div class="g-foot"><span class="g-muted">${gdT('Stand der Inhalte','Content as of')} ${esc(tagText(g.inhalt.stand))}. ${gdT('Bei den meisten Schritten und Themen steht eine Quelle. Das Spiel ändert sich, im Zweifel gilt, was du im Spiel siehst.','Most steps and topics list a source. The game changes, when in doubt trust what you see in game.')}</span>${gdKnopf('canary',gdRueckText(),'','is-quiet')}</div>`;
+ }
+ const inhalt=$('#gdInhalt');
+ if(inhalt.dataset.h!==html){
+  // Der Tastaturfokus ueberlebt das Neuzeichnen.
+  const merk=gdFokusMerken(inhalt);
+  const altWeg=inhalt.querySelector('.g-way');
+  const altOrt=altWeg?[altWeg.scrollLeft,(altWeg.querySelector('.is-shown')||{dataset:{}}).dataset.v]:null;
+  inhalt.dataset.h=html; inhalt.dataset.ort=location.hash; inhalt.innerHTML=html; gdTippZu();
+  inhalt.querySelectorAll('details[data-gd]').forEach(d=>{
+   const k=d.dataset.gd, schritt=k.indexOf('s:')===0;
+   d.open=schritt?k==='s:'+(gdSchritt===null?g.naechster:gdSchritt):gdOffen.has(k);
+   d.ontoggle=()=>gdToggle(d);
+  });
+  // Am Handy ist der Weg eine Wischzeile: die gezeigte Etappe mittig zeigen,
+  // beim Neuzeichnen bleibt die eigene Wischposition.
+  const weg=inhalt.querySelector('.g-way'), da=weg&&weg.querySelector('.is-shown');
+  if(da){
+   if(altOrt&&altOrt[1]===da.dataset.v)weg.scrollLeft=altOrt[0];
+   else{const a=da.getBoundingClientRect(), w=weg.getBoundingClientRect();weg.scrollLeft+=a.left+a.width/2-w.left-w.width/2;}
+  }
+  if(merk)gdFokusZurueck(inhalt,merk);
+ }
+ if(gdZiel){
+  const z=gdZiel; gdZiel='';
+  const wahl=z.indexOf('w:')===0?'[data-wort="'+CSS.escape(z.slice(2))+'"]'
+   :z.indexOf('c:')===0?'[data-kanal="'+CSS.escape(z.slice(2))+'"]'
+   :'[data-gd="'+CSS.escape(z)+'"]';
+  const el=inhalt.querySelector(wahl);
+  // Nach dem Sprung an den Seitenanfang in gdGehe.
+  if(el)setTimeout(()=>{el.scrollIntoView({block:'start'});gdFokus(el.tagName==='DETAILS'?el.querySelector(':scope>summary'):el);},0);
+ }
+}
+function gdFokus(el){
+ if(!el)return;
+ if(!el.matches('a,button,input,summary'))el.tabIndex=-1;
+ el.focus({preventScroll:true});
+}
+function gdFokusMerken(inhalt){
+ const f=document.activeElement;
+ if(!f||!inhalt.contains(f))return null;
+ const d=f.closest('details[data-gd]');
+ let wahl='';
+ if(f.dataset.g)wahl='[data-g="'+f.dataset.g+'"][data-v="'+CSS.escape(f.dataset.v||'')+'"]';
+ else if(f.tagName==='SUMMARY')wahl=':scope>summary';
+ else if(f.tagName==='A')wahl='a[href="'+CSS.escape(f.getAttribute('href')||'')+'"]';
+ return {gd:d?d.dataset.gd:'',wahl,ort:inhalt.dataset.ort};
+}
+// Gleiches Element, sonst die Zeile des Bereichs, sonst die Ueberschrift.
+function gdFokusZurueck(inhalt,m){
+ const bereich=m.gd?inhalt.querySelector('[data-gd="'+CSS.escape(m.gd)+'"]'):inhalt;
+ let el=bereich&&m.wahl?bereich.querySelector(m.wahl):null;
+ // Nach einem Seitenwechsel steht der Fokus auf der neuen Ueberschrift.
+ if(m.ort!==location.hash&&m.wahl.indexOf('data-g="etappe"')<0)el=null;
+ if(el)gdFokus(el);
+ if(document.activeElement===el&&el)return;
+ if(bereich&&m.gd)gdFokus(bereich.querySelector(':scope>summary'));
+ if(!inhalt.contains(document.activeElement))gdFokus(inhalt.querySelector('h1,h2'));
+}
+// Bei Schritten und Themen ist immer nur eines offen.
+function gdToggle(d){
+ const k=d.dataset.gd, schritt=k.indexOf('s:')===0;
+ if(!d.isConnected)return;
+ if(d.open){
+  if(schritt)gdSchritt=k.slice(2);
+  else if(k.indexOf('k:')===0)gdNurKarte(k);
+  else gdOffen.add(k);
+  if(schritt||k.indexOf('k:')===0){
+   let zu=false;
+   d.parentNode.querySelectorAll(':scope>details[open]').forEach(x=>{if(x!==d){x.open=false;zu=true;}});
+   // Schliesst sich darueber etwas, rutscht die angetippte Zeile sonst aus dem Bild.
+   if(zu&&d.querySelector('summary').getBoundingClientRect().top<0)d.scrollIntoView({block:'start'});
+  }
+ }else if(schritt){
+  if(gdSchritt===k.slice(2)||(gdSchritt===null&&gdDaten.naechster===k.slice(2)))gdSchritt='';
+ }else gdOffen.delete(k);
+}
+window.addEventListener('popstate',()=>{gdSuche='';gdSucheZu();gdTippZu();if(view==='guide'&&gdDaten){const f=$('#gdFeld');if(f)f.value='';renderGuide(gdDaten);}});
+document.querySelectorAll('nav span').forEach(x=>x.addEventListener('click',()=>{if(x.dataset.v!=='guide'){gdSuche='';gdSucheZu();gdTippZu();}}));
+document.addEventListener('click',e=>{if(e.target.closest&&!e.target.closest('.g-wort,#gdTipp'))gdTippZu();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')gdTippZu();});
+async function gdSenden(b){await omSenden(Object.assign({action:'guide'},b));tick();}
+function gdKopieren(text,merke){
+ // Klappt das Kopieren nicht, steht der Text zum Markieren offen da.
+ const hand=()=>{
+  const name=merke.indexOf('n:')===0;
+  if(!name){gdOffen.add('t:'+merke);const i=$('#gdInhalt');if(i)delete i.dataset.h;renderGuide(gdDaten);}
+  alert(gdT('Kopieren ging nicht. Markiere den Text und drücke Strg und C.','Copy failed. Select the text and press Ctrl and C.')+(name?' '+text:''));
+ };
+ const fertig=()=>{gdKopiert=merke;renderGuide(gdDaten);};
+ if(navigator.clipboard)navigator.clipboard.writeText(text).then(fertig,hand); else hand();
+}
+function gdKlick(ev){
+ const b=ev.target.closest&&ev.target.closest('[data-g]'); if(!b)return;
+ const a=b.dataset.g, v=b.dataset.v;
+ if(a==='menue'){gdMenue($('#gdMenu').hidden);return;}
+ if(a==='wort'){gdTippAuf(b);return;}
+ const imMenue=!!b.closest('#gdMenu'), menueKnopf=document.querySelector('#gdRoot [data-g="menue"]');
+ gdMenue(false);
+ // Der Menüeintrag verschwindet, der Fokus geht zurueck zum Menüknopf.
+ if(imMenue&&menueKnopf)menueKnopf.focus({preventScroll:true});
+ const navFokus=()=>{const t=document.querySelector('nav span[data-v="live"]');if(t)t.focus({preventScroll:true});};
+ if(a==='gehe'||a==='etappe'){gdGehe(a==='etappe'?'weg/'+v:v);return;}
+ if(a==='zeig'){gdOeffne('s:'+v);return;}
+ if(a==='treffer'){gdOeffne(v);return;}
+ if(a==='leeren'){gdSuche='';$('#gdFeld').value='';$('#gdKopf').firstElementChild.classList.remove('suchoffen');renderGuide(gdDaten);$('#gdFeld').focus();return;}
+ if(a==='lupe'){if($('#gdKopf').firstElementChild.classList.toggle('suchoffen'))$('#gdFeld').focus();return;}
+ if(a==='sprache'){
+  setLang(v);renderGuide(gdDaten);tick();
+  gdFokus(document.querySelector(imMenue?'#gdRoot [data-g="menue"]':'#gdRoot .g-seg [data-v="'+v+'"]'));
+  return;
+ }
+ // Rechnet vom sichtbaren Zustand aus: ohne gespeicherte Wahl ist der Guide hell.
+ if(a==='thema'){const t=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=t;localStorage.setItem('theme',t);return;}
+ if(a==='live'){modusGehe('live');navFokus();return;}
+ if(a==='canary'){gdZurueckZuCanary().then(navFokus);return;}
+ if(a==='optionen'){$('#gear').click();return;}
+ if(a==='schrift'){$('#fontsize').click();return;}
+ if(a==='alle'){
+  gdOffen.add('a:'+v);renderGuide(gdDaten);
+  const neu=document.querySelectorAll('#gdRoot [data-gruppe="'+v+'"] .g-link')[3];
+  if(neu)gdFokus(neu.matches('a')?neu:neu.querySelector('button'));
+  return;
+ }
+ if(a==='login'){omVerbinden();return;}
+ if(a==='kopieren'){
+  const f=gdDaten.inhalt.fittings.find(x=>x.id===v);
+  if(f){gdOffen.add('f:'+f.id);gdKopieren(f.eft,f.id);}
+  return;
+ }
+ if(a==='name'){gdKopieren(v,'n:'+v);return;}
+ if(a==='char'){
+  if(confirm(gdT(v+' für den Anfänger Guide wählen? Wechseln kannst du später im Menü, dann werden die Haken gelöscht.','Choose '+v+' for the beginner guide? You can change it later in the menu, which deletes the ticks.')))gdSenden({was:'char',char:v});
+ }
+ else if(a==='wahl')gdSenden({was:'wahl',wahl:v});
+ else if(a==='haken'||a==='zurueck')gdSenden({was:'hand',id:v,an:a==='haken'});
+ else if(a==='weiter'||a==='nichtweiter')gdSenden({was:'weiter',id:v,an:a==='weiter'});
+ else if(a==='neu'){
+  if(confirm(gdT('Neu anfangen? Alle Haken werden gelöscht.','Start over? All ticks are deleted.'))){gdVorher=null;gdSchritt=null;gdSenden({was:'neu',sicher:true});}
+ }
+}
+
+// ---------- Kleine Helfer fuer Guide und Startwahl
+function omT(de,en){return lang==='en'?en:de;}
+async function omVerbinden(){
+ const r=await post({action:'esi_login'});
+ if(r.url)window.open(r.url,'_blank');
+ else alert(srv(r.error||'Login konnte nicht gestartet werden.'));
+}
+// Antwortet der Server nicht, soll kein Knopf stumm bleiben.
+async function omSenden(b){
+ try{return await post(b)||{};}
+ catch(e){alert(omT('Canary antwortet nicht. Läuft das Programm noch?','Canary does not answer. Is the program still running?'));return null;}
+}
+
 let tickBusy=false,tickErneut=false;
 async function tick(){
  // Laeuft schon eine Abfrage, wird der Wunsch GEMERKT statt verworfen. Vorher
@@ -28457,8 +29941,9 @@ async function tick(){
     neuladen=true; location.reload(); return;
    }
   }
-  state=d.state;esiTabs();esiHinweis();regionPills();handleAlerts();updateBadge();updateBanner();serverBadge();bootScreen();renderViewInfo();
-  if(state.log_ok===false){renderSetup();return;}
+  state=d.state;modusAnwenden();esiTabs();esiHinweis();regionPills();handleAlerts();updateBadge();updateBanner();serverBadge();bootScreen();renderViewInfo();
+  // Der Guide braucht keine Logs: ein ganz neuer Spieler hat noch keine.
+  if(state.log_ok===false&&view!=='guide'){renderSetup();return;}
   if(!$('#setup').hidden){$('#setup').hidden=true;$('#setup').dataset.built='';}
   if(view!=='live'&&view!=='month'&&view!=='total'&&view!=='analyse')$('#empty').hidden=true;
   // Der Mining/PvP-Umschalter gehört nur zur Live-Ansicht
@@ -28486,6 +29971,7 @@ async function tick(){
    else if(view==='profil')renderProfiles(d.profiles);
    else if(view==='wallet')renderWallet(d.wallet);
    else if(view==='rechner')renderRechner();
+   else if(view==='guide')renderGuide(d.guide);
    else if(view==='jobs'){lastJobs=d.jobs;renderJobs(d.jobs);}
    else if(view==='beute')renderBeute();
    else renderTotal(d.total);
