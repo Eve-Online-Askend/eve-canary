@@ -1,5 +1,15 @@
 [
  {
+  "v": "3.6.1",
+  "d": "2027-01-01",
+  "de": [
+   "Im Anfänger Modus gibt es keine Rudel Warnungen mehr, auch keinen Ton, keine Ansage und keine Meldung dazu. Im regulären Modus bleibt alles wie bisher."
+  ],
+  "en": [
+   "Beginner mode no longer shows gank pack warnings, with no sound, voice or notification for them either. Regular mode stays as before."
+  ]
+ },
+ {
   "v": "3.6.0",
   "d": "2027-01-01",
   "de": [
