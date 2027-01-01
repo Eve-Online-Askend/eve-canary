@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "3.6.1"
+VERSION = "3.6.2"
 
 # Das Canary-Logo als eingebettetes Bild. Bewusst in der Datei und nicht
 # als Extra-Datei: Canary ist EIN Python-Skript, und der Ladebildschirm
@@ -24237,7 +24237,7 @@ function drawOverlayCanvas(d){
   x.fillText(fmtM(sumIsk)+' ISK',W-10,y+11);
   y+=22;
  }
- const alerts=(d.state.alerts||[]).filter(a=>now-a.ts<180&&!(d.state.modus==='anfaenger'&&/^pack/.test(a.kind))).slice(-3).reverse();
+ const alerts=(d.state.alerts||[]).filter(a=>now-a.ts<180&&!(d.state.modus==='anfaenger'&&/^(pack|packinfo|pi)$/.test(a.kind))).slice(-3).reverse();
  x.textAlign='left';x.font='11px sans-serif';
  alerts.forEach(a=>{
   x.fillStyle=(a.kind==='pvp'||a.kind==='cargo'||a.kind==='drones')?'#e8564f':'#e8c645';
@@ -24381,7 +24381,7 @@ async function overlayTick(){
   if(ffVid){drawOverlayCanvas(d);return;}   // Firefox/Safari: Canvas neu zeichnen
   const doc=pipWin.document, now=Date.now()/1000;
   doc.body.style.zoom={1:'1',2:'1.15',3:'1.3'}[fontsize]||'1';
-  const alerts=(d.state.alerts||[]).filter(a=>now-a.ts<180&&!(d.state.modus==='anfaenger'&&/^pack/.test(a.kind))).slice(-3).reverse();
+  const alerts=(d.state.alerts||[]).filter(a=>now-a.ts<180&&!(d.state.modus==='anfaenger'&&/^(pack|packinfo|pi)$/.test(a.kind))).slice(-3).reverse();
   const hot=alerts.some(a=>(a.kind==='pvp'||a.kind==='cargo'||a.kind==='drones')&&now-a.ts<45);
   doc.body.classList.toggle('alarm',hot);
   doc.getElementById('ov').innerHTML=
@@ -29174,10 +29174,10 @@ new MutationObserver(()=>{
  }
 }).observe(document.body,{childList:true,subtree:true});
 
-// Im Anfaenger Modus keine Rudel Warnungen: ohne Banner, Ton, Ansage und Meldung.
+// Im Anfaenger Modus keine Rudel und Extraktor Meldungen: ohne Banner, Ton, Ansage und Meldung.
 function alarmeSichtbar(s){
  const a=(s&&s.alerts)||[];
- return s&&s.modus==='anfaenger'?a.filter(x=>x.kind!=='pack'&&x.kind!=='packinfo'):a;
+ return s&&s.modus==='anfaenger'?a.filter(x=>!/^(pack|packinfo|pi)$/.test(x.kind)):a;
 }
 
 // ---------- Startwahl: regulär oder Anfänger Modus

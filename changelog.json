@@ -1,5 +1,15 @@
 [
  {
+  "v": "3.6.2",
+  "d": "2027-01-01",
+  "de": [
+   "Im Anfänger Modus erscheinen auch keine Extraktor Meldungen vom Planetenabbau mehr. Im regulären Modus bleibt alles wie bisher."
+  ],
+  "en": [
+   "Beginner mode no longer shows extractor messages from planetary industry either. Regular mode stays as before."
+  ]
+ },
+ {
   "v": "3.6.1",
   "d": "2027-01-01",
   "de": [
