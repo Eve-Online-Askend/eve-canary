@@ -1,5 +1,5 @@
 {
- "version": "3.8.0",
+ "version": "3.8.1",
  "files": [
   "eve_dashboard.py",
   "ore_types.json",
@@ -25,15 +25,15 @@
   "install.sh"
  ],
  "repo": "Eve-Online-Askend/eve-canary",
- "tag": "v3.8.0",
+ "tag": "v3.8.1",
  "sha256": {
-  "eve_dashboard.py": "4c6870b048e1dbc56514b6ad79cc522080dde6a0148fcfcce6c270f1e068c170",
+  "eve_dashboard.py": "b45439307975f91debf6d0fd6feac8f76e1ac4fd725f240bff76eb89dafb8b70",
   "ore_types.json": "a704282cb7e6675d4e8cdaf75c778e66044b557765dbed51a2fc3e1b414aac1e",
   "ore_refine.json": "9b887c7d65387cc53be81dfb02738e7a81545b241a256d9a1156b53c4c9202c4",
   "eve_map.json": "3b5e5e06be865e29961f6b8bc8856de6bee8e79540098f3a7ef995a8d0ea84de",
   "npc_factions.json": "4c2ee39b6a8397a39fa15040cc2315eadf52c55ee7ef703c89629e1cc79e0014",
   "site_sigs.json": "2e40d5f12e309b08adaf9ec9701309b8fc11f7802605ce16403bac299ac3db46",
-  "mining_tools.json": "14f8312eabf85ca8b7a7068de4f60b5a917be4362598f00c51298148cd099c99",
+  "mining_tools.json": "0db0fbb63554c4d1e16a63fe18c311f0cafbab4e6a7802d7c6ba3d973f02650f",
   "mission_sigs.json": "cc5d665c5c9905482a2eee839d6fc9d0ba36a01ff14b1b3e35501f53485e076d",
   "mission_items.json": "244a39afa9106b0e94c4318ee06172bbba96613b0e6803a4f0eae3b20239d0d0",
   "mission_fingerprints.json": "191b0c336cb457613295be96c57381888d307633603b2513a67cb633a8b185b0",
