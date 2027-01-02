@@ -1,5 +1,5 @@
 {
- "stand": "2027-01-01",
+ "stand": "2027-01-02",
  "phasen": [
   {
    "id": "stunde",
@@ -26,15 +26,19 @@
       "de": [
        "Auf der EVE Webseite die Kontoverwaltung öffnen.",
        "Dort die Zwei Faktor Anmeldung einschalten.",
+       "Sichere auch dein E-Mail Konto mit zwei Faktoren.",
+       "Gib dein Passwort nur im Spiel, im EVE Launcher und auf login.eveonline.com ein. Prüfe die Adresse. Klicke keine Anmeldelinks aus Mails oder Chats.",
        "Passwort und Codes niemandem geben, auch keinem angeblichen Helfer."
       ],
       "en": [
        "Open account management on the EVE website.",
        "Turn on two factor authentication there.",
+       "Protect your email account with two factors too.",
+       "Enter your password only in the game, in the EVE Launcher and on login.eveonline.com. Check the address. Do not click login links from mails or chats.",
        "Never give your password or codes to anyone, not even a supposed helper."
       ]
      },
-     "quelle": "https://wiki.eveuniversity.org/Getting_Started_in_EVE_Online",
+     "quelle": "https://www.eveonline.com/news/view/important-eve-online-security-update-11-december-2026",
      "pruefung": {
       "art": "manuell"
      }
@@ -42,21 +46,23 @@
     {
      "id": "logs",
      "titel": {
-      "de": "Spielprotokoll einschalten und Charakter verbinden",
-      "en": "Turn on the game log and connect your character"
+      "de": "Charakter verbinden und einmal einloggen",
+      "en": "Connect your character and log in once"
      },
      "warum": {
-      "de": "Nur so sieht Canary, was du tust, und kann Schritte selbst abhaken.",
-      "en": "This is how Canary sees what you do and can tick steps itself."
+      "de": "So findet Canary dein Spielprotokoll und kann Schritte selbst abhaken.",
+      "en": "This way Canary finds your game log and can tick steps itself."
      },
      "wie": {
       "de": [
-       "Im Spiel: Esc drücken, Einstellungen öffnen, \"Spielprotokoll speichern\" einschalten.",
-       "In Canary diesen Charakter mit dem EVE Login verbinden."
+       "Das Verbinden ist meist schon erledigt. Falls nicht, verbinde deinen Charakter in Canary mit dem EVE Login.",
+       "Melde dich mit diesem Charakter einmal im Spiel an.",
+       "Das Spielprotokoll schreibt EVE von selbst. Du musst nichts einschalten."
       ],
       "en": [
-       "In game: press Esc, open Settings, turn on \"Capture Gamelog\".",
-       "In Canary connect this character with the EVE login."
+       "Connecting is usually done already. If not, connect your character in Canary with the EVE login.",
+       "Log in to the game once with this character.",
+       "EVE writes the game log by itself. You do not need to turn anything on."
       ]
      },
      "pruefung": {
@@ -91,8 +97,8 @@
     {
      "id": "fliegen",
      "titel": {
-      "de": "Abdocken, warpen und durch ein Gate springen",
-      "en": "Undock, warp and jump through a gate"
+      "de": "Abdocken, warpen und durch ein Sprungtor springen",
+      "en": "Undock, warp and jump through a stargate"
      },
      "warum": {
       "de": "Das sind die drei Bewegungen, die du ständig brauchst.",
@@ -101,12 +107,14 @@
      "wie": {
       "de": [
        "In der Station auf Abdocken klicken.",
-       "Rechtsklick auf ein Ziel im Weltraum, dann \"Warpen zu\".",
+       "Rechtsklick auf ein weit entferntes Ziel im Weltraum, zum Beispiel eine Station oder einen Planeten. Dann \"Warpen zu\".",
+       "Warpen geht nur, wenn das Ziel mindestens 150 km entfernt ist.",
        "Rechtsklick auf ein Sprungtor (Stargate), dann \"Durch Sprungtor springen\"."
       ],
       "en": [
        "In the station click Undock.",
-       "Right click a target in space, then \"Warp to\".",
+       "Right click a distant target in space, for example a station or a planet. Then \"Warp to\".",
+       "You can only warp if the target is at least 150 km away.",
        "Right click a stargate, then \"Jump through Stargate\"."
       ]
      },
@@ -129,12 +137,14 @@
      },
      "wie": {
       "de": [
-       "Links in der Leiste das Skillfenster öffnen.",
-       "Einen Skill in die Trainingswarteschlange ziehen."
+       "Das Skillfenster öffnen (Alt und X). Das geht auch über die Leiste links.",
+       "Nimm zum Beispiel den Skill Mechanics.",
+       "Zieh ihn in die Trainingswarteschlange."
       ],
       "en": [
-       "Open the Skills window from the bar on the left.",
-       "Drag a skill into the training queue."
+       "Open the Skills window (Alt and X). You can also use the bar on the left.",
+       "Take the skill Mechanics, for example.",
+       "Drag it into the training queue."
       ]
      },
      "pruefung": {
@@ -167,11 +177,17 @@
      "wie": {
       "de": [
        "Alt und M drücken. Dort \"Agenten & Missionen\" und dann \"Karriereagenten\" öffnen.",
-       "Den Agenten für Erkundung möglichst vor dem Agenten für Glücksritter machen."
+       "Flieg zur Station des Agenten und docke an. Wie du ein Ziel setzt, steht unter Nachschlagen in \"Ziel setzen und Route prüfen\".",
+       "Sprich den Agenten an (\"Gespräch beginnen\") und nimm die Mission mit \"Annehmen\" an.",
+       "Wenn die Aufgabe erledigt ist, geh zurück zum Agenten. Klick auf \"Mission abschließen\".",
+       "Mach Erkundung möglichst vor Glücksritter. Glücksritter ist schwerer."
       ],
       "en": [
        "Press Alt and M. Open \"Agents & Missions\", then \"Career Agents\".",
-       "Do Exploration before Soldier of Fortune."
+       "Fly to the agent's station and dock. How to set a destination is explained under Look up in \"Set a destination and check the route\".",
+       "Talk to the agent (\"Start Conversation\") and take the mission with \"Accept\".",
+       "When the task is done, go back to the agent. Click \"Complete Mission\".",
+       "If you can, do Exploration before Soldier of Fortune. Soldier of Fortune is harder."
       ]
      },
      "quelle": "https://wiki.eveuniversity.org/Getting_Started_in_EVE_Online",
@@ -200,11 +216,17 @@
      "wie": {
       "de": [
        "Wähle Industrie (bauen), Enforcer (Missionen gegen Computergegner) oder Glücksritter (Kampf, auch gegen Spieler).",
-       "Alle vier musst du nicht auf einmal machen."
+       "Industrie hat zwei Agenten: Industrieller Produzent und Industrieller Entrepreneur.",
+       "Glücksritter ist schwerer. Mach vorher Enforcer.",
+       "Es läuft wie beim ersten Agenten: hinfliegen, annehmen, abschließen.",
+       "Alle fünf Agenten musst du nicht auf einmal machen."
       ],
       "en": [
        "Pick Industry (building), Enforcer (missions against computer enemies) or Soldier of Fortune (combat, also against players).",
-       "You do not need to do all four at once."
+       "Industry has two agents: Industrialist - Producer and Industrialist - Entrepreneur.",
+       "Soldier of Fortune is harder. Do Enforcer first.",
+       "It works like the first agent: fly there, accept, complete.",
+       "You do not need to do all five agents at once."
       ]
      },
      "quelle": "https://wiki.eveuniversity.org/Guide_to_AIR_Career_Programme",
@@ -231,12 +253,12 @@
       "de": [
        "Links in der Leiste \"Erfolge\" öffnen. Dort liegt auch das frühere AIR Karriereprogramm.",
        "Auf \"Belohnungen beanspruchen\" klicken.",
-       "Im Fenster \"Gelegenheiten\" die täglichen AIR Ziele ansehen."
+       "Such in der Leiste links das Symbol für \"Gelegenheiten\". Sieh dir dort die täglichen AIR Ziele an."
       ],
       "en": [
        "Open \"Achievements\" in the bar on the left. The former AIR Career Program is in there.",
        "Click \"Claim Rewards\".",
-       "Look at the AIR Daily Goals in the \"Opportunities\" window."
+       "Find the \"Opportunities\" icon in the bar on the left. Look at the AIR Daily Goals there."
       ]
      },
      "quelle": "https://www.eveonline.com/news/view/fractured-skies-expansion-notes",
@@ -262,11 +284,13 @@
      "wie": {
       "de": [
        "Meist bist du schon drin. Wenn nicht: im Chatfenster auf das Plus klicken und \"Anfänger-Hilfe\" beitreten. Auf Englisch heißt er \"Rookie Help\".",
+       "Dort wird meistens Englisch geschrieben. Auf Deutsch fragst du im Kanal \"German Help\".",
        "Hilfe ja, aber nimm von Fremden keine Verträge oder Handel an.",
        "Mehr Orte zum Fragen findest du oben unter \"Hilfe\"."
       ],
       "en": [
        "You are usually in it already. If not: click the plus in the chat window and join \"Rookie Help\".",
+       "Most people write English there. If you want to ask in German, use the channel \"German Help\".",
        "Accept help, but no contracts or trades from strangers.",
        "You find more places to ask under \"Help\" at the top."
       ]
@@ -289,16 +313,26 @@
      "wie": {
       "de": [
        "Das Ausrüstungsfenster (Fitting) mit Alt und F öffnen.",
+       "Die Plätze für Module heißen Slots. Es gibt High, Medium und Low Slots.",
+       "High: Waffen und Bergbaulaser. Medium: oft Antrieb und Schild. Low: oft Panzerung und Verstärker.",
+       "Zum Einbauen angedockt ein Modul aus dem Inventar in einen freien Slot ziehen.",
+       "Viele Waffen brauchen passende Munition. Leg sie in den Frachtraum. Rechtsklick auf die Waffe und die Munition wählen.",
        "Auf CPU und Stromnetz (Powergrid) achten. Beides ist begrenzt.",
-       "Kauf am Anfang nur billige Module. Teure Module lohnen sich noch nicht."
+       "Kauf am Anfang nur billige Module. Teure Module lohnen sich noch nicht.",
+       "Wie du kaufst und einbaust, steht unter Nachschlagen in \"Etwas kaufen und einbauen\"."
       ],
       "en": [
        "Open the fitting window with Alt and F.",
-       "Watch CPU and powergrid, both are limited.",
-       "Buy only cheap modules at first. Expensive modules are not worth it yet."
+       "The places for modules are called slots. There are high, medium and low slots.",
+       "High: weapons and mining lasers. Medium: often propulsion and shield. Low: often armor and upgrades.",
+       "To fit, dock and drag a module from your inventory into a free slot.",
+       "Many weapons need matching ammo. Put it in your cargo hold. Right click the weapon and choose the ammo.",
+       "Watch CPU and powergrid. Both are limited.",
+       "Buy only cheap modules at first. Expensive modules are not worth it yet.",
+       "How to buy and fit is explained under Look up in \"Buying and fitting things\"."
       ]
      },
-     "quelle": "https://coinlooting.com/eve-online-beginner-guide/",
+     "quelle": "https://wiki.eveuniversity.org/Fitting_ships",
      "pruefung": {
       "art": "manuell"
      }
@@ -316,7 +350,7 @@
      "wie": {
       "de": [
        "An der Station andocken, die dein Zuhause sein soll.",
-       "Den Charakterbogen öffnen (Alt und A), dann \"Heimatstation\". Diese Station als Heimat festlegen.",
+       "Die Charakterübersicht öffnen (Alt und A), dann \"Heimatstation\". Diese Station als Heimat festlegen.",
        "Aus der Ferne geht das nur selten: einmal im Jahr und nur zu bestimmten Stationen."
       ],
       "en": [
@@ -356,12 +390,14 @@
       "de": [
        "Mechanics, Hull Upgrades, Navigation und Spaceship Command auf IV bringen.",
        "CPU Management und Power Grid Management hast du schon auf IV.",
-       "Als kostenloser Spieler dauert das ungefähr neun Tage. Es läuft auch, wenn du nicht spielst."
+       "Als kostenloser Spieler dauert das ungefähr neun Tage. Es läuft auch, wenn du nicht spielst.",
+       "Leg die Skills in die Warteschlange. Du musst nicht warten: Klick auf Erledigt oder mach mit anderen Schritten weiter."
       ],
       "en": [
        "Train Mechanics, Hull Upgrades, Navigation and Spaceship Command to IV.",
        "CPU Management and Power Grid Management are already at IV.",
-       "As a free player this takes about nine days. It also runs while you are offline."
+       "As a free player this takes about nine days. It also runs while you are offline.",
+       "Put the skills in the queue. You do not have to wait: click Done or go on with other steps."
       ]
      },
      "quelle": "https://wiki.eveuniversity.org/Starting_skills",
@@ -390,19 +426,48 @@
      },
      "wie": {
       "de": [
-       "Bergbau: ruhig, gut zum Reinkommen. Die Venture kannst du sofort fliegen. Die Pioneer braucht vorher Training.",
+       "Bergbau: ruhig, gut zum Reinkommen. Die Venture kannst du sofort fliegen. Du musst sie aber erst bekommen.",
        "Erkundung: scannen und hacken, mit der Fregatte deines Volkes: Magnate (Amarr), Heron (Caldari), Imicus (Gallente) oder Probe (Minmatar).",
-       "Kampf: Missionen und Kopfgelder mit einer Fregatte deines Volkes."
+       "Kampf: Missionen und Kopfgelder mit einer Fregatte deines Volkes.",
+       "Zum Ausprobieren: Auf jeder Station in Exordium gibt es \"AIR-Akademie-Schiffe\". Sie sind gratis und fertig ausgerüstet, auch eine Venture ist dabei.",
+       "Du hast immer nur eines davon. Diese Schiffe können Exordium nicht verlassen."
       ],
       "en": [
-       "Mining: calm, good to start with. You can fly the Venture right away. The Pioneer needs training first.",
+       "Mining: calm, good to start with. You can fly the Venture right away. But you have to get one first.",
        "Exploration: scanning and hacking, with the frigate of your race: Magnate (Amarr), Heron (Caldari), Imicus (Gallente) or Probe (Minmatar).",
-       "Combat: missions and bounties in a frigate of your race."
+       "Combat: missions and bounties in a frigate of your race.",
+       "To try things out: every station in Exordium has \"AIR Academy Ships\". They are free and already fitted, a Venture is one of them.",
+       "You only have one of them at a time. These ships cannot leave Exordium."
       ]
      },
      "quelle": "https://wiki.eveuniversity.org/Alpha_clone",
      "pruefung": {
       "art": "wahl"
+     }
+    },
+    {
+     "id": "dscan",
+     "titel": {
+      "de": "Den Richtungsscan (D Scan) ausprobieren",
+      "en": "Try the Directional Scan (D Scan)"
+     },
+     "warum": {
+      "de": "Er zeigt Schiffe in deiner Nähe, oft bevor du sie siehst. Getarnte Schiffe zeigt er nicht.",
+      "en": "It shows ships near you, often before you see them. It does not show cloaked ships."
+     },
+     "wie": {
+      "de": [
+       "Alt und D drücken. Das Fenster Richtungsscan geht auf.",
+       "Mit der Taste V oder dem Scan Knopf suchen. Lies, was in der Liste steht."
+      ],
+      "en": [
+       "Press Alt and D. The Directional Scan window opens.",
+       "Press V or the scan button to search. Read what the list shows."
+      ]
+     },
+     "quelle": "https://wiki.eveuniversity.org/Tips_for_New_Players",
+     "pruefung": {
+      "art": "manuell"
      }
     },
     {
@@ -417,14 +482,24 @@
      },
      "wie": {
       "de": [
-       "Bergbau: in einen Asteroidengürtel warpen, näher als 10 km heranfliegen, Asteroid aufschalten (Strg und Klick), Laser einschalten.",
-       "Achte auf den Chat \"Lokal\". Manchmal greifen Piraten vom Computer an. Docke an, wenn fremde Kampfschiffe oder Sonden auftauchen.",
+       "Bergbau: Du brauchst eine Venture mit zwei Miner I (Bergbaulaser). Die Venture gibt der Karriereagent \"Industrieller Entrepreneur\", oder du kaufst sie am Markt. Miner I kaufst du am Markt.",
+       "Wie das geht, steht unter Nachschlagen in \"Etwas kaufen und einbauen\".",
+       "Bergbau: In Exordium gibt es keine Asteroidengürtel. Öffne die Agency (Alt und M), wähle \"Ressourcenabbau\" und \"Erzanomalien\" und warpe zu \"Von ORE verwalteter Asteroidengürtel\". Außerhalb von Exordium warpst du in einen normalen Asteroidengürtel.",
+       "Klick in der Übersicht auf einen Asteroiden und drück Q. Dein Schiff fliegt hin.",
+       "Näher als 10 km: Asteroid aufschalten (Strg und Klick). Dann die Laser mit F1 und F2 einschalten, oder klick sie an.",
+       "Drohnen brauchst du zum Abbauen nicht. Willst du sie nutzen, lern vorher das Skillbuch Light Drone Operation.",
+       "Achte auf den Chat \"Lokal\". Manchmal greifen Piraten vom Computer an. Docke an, wenn fremde Kampfschiffe oder Sonden auftauchen. Sonden siehst du mit dem D Scan.",
        "Erkundung: Du brauchst einen Sondenwerfer mit Sonden, für Data Sites einen Data Analyzer, für Relic Sites einen Relic Analyzer. Signal auf 100 Prozent bringen, hinwarpen und hacken.",
        "Kampf: eine Mission der Stufe 1 annehmen oder eine Kampfanomalie anfliegen."
       ],
       "en": [
-       "Mining: warp to an asteroid belt, get closer than 10 km, lock an asteroid (Ctrl and click), switch on the laser.",
-       "Watch the \"Local\" chat. Computer pirates sometimes attack. Dock if strange combat ships or probes appear.",
+       "Mining: you need a Venture with two Miner I (mining lasers). The career agent \"Industrialist - Entrepreneur\" gives you a Venture, or you buy it on the market. Buy Miner I on the market.",
+       "How to do that is explained under Reference in \"Buying and fitting things\".",
+       "Mining: Exordium has no asteroid belts. Open the Agency (Alt and M), choose \"Resource Harvesting\" and \"Ore Anomalies\" and warp to an \"ORE Managed Asteroid Belt\". Outside Exordium, warp to a normal asteroid belt.",
+       "Click an asteroid in the Overview and press Q. Your ship flies there.",
+       "Closer than 10 km: lock the asteroid (Ctrl and click). Then switch on the lasers with F1 and F2, or click them.",
+       "You do not need drones to mine. If you want to use them, learn the skill book Light Drone Operation first.",
+       "Watch the \"Local\" chat. Computer pirates sometimes attack. Dock if strange combat ships or probes appear. The D Scan shows you probes.",
        "Exploration: you need a probe launcher with probes, a Data Analyzer for data sites and a Relic Analyzer for relic sites. Bring the signal to 100 percent, warp there and hack.",
        "Combat: take a level 1 mission or warp to a combat anomaly."
       ]
@@ -472,41 +547,18 @@
      "wie": {
       "de": [
        "Oben rechts an der Übersicht auf die drei Punkte klicken und \"Übersichtseinstellungen öffnen\" wählen.",
-       "Nach großen Updates kurz prüfen, ob noch alles angezeigt wird.",
-       "Prüfe, dass Spielerschiffe, Piraten, Wracks, Stationen und Sprungtore in der Liste erscheinen."
+       "Prüfe, dass Spielerschiffe, Piraten, Wracks, Stationen und Sprungtore in der Liste erscheinen.",
+       "Fehlt etwas? In den Übersichtseinstellungen unter \"Typen\" wählst du aus, was angezeigt wird. Danach speichern.",
+       "Nach großen Updates kurz prüfen, ob noch alles angezeigt wird."
       ],
       "en": [
        "Click the three dots at the top right of the Overview and choose \"Open Overview Settings\".",
-       "After big updates check that everything still shows.",
-       "Check that player ships, pirates, wrecks, stations and stargates show up in the list."
+       "Check that player ships, pirates, wrecks, stations and stargates show up in the list.",
+       "Is something missing? In the Overview settings, under \"Types\", you choose what is shown. Then save.",
+       "After big updates check that everything still shows."
       ]
      },
      "quelle": "https://wiki.eveuniversity.org/Overview",
-     "pruefung": {
-      "art": "manuell"
-     }
-    },
-    {
-     "id": "dscan",
-     "titel": {
-      "de": "Den Richtungsscan (D Scan) ausprobieren",
-      "en": "Try the Directional Scan (D Scan)"
-     },
-     "warum": {
-      "de": "Er zeigt Schiffe in deiner Nähe, oft bevor du sie siehst. Getarnte Schiffe zeigt er nicht.",
-      "en": "It shows ships near you, often before you see them. It does not show cloaked ships."
-     },
-     "wie": {
-      "de": [
-       "Alt und D drücken. Das Fenster Richtungsscan geht auf.",
-       "Mit der Taste V oder dem Scan Knopf suchen. Lies, was in der Liste steht."
-      ],
-      "en": [
-       "Press Alt and D. The Directional Scan window opens.",
-       "Press V or the scan button to search. Read what the list shows."
-      ]
-     },
-     "quelle": "https://wiki.eveuniversity.org/Tips_for_New_Players",
      "pruefung": {
       "art": "manuell"
      }
@@ -520,8 +572,8 @@
     "en": "Before you leave Exordium"
    },
    "ziel": {
-    "de": "Draußen endet der Schutz. Lies zuerst die fünf Warnungen. Der sechste Schritt zeigt dir den Weg hinaus.",
-    "en": "The protection ends outside. Read the five warnings first. The sixth step shows you the way out."
+    "de": "Draußen endet der Schutz. Lies zuerst die fünf Warnungen. Danach folgt eine freiwillige Missionsreihe. Der letzte Schritt zeigt dir den Weg hinaus.",
+    "en": "The protection ends outside. Read the five warnings first. Then comes an optional mission series. The last step shows you the way out."
    },
    "schritte": [
     {
@@ -564,11 +616,15 @@
      "wie": {
       "de": [
        "Die Sicherung (Safety) auf Grün lassen. Dann kannst du nicht aus Versehen etwas Verbotenes tun.",
-       "Aus gelben Behältern nichts nehmen. Das sind oft Köder."
+       "Die Sicherung ist ein kleiner Knopf an deiner Schiffsanzeige unten.",
+       "Aus gelben Behältern nichts nehmen. Das sind oft Köder.",
+       "Lehne jede Herausforderung zum Duell von Fremden ab. Nimmst du an, darf der andere dich auch im Highsec angreifen. CONCORD und die Sicherung schützen dich dann nicht."
       ],
       "en": [
        "Keep safety green. Then you cannot break the law by accident.",
-       "Take nothing from yellow containers. They are often bait."
+       "The safety is a small button on your ship display at the bottom.",
+       "Take nothing from yellow containers. They are often bait.",
+       "Decline every duel invitation from strangers. If you accept, they may attack you even in highsec. CONCORD and your safety do not protect you then."
       ]
      },
      "quelle": "https://wiki.eveuniversity.org/Crimewatch",
@@ -588,12 +644,12 @@
      },
      "wie": {
       "de": [
-       "In der Station versichern (Rechtsklick auf das Schiff, \"Versichern\"). Das gilt 12 Wochen und deckt nur den Rumpf, nicht Module und Fracht. Zerstört CONCORD dein Schiff, gibt es nichts.",
+       "In der Station versichern (Rechtsklick auf das Schiff, \"Versichern\"). Das gilt 12 Wochen und deckt nur das Schiff selbst, nicht Module und Fracht. Zerstört CONCORD dein Schiff, gibt es nichts.",
        "Geld für ein Ersatzschiff behalten.",
        "Implantate sind weg, wenn die Kapsel zerstört wird."
       ],
       "en": [
-       "Insure in the station (right click the ship, \"Insure\"). It lasts 12 weeks and covers the hull only, not modules or cargo. If CONCORD destroys your ship, you get nothing.",
+       "Insure in the station (right click the ship, \"Insure\"). It lasts 12 weeks and covers only the ship itself, not modules or cargo. If CONCORD destroys your ship, you get nothing.",
        "Keep money for a replacement ship.",
        "Implants are gone if your capsule is destroyed."
       ]
@@ -617,12 +673,16 @@
       "de": [
        "Jeden Vertrag vollständig lesen.",
        "Angebote wie \"ich verdopple dein Geld\" immer ablehnen.",
-       "Nimm keine Transportaufträge ins Lowsec an, bei denen du viel ISK als Pfand zahlen musst."
+       "Nimm keine Transportaufträge ins Lowsec an, bei denen du viel ISK als Pfand zahlen musst.",
+       "Vorsicht, wenn das Ziel ein Gebäude von Spielern ist. Vielleicht kannst du dort nicht abliefern. Dann kannst du dein Pfand verlieren, auch im Highsec.",
+       "Nimm am Anfang nur Aufträge zu normalen Stationen des Spiels (NPC) an."
       ],
       "en": [
        "Read every contract completely.",
        "Always refuse offers like \"I double your ISK\".",
-       "Do not accept delivery jobs into lowsec where you must pay a lot of ISK as a deposit."
+       "Do not accept delivery jobs into lowsec where you must pay a lot of ISK as a deposit.",
+       "Be careful if the destination is a building owned by players. You may not be able to deliver there. Then you can lose your deposit, even in highsec.",
+       "At the start, only take jobs to normal stations of the game (NPC)."
       ]
      },
      "quelle": "https://wiki.eveuniversity.org/Scams",
@@ -637,22 +697,56 @@
       "en": "Travel safely"
      },
      "warum": {
-      "de": "Der Autopilot lässt dich weit vor dem Gate stehen. Dort bist du leichte Beute.",
-      "en": "The autopilot drops you far from the gate. That makes you easy prey."
+      "de": "Der Autopilot lässt dich weit vor dem Sprungtor stehen. Dort bist du leichte Beute.",
+      "en": "The autopilot drops you far from the stargate. That makes you easy prey."
      },
      "wie": {
       "de": [
+       "Vor dem Losfliegen die Route ansehen. Ist ein System darauf unter 0,5, führt sie durch Lowsec oder Nullsec.",
+       "Wie das geht, steht unter Nachschlagen in \"Ziel setzen und Route prüfen\".",
        "Mit wertvoller Fracht selbst fliegen statt Autopilot.",
        "Teure Ladung auf mehrere Fahrten aufteilen.",
-       "PLEX nie verladen, sie bleiben im PLEX Vault."
+       "PLEX nie verladen, sie bleiben im PLEX-Tresor."
       ],
       "en": [
+       "Check the route before you fly. If a system on it is below 0.5, it goes through lowsec or nullsec.",
+       "How to do that is explained under Reference in \"Set a destination and check the route\".",
        "Fly by hand with valuable cargo.",
        "Split expensive cargo into several trips.",
        "Never haul PLEX, keep them in the PLEX Vault."
       ]
      },
      "quelle": "https://wiki.eveuniversity.org/Tips_for_New_Players",
+     "pruefung": {
+      "art": "manuell"
+     }
+    },
+    {
+     "id": "visions",
+     "freiwillig": true,
+     "titel": {
+      "de": "Die Missionsreihe \"Visionen der Größe\" spielen",
+      "en": "Play the \"Visions of Greatness\" mission series"
+     },
+     "warum": {
+      "de": "Sie ist für neue Spieler geeignet und startet noch im geschützten Gebiet.",
+      "en": "It suits new players and starts while you are still in protected space."
+     },
+     "wie": {
+      "de": [
+       "Flieg zum System Manifest.",
+       "Wie du ein Ziel setzt, steht unter Nachschlagen in \"Ziel setzen und Route prüfen\".",
+       "Sprich in der Station \"Manifest V - AIR Laboratories-Handelszentrum\" mit Cassandra Ahfrim.",
+       "Korvetten und Zerstörer sind in den Simulationen nicht erlaubt. Nimm am besten eine einfache Fregatte deines Volkes."
+      ],
+      "en": [
+       "Fly to the system Manifest.",
+       "How to set a destination is explained under Reference in \"Set a destination and check the route\".",
+       "Talk to Cassandra Ahfrim in the station \"AIR Laboratories Trade Center\" (Manifest V).",
+       "Corvettes and destroyers are not allowed in the simulations. It is best to take a basic frigate of your race."
+      ]
+     },
+     "quelle": "https://wiki.eveuniversity.org/Exordium",
      "pruefung": {
       "art": "manuell"
      }
@@ -669,13 +763,19 @@
      },
      "wie": {
       "de": [
-       "Flieg zum System Manifest und spring durch das Sprungtor nach Yulai. Oder nutze einmal den Shipcaster (eine Art Schleuder) in das Gebiet deines Volkes.",
-       "Geschenkte Schiffe der Akademie bleiben in Exordium. Nimm ein eigenes Schiff.",
-       "Der Shipcaster geht nur hin, nicht zurück. Setze draußen eine neue Heimatstation, sonst wachst du nach einem Verlust der Kapsel wahrscheinlich wieder in Exordium auf."
+       "Flieg zum System Manifest und spring durch das Sprungtor nach Yulai.",
+       "Oder reise einmal mit dem Schiffswerfer (englisch Shipcaster, eine Art Schleuder) in das Gebiet deines Volkes.",
+       "Der Schiffswerfer steht für Amarr in Ichorah, für Caldari in Tatrys, für Gallente in Mondaekus und für Minmatar in Dettisolin.",
+       "Wie du ein Ziel setzt, steht unter Nachschlagen in \"Ziel setzen und Route prüfen\".",
+       "AIR-Akademie-Schiffe bleiben in Exordium. Nimm ein eigenes Schiff, zum Beispiel ein gekauftes.",
+       "Der Schiffswerfer geht nur hin, nicht zurück. Setze draußen eine neue Heimatstation, sonst wachst du nach einem Verlust der Kapsel wahrscheinlich wieder in Exordium auf."
       ],
       "en": [
-       "Fly to the system Manifest and jump through the stargate to Yulai. Or use the shipcaster (a kind of launcher) once to your empire.",
-       "Free ships from the Academy stay in Exordium. Take your own ship.",
+       "Fly to the system Manifest and jump through the stargate to Yulai.",
+       "Or use the shipcaster (a kind of launcher) once to travel to your empire's space.",
+       "The shipcaster is in Ichorah for Amarr, in Tatrys for Caldari, in Mondaekus for Gallente and in Dettisolin for Minmatar.",
+       "How to set a destination is explained under Reference in \"Set a destination and check the route\".",
+       "AIR Academy Ships stay in Exordium. Take your own ship, for example one you bought.",
        "The shipcaster is one way. Set a new home station outside, or you will probably wake up in Exordium again if you lose your capsule."
       ]
      },
@@ -710,7 +810,7 @@
      },
      "wie": {
       "de": [
-       "Im Skillfenster gibt es \"Skill Plans\". Dort findest du auch fertige Pläne (Certified Plans).",
+       "Im Skillfenster gibt es \"Skillpläne\". Dort findest du auch fertige Pläne (\"Zertifizierte Pläne\").",
        "Nimm den Plan, der zu deiner Tätigkeit passt.",
        "Du kannst bis zu zehn eigene Pläne speichern.",
        "Lass immer etwas in der Warteschlange. Skills laufen auch, wenn du nicht spielst."
@@ -748,12 +848,16 @@
       "de": [
        "Den Skill \"Drones\" bis Stufe IV in die Warteschlange legen.",
        "Kauf das Skillbuch \"Light Drone Operation\" und lerne es. Ohne Stufe I kannst du keine leichten Drohnen benutzen. Jede weitere Stufe macht sie stärker.",
-       "Als Alpha kannst du beide bis Stufe V lernen. IV reicht jetzt."
+       "Wie du ein Skillbuch kaufst und lernst, steht unter Nachschlagen in \"Etwas kaufen und einbauen\".",
+       "Als Alpha kannst du beide bis Stufe V lernen. IV reicht jetzt.",
+       "Leg die Skills in die Warteschlange. Du musst nicht warten: Klick auf Erledigt oder mach mit anderen Schritten weiter."
       ],
       "en": [
        "Put the skill \"Drones\" into the queue up to level IV.",
        "Buy the skill book \"Light Drone Operation\" and train it. Without level I you cannot use light drones. Each further level makes them stronger.",
-       "As Alpha you can train both to V. IV is enough for now."
+       "How to buy and train a skill book is under Look up in \"Buying and fitting things\".",
+       "As Alpha you can train both to V. IV is enough for now.",
+       "Put the skills into the queue. You do not need to wait: click Done or carry on with other steps."
       ]
      },
      "quelle": "https://wiki.eveuniversity.org/Alpha_clone",
@@ -782,13 +886,15 @@
       "de": [
        "Bergbau: Mining IV, Mining Frigate IV, Mining Upgrades (Alpha höchstens IV).",
        "Erkundung: Hacking III und Archaeology III. Dazu Astrometric Rangefinding II und Astrometric Acquisition II. Astrometrics III hast du schon.",
-       "Kampf: die Fregatte deines Volkes auf IV, dazu dein Geschützskill (Small Hybrid, Projectile oder Energy Turret).",
+       "Kampf: die Fregatte deines Volkes auf IV, dazu der Geschützskill für dein Volk.",
+       "Gallente und Caldari: Small Hybrid Turret. Amarr: Small Energy Turret. Minmatar: Small Projectile Turret.",
        "Mehr als diese Alpha Grenzen geht nur mit Omega."
       ],
       "en": [
        "Mining: Mining IV, Mining Frigate IV, Mining Upgrades (Alpha at most IV).",
        "Exploration: Hacking III and Archaeology III. Also Astrometric Rangefinding II and Astrometric Acquisition II. You already have Astrometrics III.",
-       "Combat: the frigate of your race to IV, plus your turret skill (Small Hybrid, Projectile or Energy Turret).",
+       "Combat: the frigate of your race to IV, plus the turret skill for your race.",
+       "Gallente and Caldari: Small Hybrid Turret. Amarr: Small Energy Turret. Minmatar: Small Projectile Turret.",
        "Going beyond these Alpha limits needs Omega."
       ]
      },
@@ -819,29 +925,40 @@
       "de": [
        "Sofort verkaufen heißt: Du nimmst das Angebot eines Käufers (Buy Order).",
        "Verkaufsorder (Sell Order) heißt: Du nennst deinen Preis und wartest.",
-       "Die Order kostet eine Brokergebühr, in NPC Stationen 3 Prozent oder weniger, mindestens 100 ISK. Sie kommt nicht zurück.",
-       "Beim Verkauf kommt Umsatzsteuer dazu, als Alpha 7,5 Prozent.",
+       "Rechtsklick auf den Gegenstand, dann \"Verkaufen\".",
+       "Stell im Fenster die \"Dauer\" von \"Unverzüglich\" auf eine Zeit, zum Beispiel \"3 Tage\".",
+       "Trag deinen Preis ein und bestätige.",
+       "Die Order kostet eine Brokergebühr (im Spiel \"Maklergebühr\"), in NPC Stationen 3 Prozent oder weniger, mindestens 100 ISK. Sie kommt nicht zurück.",
+       "Beim Verkauf kommt Umsatzsteuer dazu, meist 7,5 Prozent für Alpha.",
+       "In Exordium kostet eine eigene Order 5 Prozent zusätzlich.",
        "Starte mit etwas Billigem und prüfe den Preis vorher."
       ],
       "en": [
        "Selling at once means: you take a buyer's offer (buy order).",
        "A sell order means: you name your price and wait.",
+       "Right click the item, then \"Sell This Item\".",
+       "In the window, change \"Duration\" from \"Immediate\" to a time, for example \"3 Days\".",
+       "Enter your price and confirm.",
        "The order costs a broker fee, 3 percent or less in NPC stations, at least 100 ISK. You do not get it back.",
-       "A sales tax is added on every sale, 7.5 percent as Alpha.",
+       "A sales tax is added on every sale, usually 7.5 percent for Alpha.",
+       "In Exordium your own order costs an extra 5 percent.",
        "Start with something cheap and check the price first."
       ]
      },
      "quelle": "https://wiki.eveuniversity.org/Trading",
      "pruefung": {
-      "art": "wallet",
-      "ref_types": [
-       "brokers_fee"
-      ]
+      "art": "manuell"
      },
      "weitere_quellen": [
       "https://wiki.eveuniversity.org/Tax",
       "https://sde.hoboleaks.space/tq/clonestates.json"
-     ]
+     ],
+     "anzeichen": {
+      "log": [],
+      "wallet": [
+       "brokers_fee"
+      ]
+     }
     },
     {
      "id": "w2-lesezeichen",
@@ -855,14 +972,18 @@
      },
      "wie": {
       "de": [
-       "Strg und B speichert den Ort, an dem du gerade bist.",
+       "Strg und B öffnet das Fenster zum Speichern eines Ortes.",
+       "Erst wenn du das Fenster bestätigst, wird der Ort gemerkt. Es zählt die Stelle, an der du in diesem Moment bist.",
        "Mit L öffnest du das Fenster mit deinen Orten.",
-       "Fluchtpunkt: Drücke Strg und B, während du zwischen zwei Orten warpst. So liegt der Punkt mitten im All und du kannst dorthin fliehen."
+       "Fluchtpunkt: Während du zwischen zwei Orten warpst, drücke Strg und B. Bestätige das Fenster sofort, noch im Warp.",
+       "So liegt der Punkt mitten im All und du kannst dorthin fliehen."
       ],
       "en": [
-       "Ctrl and B saves the place where you are.",
+       "Ctrl and B opens the window for saving a location.",
+       "The place is only saved when you confirm the window. What counts is where you are at that moment.",
        "L opens the window with your locations.",
-       "Escape point: press Ctrl and B while you warp between two places. The point then lies in open space and you can flee there."
+       "Escape point: while you warp between two places, press Ctrl and B. Confirm the window at once, while still in warp.",
+       "The point then lies in open space and you can flee there."
       ]
      },
      "quelle": "https://wiki.eveuniversity.org/Bookmarks",
@@ -891,12 +1012,12 @@
       "de": [
        "Dem Chatkanal \"Overview (EVE Uni)\" beitreten.",
        "Die Anleitung steht oben im Kanal (Nachricht des Tages).",
-       "Danach im All testen: Siehst du Schiffe, Tore und Stationen?"
+       "Danach im All testen: Siehst du Schiffe, Sprungtore und Stationen?"
       ],
       "en": [
        "Join the chat channel \"Overview (EVE Uni)\".",
        "The instructions are at the top of the channel (message of the day).",
-       "Then test it in space: do you see ships, gates and stations?"
+       "Then test it in space: do you see ships, stargates and stations?"
       ]
      },
      "quelle": "https://wiki.eveuniversity.org/Overview",
@@ -924,14 +1045,18 @@
      },
      "wie": {
       "de": [
-       "Im Fenster \"Gelegenheiten\" die AIR Tagesziele ansehen.",
+       "Öffne das Fenster \"Gelegenheiten\". Du findest es über das Menü der Leiste links.",
+       "Dort siehst du die \"Täglichen AIR-Ziele\".",
        "Jeder Tag hat fünf Ziele. Jedes erledigte bringt 500.000 ISK vor Steuer.",
-       "Wer zwei der vier Karriereziele schafft, bekommt 10.000 Skillpunkte.",
+       "Vier Ziele gehören zu je einem Karriereweg. Eins ist allgemein.",
+       "Schaffst du zwei der vier Karriereziele, bekommst du 10.000 Skillpunkte.",
        "Du musst nicht alle machen. Kein Stress."
       ],
       "en": [
-       "Look at the AIR Daily Goals in the \"Opportunities\" window.",
+       "Open the \"Opportunities\" window. You find it through the menu of the bar on the left.",
+       "There you see the AIR Daily Goals.",
        "Each day has five goals. Each finished one pays 500,000 ISK before tax.",
+       "Four goals belong to one career path each. One is general.",
        "Finish two of the four career goals and you get 10,000 skill points.",
        "You do not need to do all of them. No stress."
       ]
@@ -1015,12 +1140,20 @@
       "de": [
        "Schau in die Corporation-Suche im Spiel und ins deutsche Forum (Rekrutierung).",
        "Frage: Sprecht ihr meine Sprache? Wann spielt ihr? Helft ihr Neuen?",
+       "Frage auch: Seid ihr im Krieg? Ist Eigenbeschuss (Friendly Fire) an?",
+       "Eine Spieler-Corp mit eigener Struktur oder Zollstation kann im Krieg sein. Dann dürfen Gegner dich auch im Highsec angreifen und CONCORD hilft nicht.",
+       "Mit Eigenbeschuss dürfen auch Leute aus deiner Corp dich angreifen.",
+       "Anfänger-Corps des Spiels (NPC) kann man nicht bekriegen.",
        "Zahle nie eine Beitrittsgebühr. Übergib keine Sachen zum \"Transport\".",
        "Auf zkillboard.com siehst du, ob eine Corp eigene Mitglieder abschießt."
       ],
       "en": [
-       "Look in the in game corporation finder and the German forum (recruitment).",
+       "Look in the in game corporation finder and the Recruitment Center on the official forum.",
        "Ask: do you speak my language? When do you play? Do you help new players?",
+       "Also ask: are you at war? Is friendly fire on?",
+       "A player corp with its own structure or customs office can be at war. Then enemies may attack you even in highsec and CONCORD will not help.",
+       "With friendly fire on, people from your own corp may attack you too.",
+       "The starter corps of the game (NPC) cannot be targeted by war.",
        "Never pay a joining fee. Do not hand over items for \"transport\".",
        "On zkillboard.com you can see if a corp kills its own members."
       ]
@@ -1035,7 +1168,9 @@
      },
      "weitere_quellen": [
       "https://forums.eveonline.com/c/de/rekrutierung/30",
-      "https://wiki.eveuniversity.org/Getting_Started_in_EVE_Online"
+      "https://wiki.eveuniversity.org/Getting_Started_in_EVE_Online",
+      "https://forums.eveonline.com/c/corporations-alliances/recruitment-center/63",
+      "https://wiki.eveuniversity.org/War"
      ]
     },
     {
@@ -1086,11 +1221,13 @@
      "wie": {
       "de": [
        "\"Capacitor Management\" auf Stufe IV lernen.",
-       "Als Alpha ist IV die höchste Stufe."
+       "Als Alpha ist IV die höchste Stufe.",
+       "Leg die Skills in die Warteschlange. Du musst nicht warten: Klick auf Erledigt oder mach mit anderen Schritten weiter."
       ],
       "en": [
        "Train \"Capacitor Management\" to level IV.",
-       "As Alpha, IV is the highest level."
+       "As Alpha, IV is the highest level.",
+       "Put the skills into the queue. You do not need to wait: click Done or carry on with other steps."
       ]
      },
      "quelle": "https://wiki.eveuniversity.org/Alpha_clone",
@@ -1119,12 +1256,12 @@
       "de": [
        "Alt und P öffnet den Scanner. Anomalien stehen dort von selbst.",
        "Starte mit den kleinsten: \"Hideaway\" oder \"Drone Cluster\".",
-       "Nimm dein Kampfschiff mit Drohnen. Wird der Schaden zu hoch, warp früh weg."
+       "Nimm dein Kampfschiff. Bei der Tristan nimmst du Drohnen mit. Wird der Schaden zu hoch, warp früh weg."
       ],
       "en": [
        "Alt and P opens the scanner. Anomalies show up by themselves.",
        "Start with the smallest: \"Hideaway\" or \"Drone Cluster\".",
-       "Take your combat ship with drones. If damage gets too high, warp out early."
+       "Take your combat ship. With the Tristan, bring drones. If damage gets too high, warp out early."
       ]
      },
      "quelle": "https://wiki.eveuniversity.org/Combat_site",
@@ -1154,12 +1291,14 @@
      "wie": {
       "de": [
        "Einen \"Salvager I\" in einen oberen Slot einbauen. Reichweite 5 km.",
+       "Wie du den Salvager kaufst und einbaust, steht unter Nachschlagen in \"Etwas kaufen und einbauen\".",
        "Wrack aufschalten und Salvager einschalten. Er versucht es, bis es klappt.",
        "Nur aus eigenen Wracks die Beute nehmen. Beute aus fremden Wracks macht dich verdächtig.",
        "Preise prüfen, dann verkaufen. Die Teile werden für Rigs gebraucht."
       ],
       "en": [
        "Fit a \"Salvager I\" in a high slot. Range 5 km.",
+       "How to buy and fit the salvager is under Look up in \"Buying and fitting things\".",
        "Lock the wreck and switch on the salvager. It tries until it works.",
        "Only take loot from your own wrecks. Loot from other people's wrecks makes you a suspect.",
        "Check prices, then sell. The parts are used to build rigs."
@@ -1240,7 +1379,9 @@
      },
      "wie": {
       "de": [
-       "Ein Stufe 2 Agent verlangt Standing 1,0 oder höher.",
+       "Ein Agent der Stufe 2 verlangt Standing 1,0 oder höher.",
+       "Es reicht, wenn die 1,0 beim Agenten, bei seiner Corp oder bei seiner Fraktion erreicht ist. Keiner der drei Werte darf unter -2,0 liegen.",
+       "Agenten suchst du in der Agency (Alt und M) unter \"Agenten & Missionen\" mit der \"Agentensuche\". Manchmal sitzt der Agent in einem anderen System.",
        "Standing steigt durch Missionen. Alle 16 Missionen gibt es ein Angebot für eine Storyline Mission mit großem Bonus.",
        "Meist brauchst du einen Zerstörer oder Kreuzer.",
        "Achte auf den Gegner: Missionen gegen ein Volk senken dein Ansehen dort.",
@@ -1248,6 +1389,8 @@
       ],
       "en": [
        "A level 2 agent needs standing 1.0 or higher.",
+       "It is enough to reach 1.0 with the agent, the agent's corp or the faction of that corp. None of the three may be below -2.0.",
+       "Look for agents in the Agency (Alt and M) under \"Agents & Missions\" with the \"Agent Finder\". Sometimes the agent is in another system.",
        "Missions raise standing. Every 16 missions you get a storyline offer with a big bonus.",
        "You usually need a destroyer or cruiser.",
        "Watch the enemy: missions against an empire lower your standing with it.",
@@ -1281,12 +1424,14 @@
      "wie": {
       "de": [
        "Aufbereiten (Reprocessing) macht aus Erz Mineralien. Dabei geht ein Teil verloren.",
+       "So geht es: Dock an einer Station mit Aufbereitungsanlage an. Klick im Hangar mit der rechten Maustaste auf das Erz und wähle \"Aufbereiten\". Prüfe das Fenster, bevor du bestätigst.",
        "Stationen haben verschieden gute Anlagen (30 bis 50 Prozent Grundertrag).",
        "Ohne Standing nimmt die Station zusätzlich 5 Prozent Gebühr.",
        "Vergleiche vorher beide Preise. Auch Module aus deiner Beute kann man so prüfen."
       ],
       "en": [
        "Reprocessing turns ore into minerals. Part of it is lost.",
+       "How to do it: dock at a station with a reprocessing plant. Right click the ore in your hangar and choose \"Reprocess\". Check the window before you confirm.",
        "Stations have equipment of different quality (30 to 50 percent base yield).",
        "Without standing the station also takes a 5 percent fee.",
        "Compare both prices first. You can check modules from your loot the same way."
@@ -1353,13 +1498,13 @@
      "wie": {
       "de": [
        "Behalte genug ISK für mindestens zwei neue Schiffe mit Modulen.",
-       "Versichern deckt nur den Rumpf und gilt 12 Wochen.",
+       "Die Versicherung deckt nur das Schiff selbst, nicht Module und Fracht. Sie gilt 12 Wochen.",
        "Kaufe kein Schiff, dessen Verlust dich ärgern würde.",
        "Große Käufe erst nach einem Preisvergleich mit Jita."
       ],
       "en": [
        "Keep enough ISK for at least two new ships with modules.",
-       "Insurance covers only the hull and lasts 12 weeks.",
+       "Insurance covers only the ship itself, not modules or cargo. It lasts 12 weeks.",
        "Do not buy a ship you would hate to lose.",
        "For big purchases compare prices with Jita first."
       ]
@@ -1440,14 +1585,20 @@
      "wie": {
       "de": [
        "Im Spiel die \"Corporation-Suche\" nutzen oder im deutschen Forum unter Rekrutierung schauen.",
-       "Regeln der Corp vorher lesen. Bezahle nie eine Beitrittsgebühr."
+       "Regeln der Corp vorher lesen. Bezahle nie eine Beitrittsgebühr.",
+       "Eine Spieler-Corp mit eigener Struktur oder Zollstation kann im Krieg sein. Dann dürfen Gegner dich auch im Highsec angreifen und CONCORD hilft nicht.",
+       "Frag vorher, ob die Corp im Krieg ist. Frag auch nach Eigenbeschuss (Friendly Fire). Das heißt: Mitglieder dürfen sich gegenseitig angreifen.",
+       "Anfänger-Corps des Spiels (NPC) kann man nicht bekriegen."
       ],
       "en": [
-       "Use the corp finder in game or the recruitment forum.",
-       "Read the corp rules first. Never pay a joining fee."
+       "Use the corp finder in game or the \"Recruitment Center\" in the official forum.",
+       "Read the corp rules first. Never pay a joining fee.",
+       "A player corp with its own structure or customs office can be at war. Then enemies may attack you even in highsec and CONCORD will not help.",
+       "Ask first whether the corp is at war. Also ask about friendly fire. That means members may attack each other.",
+       "Starter corps run by the game (NPC) cannot be targeted by war."
       ]
      },
-     "quelle": "https://forums.eveonline.com/c/de/rekrutierung/30",
+     "quelle": "https://wiki.eveuniversity.org/Getting_Started_in_EVE_Online",
      "pruefung": {
       "art": "spielercorp"
      }
@@ -1467,7 +1618,7 @@
        "Mit deiner Corp fliegen oder im Flottenfinder eine offene Flotte suchen."
       ],
       "en": [
-       "Use your corp or an open fleet in the fleet finder."
+       "Fly with your corp, or look for an open fleet in the fleet finder."
       ]
      },
      "pruefung": {
@@ -1493,10 +1644,16 @@
      "wie": {
       "de": [
        "Bei Sister Alitura in Arnon beginnen.",
+       "Wie du ein Ziel setzt, steht unter Nachschlagen in \"Ziel setzen und Route prüfen\".",
+       "Am Anfang reicht eine Fregatte. Gegen Ende nimm besser einen Zerstörer.",
+       "Einige späte Kämpfe sind schwer. Frag vorher um Rat.",
        "In Arnon lauern manche auf Neulinge. Nimm keine Hilfe von Fremden an."
       ],
       "en": [
        "Start with Sister Alitura in Arnon.",
+       "How to set a destination is under Look up in \"Set a destination and check the route\".",
+       "A frigate is fine at first. Towards the end, better take a destroyer.",
+       "Some late fights are hard. Ask for advice first.",
        "Some people in Arnon hunt new players. Do not accept help from strangers."
       ]
      },
@@ -1518,10 +1675,12 @@
      },
      "wie": {
       "de": [
-       "Eine Route im Highsec planen und unterwegs umsehen."
+       "Eine Route im Highsec planen und unterwegs umsehen.",
+       "Wie du ein Ziel setzt, steht unter Nachschlagen in \"Ziel setzen und Route prüfen\"."
       ],
       "en": [
-       "Plan a highsec route and look around on the way."
+       "Plan a highsec route and look around on the way.",
+       "How to set a destination is under Look up in \"Set a destination and check the route\"."
       ]
      },
      "pruefung": {
@@ -1546,7 +1705,7 @@
        "Nur ein Schiff nehmen, dessen Verlust dir egal ist."
       ],
       "en": [
-       "Join your corp.",
+       "Fly along with your corp.",
        "Only take a ship you do not mind losing."
       ]
      },
@@ -1610,6 +1769,10 @@
   {
    "de": "ISK oder PLEX nur aus erlaubten Quellen. Kauf bei Dritten ist verboten.",
    "en": "Only get ISK or PLEX from allowed sources. Buying from third parties is forbidden."
+  },
+  {
+   "de": "Als Alpha darf immer nur ein Charakter eingeloggt sein, auch bei zwei Konten. Programme, die Tasten an mehrere Fenster schicken, sind verboten.",
+   "en": "As an Alpha, only one character may be logged in at a time, even with two accounts. Programs that send keys to several windows are forbidden."
   }
  ],
  "woerter": [
@@ -1636,7 +1799,13 @@
   {
    "wort": "Skill",
    "de": "Etwas, das dein Charakter lernt.",
-   "en": "Something your character learns."
+   "en": "Something your character learns.",
+   "formen": [
+    "Skills"
+   ],
+   "formen_en": [
+    "skills"
+   ]
   },
   {
    "wort": "SP",
@@ -1646,7 +1815,13 @@
   {
    "wort": "Fitting",
    "de": "Welche Module in deinem Schiff eingebaut sind.",
-   "en": "Which modules are fitted to your ship."
+   "en": "Which modules are fitted to your ship.",
+   "formen": [
+    "Fittings"
+   ],
+   "formen_en": [
+    "fittings"
+   ]
   },
   {
    "wort": "CPU",
@@ -1654,9 +1829,16 @@
    "en": "Ship computing power. Limits what you can fit."
   },
   {
-   "wort": "Powergrid",
+   "wort": "Stromnetz (Powergrid)",
+   "wort_en": "Powergrid",
    "de": "Das Stromnetz des Schiffs. Begrenzt ebenfalls, was einbaubar ist.",
-   "en": "The ship power grid. Also limits what you can fit."
+   "en": "The ship power grid. Also limits what you can fit.",
+   "formen": [
+    "Powergrid"
+   ],
+   "formen_en": [
+    "power grid"
+   ]
   },
   {
    "wort": "Tank",
@@ -1666,37 +1848,94 @@
   {
    "wort": "Warp",
    "de": "Schnell innerhalb eines Systems fliegen.",
-   "en": "Fast travel inside a system."
+   "en": "Fast travel inside a system.",
+   "formen": [
+    "warpen",
+    "warpst",
+    "warpt"
+   ],
+   "formen_en": [
+    "warps",
+    "warping"
+   ]
   },
   {
-   "wort": "Stargate",
-   "de": "Sprungtor. Es bringt dich in ein anderes System.",
-   "en": "Gate to another system."
+   "wort": "Sprungtor (Stargate, Gate)",
+   "wort_en": "Stargate (Gate)",
+   "de": "Ein Tor im All. Es bringt dich in ein anderes System.",
+   "en": "A gate in space. It takes you to another system.",
+   "formen": [
+    "Sprungtore",
+    "Sprungtoren",
+    "Stargate",
+    "Stargates",
+    "Gate",
+    "Gates",
+    "Tor",
+    "Tore"
+   ],
+   "formen_en": [
+    "stargates",
+    "gate",
+    "gates"
+   ]
   },
   {
    "wort": "Dock",
    "de": "Andocken heißt: in eine Station fliegen. Dort bist du sicher.",
-   "en": "Enter a station. You are safe there."
+   "en": "Enter a station. You are safe there.",
+   "formen": [
+    "andocken",
+    "Andocken",
+    "docken",
+    "docke",
+    "angedockt",
+    "andockst"
+   ],
+   "formen_en": [
+    "docks",
+    "docking",
+    "docked"
+   ]
   },
   {
-   "wort": "Overview",
+   "wort": "Overview (Übersicht)",
+   "wort_en": "Overview",
    "de": "Im deutschen Spiel \"Übersicht\": die Liste aller Dinge um dich herum.",
-   "en": "The list of everything around you."
+   "en": "The list of everything around you.",
+   "formen": [
+    "Übersicht"
+   ],
+   "formen_en": [
+    "overviews"
+   ]
   },
   {
    "wort": "D Scan",
    "de": "Richtungsscan: Suche nach Schiffen und Objekten in deiner Nähe.",
-   "en": "Search for ships and objects near you."
+   "en": "Search for ships and objects near you.",
+   "formen": [
+    "D-Scan",
+    "Richtungsscan"
+   ],
+   "formen_en": [
+    "D-Scan",
+    "directional scan"
+   ]
   },
   {
-   "wort": "Local",
+   "wort": "Lokal (Local)",
+   "wort_en": "Local",
    "de": "Chat \"Lokal\" mit den Piloten in deinem System. In manchen Gebieten (Wurmlöcher) siehst du nur, wer schreibt.",
-   "en": "Chat \"Local\" with the pilots in your system. In some areas (wormholes) you only see who types."
+   "en": "Chat \"Local\" with the pilots in your system. In some areas (wormholes) you only see those who write.",
+   "formen": [
+    "Local"
+   ]
   },
   {
    "wort": "Highsec",
-   "de": "Sicheres Gebiet. Angriffe werden bestraft, sind aber möglich.",
-   "en": "Safe space. Attacks are punished but possible."
+   "de": "Gebiet mit Polizei (CONCORD). Angriffe werden bestraft, sind aber möglich.",
+   "en": "Space with police (CONCORD). Attacks are punished but possible."
   },
   {
    "wort": "Lowsec",
@@ -1715,8 +1954,19 @@
   },
   {
    "wort": "Gank",
-   "de": "Überfall, auch im sicheren Gebiet.",
-   "en": "An ambush, also in safe space."
+   "de": "Ein Überfall, auch im Highsec.",
+   "en": "An ambush, even in highsec.",
+   "formen": [
+    "Ganks",
+    "Ganker",
+    "Gankern"
+   ],
+   "formen_en": [
+    "ganks",
+    "ganker",
+    "gankers",
+    "ganking"
+   ]
   },
   {
    "wort": "NPC",
@@ -1734,14 +1984,34 @@
    "en": "Fighting other players."
   },
   {
-   "wort": "Corp",
-   "de": "Eine Spielergruppe, wie eine Gilde.",
-   "en": "A player group, like a guild."
+   "wort": "Corporation (Corp)",
+   "wort_en": "Corporation (Corp)",
+   "de": "Eine Gruppe im Spiel. Spielergruppen sind wie Gilden. Es gibt auch Corporations vom Computer. Zu ihnen gehören Agenten und Stationen.",
+   "en": "A group in the game. Player groups are like guilds. There are also corporations run by the computer. Agents and stations belong to them.",
+   "formen": [
+    "Corp",
+    "Corps",
+    "Corporations"
+   ],
+   "formen_en": [
+    "corp",
+    "corps",
+    "corporations"
+   ]
   },
   {
-   "wort": "Fleet",
-   "de": "Eine Gruppe, die gerade zusammen fliegt. Im deutschen Spiel \"Flotte\".",
-   "en": "A group flying together right now."
+   "wort": "Flotte (Fleet)",
+   "wort_en": "Fleet",
+   "de": "Eine Gruppe, die gerade zusammen fliegt.",
+   "en": "A group flying together right now.",
+   "formen": [
+    "Flotten",
+    "Fleet",
+    "Fleets"
+   ],
+   "formen_en": [
+    "fleets"
+   ]
   },
   {
    "wort": "Exordium",
@@ -1751,17 +2021,45 @@
   {
    "wort": "Loot",
    "de": "Beute aus Wracks oder Behältern.",
-   "en": "Items from wrecks or containers."
+   "en": "Items from wrecks or containers.",
+   "formen": [
+    "Beute"
+   ],
+   "formen_en": [
+    "looting"
+   ]
   },
   {
    "wort": "Data und Relic Site",
+   "wort_en": "Data and Relic Site",
    "de": "Orte zum Scannen und Hacken.",
-   "en": "Places to scan and hack."
+   "en": "Places to scan and hack.",
+   "formen": [
+    "Data und Relic Sites",
+    "Data und Relic Stellen",
+    "Data Site",
+    "Data Sites",
+    "Relic Site",
+    "Relic Sites"
+   ],
+   "formen_en": [
+    "data and relic sites",
+    "data site",
+    "data sites",
+    "relic site",
+    "relic sites"
+   ]
   },
   {
    "wort": "Order",
    "de": "Ein Angebot zum Kaufen oder Verkaufen am Markt.",
-   "en": "A buy or sell offer on the market."
+   "en": "A buy or sell offer on the market.",
+   "formen": [
+    "Orders"
+   ],
+   "formen_en": [
+    "orders"
+   ]
   },
   {
    "wort": "Jita",
@@ -1770,68 +2068,165 @@
   },
   {
    "wort": "Handelszentrum",
+   "wort_en": "Trade hub",
    "de": "Ein Ort, an dem sehr viele kaufen und verkaufen: Jita, Amarr, Dodixie, Rens und Hek.",
-   "en": "A place where very many buy and sell: Jita, Amarr, Dodixie, Rens and Hek."
+   "en": "A place where lots of players buy and sell: Jita, Amarr, Dodixie, Rens and Hek.",
+   "formen": [
+    "Handelszentren",
+    "Handelsplatz",
+    "Handelsplätze",
+    "Handelsplätzen"
+   ],
+   "formen_en": [
+    "trade hubs"
+   ]
   },
   {
    "wort": "Rig",
    "de": "Ein fester Einbau im Schiff. Beim Ausbauen geht er kaputt.",
-   "en": "A permanent upgrade in the ship. It is destroyed when removed."
+   "en": "A permanent upgrade in the ship. It is destroyed when removed.",
+   "formen": [
+    "Rigs"
+   ],
+   "formen_en": [
+    "rigs"
+   ]
   },
   {
    "wort": "Kapsel (Pod)",
+   "wort_en": "Capsule (Pod)",
    "de": "Deine Rettungskugel. Sie bleibt übrig, wenn das Schiff zerstört wird.",
-   "en": "Your escape ball. It remains when your ship is destroyed."
+   "en": "Your escape pod. It remains when your ship is destroyed.",
+   "formen": [
+    "Kapseln",
+    "Pod"
+   ],
+   "formen_en": [
+    "capsules",
+    "pod",
+    "pods"
+   ]
   },
   {
    "wort": "Klon",
+   "wort_en": "Clone",
    "de": "Dein Ersatzkörper. Geht die Kapsel kaputt, wachst du darin auf.",
-   "en": "Your spare body. If your capsule breaks, you wake up in it."
+   "en": "Your spare body. If your capsule is destroyed, you wake up in it.",
+   "formen": [
+    "Klone",
+    "Klonen"
+   ],
+   "formen_en": [
+    "clones"
+   ]
   },
   {
    "wort": "Implantat",
+   "wort_en": "Implant",
    "de": "Ein Zusatz im Kopf deines Charakters. Er geht mit der Kapsel verloren.",
-   "en": "An extra part in your character's head. It is lost with the capsule."
+   "en": "An add-on in your character's head. It is lost with the capsule.",
+   "formen": [
+    "Implantate",
+    "Implantaten"
+   ],
+   "formen_en": [
+    "implants"
+   ]
   },
   {
    "wort": "Drohne",
+   "wort_en": "Drone",
    "de": "Ein kleiner Roboter, der aus deinem Schiff startet und für dich kämpft.",
-   "en": "A small robot that leaves your ship and fights for you."
+   "en": "A small robot that leaves your ship and fights for you.",
+   "formen": [
+    "Drohnen"
+   ],
+   "formen_en": [
+    "drones"
+   ]
   },
   {
    "wort": "Aufschalten",
+   "wort_en": "Target lock",
    "de": "Ein Ziel markieren, damit Waffen und Laser darauf wirken.",
-   "en": "Mark a target so that weapons and lasers can use it."
+   "en": "Mark a target so that weapons and lasers can use it.",
+   "formen": [
+    "aufschaltet",
+    "aufgeschaltet",
+    "aufschaltest"
+   ],
+   "formen_en": [
+    "lock",
+    "locks",
+    "locked",
+    "locking"
+   ]
   },
   {
    "wort": "Agent",
    "de": "Eine Figur in einer Station, die dir Aufträge gibt.",
-   "en": "A character in a station who gives you jobs."
+   "en": "A character in a station who gives you jobs.",
+   "formen": [
+    "Agenten"
+   ],
+   "formen_en": [
+    "agents"
+   ]
   },
   {
    "wort": "Anomalie",
+   "wort_en": "Anomaly",
    "de": "Ein Ort, den du ohne Sonden anfliegen kannst.",
-   "en": "A place you can fly to without probes."
+   "en": "A place you can fly to without probes.",
+   "formen": [
+    "Anomalien"
+   ],
+   "formen_en": [
+    "anomalies"
+   ]
   },
   {
    "wort": "Signatur",
+   "wort_en": "Signature",
    "de": "Ein versteckter Ort, den du erst mit Sonden finden musst.",
-   "en": "A hidden place that you must find with probes first."
+   "en": "A hidden place that you must find with probes first.",
+   "formen": [
+    "Signaturen"
+   ],
+   "formen_en": [
+    "signatures"
+   ]
   },
   {
    "wort": "Sonde",
+   "wort_en": "Probe",
    "de": "Ein kleines Suchgerät, das dein Schiff ins All schießt.",
-   "en": "A small search device that your ship shoots into space."
+   "en": "A small search device that your ship shoots into space.",
+   "formen": [
+    "Sonden"
+   ],
+   "formen_en": [
+    "probes"
+   ]
   },
   {
    "wort": "Standing",
-   "de": "Wie sehr dich jemand im Spiel mag.",
-   "en": "How much someone in the game likes you."
+   "de": "Dein Ansehen bei Völkern, Corporations und Agenten des Spiels. Es ist eine Zahl. Mehr Ansehen öffnet bessere Aufträge.",
+   "en": "Your reputation with empires, corporations and agents of the game. It is a number. A higher value opens better missions.",
+   "formen_en": [
+    "standings"
+   ]
   },
   {
-   "wort": "Capacitor",
+   "wort": "Kondensator (Capacitor)",
+   "wort_en": "Capacitor",
    "de": "Der Stromspeicher deines Schiffs. Ist er leer, gehen Module aus.",
-   "en": "The power storage of your ship. If it is empty, modules switch off."
+   "en": "The power storage of your ship. If it is empty, modules switch off.",
+   "formen": [
+    "Capacitor",
+    "Kondensatoren",
+    "Stromspeicher"
+   ]
   },
   {
    "wort": "AFK",
@@ -1841,7 +2236,261 @@
   {
    "wort": "Jetcan",
    "de": "Eine Kiste, die du ins All wirfst.",
-   "en": "A box that you drop into space."
+   "en": "A container that you drop into space.",
+   "formen": [
+    "Jetcans"
+   ],
+   "formen_en": [
+    "jetcans"
+   ]
+  },
+  {
+   "wort": "Fregatte",
+   "wort_en": "Frigate",
+   "de": "Ein kleines, billiges Schiff. Gut für den Anfang. Größer sind der Reihe nach Zerstörer, Kreuzer, Schlachtkreuzer und Schlachtschiff.",
+   "en": "A small, cheap ship. Good for a start. Larger, in order, are destroyer, cruiser, battlecruiser and battleship.",
+   "formen": [
+    "Fregatten"
+   ],
+   "formen_en": [
+    "frigates"
+   ]
+  },
+  {
+   "wort": "Zerstörer",
+   "wort_en": "Destroyer",
+   "de": "Ein Kampfschiff. Es ist eine Größe über der Fregatte.",
+   "en": "A combat ship. It is one size above the frigate.",
+   "formen": [
+    "Zerstörern"
+   ],
+   "formen_en": [
+    "destroyers"
+   ]
+  },
+  {
+   "wort": "Kreuzer",
+   "wort_en": "Cruiser",
+   "de": "Ein mittelgroßes Schiff. Es ist größer als ein Zerstörer.",
+   "en": "A medium sized ship. It is larger than a destroyer.",
+   "formen": [
+    "Kreuzern"
+   ],
+   "formen_en": [
+    "cruisers"
+   ]
+  },
+  {
+   "wort": "Schlachtkreuzer",
+   "wort_en": "Battlecruiser",
+   "de": "Ein großes Kampfschiff zwischen Kreuzer und Schlachtschiff.",
+   "en": "A large combat ship between cruiser and battleship.",
+   "formen": [
+    "Schlachtkreuzern"
+   ],
+   "formen_en": [
+    "battlecruisers"
+   ]
+  },
+  {
+   "wort": "Schlachtschiff",
+   "wort_en": "Battleship",
+   "de": "Ein sehr großes Kampfschiff. Es ist größer als ein Schlachtkreuzer.",
+   "en": "A very large combat ship. It is larger than a battlecruiser.",
+   "formen": [
+    "Schlachtschiffe",
+    "Schlachtschiffen"
+   ],
+   "formen_en": [
+    "battleships"
+   ]
+  },
+  {
+   "wort": "Transportschiff (Hauler)",
+   "wort_en": "Hauler",
+   "de": "Ein Schiff zum Transportieren. Im deutschen Spiel heißt die Klasse \"Transporter\".",
+   "en": "A ship for hauling goods. The game calls the class \"Hauler\".",
+   "formen": [
+    "Transportschiffe",
+    "Transportschiffen",
+    "Hauler",
+    "Transporter",
+    "Transportern",
+    "Industrieschiff",
+    "Industrieschiffe"
+   ],
+   "formen_en": [
+    "haulers",
+    "industrial ship",
+    "industrial ships"
+   ]
+  },
+  {
+   "wort": "Frachter",
+   "wort_en": "Freighter",
+   "de": "Ein riesiges, langsames Transportschiff.",
+   "en": "A huge, slow transport ship.",
+   "formen": [
+    "Frachtern"
+   ],
+   "formen_en": [
+    "freighters"
+   ]
+  },
+  {
+   "wort": "Slot",
+   "de": "Ein Einbauplatz für Module. Es gibt Plätze oben, in der Mitte und unten.",
+   "en": "A place for a module. There are high, medium and low slots.",
+   "formen": [
+    "Slots"
+   ],
+   "formen_en": [
+    "slots"
+   ]
+  },
+  {
+   "wort": "Turret",
+   "de": "Ein Geschütz, zum Beispiel ein Laser. Im deutschen Spiel \"Geschützturm\". Es braucht einen eigenen Platz am Schiff.",
+   "en": "A gun, for example a laser. It needs its own turret spot on the ship.",
+   "formen": [
+    "Turrets",
+    "Geschützturm",
+    "Geschütztürme"
+   ],
+   "formen_en": [
+    "turrets"
+   ]
+  },
+  {
+   "wort": "Launcher",
+   "de": "Ein Werfer. Raketenwerfer brauchen einen Launcher Platz am Schiff. Es gibt auch Werfer für Sonden.",
+   "en": "A launcher. Missile launchers need a launcher spot on the ship. There are launchers for probes too.",
+   "formen_en": [
+    "launchers"
+   ]
+  },
+  {
+   "wort": "Afterburner",
+   "de": "Ein Modul, das dein Schiff schneller macht. Im deutschen Spiel auch \"Nachbrenner\". Es braucht Strom aus dem Kondensator.",
+   "en": "A module that makes your ship faster. It uses power from the capacitor.",
+   "formen": [
+    "Nachbrenner",
+    "Zusatzantrieb"
+   ],
+   "formen_en": [
+    "afterburners"
+   ]
+  },
+  {
+   "wort": "Repairer",
+   "de": "Ein Modul, das die Panzerung repariert.",
+   "en": "A module that repairs your armor.",
+   "formen": [
+    "Armor Repairer",
+    "Panzerungsreparatursystem",
+    "Panzerungsreparatursysteme"
+   ],
+   "formen_en": [
+    "repairers",
+    "armor repairer"
+   ]
+  },
+  {
+   "wort": "Shield Booster",
+   "de": "Ein Modul, das dein Schild wieder auffüllt. Es braucht viel Strom.",
+   "en": "A module that refills your shield. It uses a lot of power.",
+   "formen": [
+    "Schild-Booster"
+   ],
+   "formen_en": [
+    "shield boosters"
+   ]
+  },
+  {
+   "wort": "Hardener",
+   "de": "Ein Modul, mit dem Schild oder Panzerung weniger Schaden nehmen.",
+   "en": "A module that makes your shield or armor take less damage.",
+   "formen": [
+    "Hardenern"
+   ],
+   "formen_en": [
+    "hardeners"
+   ]
+  },
+  {
+   "wort": "Struktur",
+   "wort_en": "Structure",
+   "de": "Die letzte Schutzschicht nach Schild und Panzerung. Ist sie weg, ist das Schiff verloren. So heißt auch ein Bauwerk von Spielern im All.",
+   "en": "The last protection layer after shield and armor. If it is gone, the ship is lost. The word also means a building that players place in space.",
+   "formen": [
+    "Strukturen",
+    "Rumpf"
+   ],
+   "formen_en": [
+    "structures",
+    "hull"
+   ]
+  },
+  {
+   "wort": "Beschleunigungstor",
+   "wort_en": "Acceleration Gate",
+   "de": "Ein Tor in Missionen und an anderen Orten. Es bringt dich weiter hinein. Es führt nicht in ein anderes System.",
+   "en": "A gate in missions and other sites. It takes you further inside. It does not lead to another system.",
+   "formen": [
+    "Beschleunigungstore",
+    "Acceleration Gate"
+   ],
+   "formen_en": [
+    "acceleration gates"
+   ]
+  },
+  {
+   "wort": "Boost",
+   "de": "Ein Mitspieler verstärkt mit besonderen Modulen die Schiffe der Flotte.",
+   "en": "A fleet member strengthens the ships in the fleet with special modules.",
+   "formen_en": [
+    "boosts"
+   ]
+  },
+  {
+   "wort": "AIR",
+   "de": "Eine Akademie im Spiel. Von ihr kommen das Tutorial und die Tagesziele.",
+   "en": "An academy in the game. The tutorial and the daily goals come from it."
+  },
+  {
+   "wort": "CCP",
+   "de": "Der frühere Name der Firma hinter EVE. Heute heißt sie Fenris Creations.",
+   "en": "The former name of the company behind EVE. Today it is called Fenris Creations.",
+   "formen": [
+    "Fenris Creations"
+   ],
+   "formen_en": [
+    "Fenris Creations"
+   ]
+  },
+  {
+   "wort": "Filament",
+   "de": "Ein Gegenstand, der dich an einen anderen Ort bringt. Am Anfang nicht benutzen. Ein Abyss Filament bringt dich in einen Kampf. Du hast 20 Minuten. Läuft die Zeit ab, sind Schiff und Kapsel weg. Manche anderen Filamente werfen dich ins Nullsec.",
+   "en": "An item that takes you to another place. Leave it alone at first. An Abyss filament takes you into a fight. You have 20 minutes. If time runs out, ship and capsule are lost. Some other filaments throw you into nullsec.",
+   "formen": [
+    "Filamente",
+    "Filamenten",
+    "Abyss"
+   ],
+   "formen_en": [
+    "filaments",
+    "Abyss"
+   ]
+  },
+  {
+   "wort": "Sicherung (Safety)",
+   "wort_en": "Safety",
+   "de": "Ein kleiner runder Knopf unten bei den Anzeigen deines Schiffs. Grün: Du kannst nicht aus Versehen etwas Verbotenes tun. Gelb: Du kannst verdächtig werden. Rot: Alles ist möglich, auch Straftaten.",
+   "en": "A small round button at the bottom, next to your ship displays. Green: you cannot break the law by accident. Yellow: you can become a suspect. Red: everything is possible, also crimes.",
+   "formen": [
+    "Sicherung",
+    "Safety"
+   ]
   }
  ],
  "karten": [
@@ -1882,7 +2531,7 @@
    "punkte": {
     "de": [
      "Erst ein Objekt wählen. S: Warpen.",
-     "D: Andocken, springen oder Gate benutzen.",
+     "D: Andocken, durch ein Sprungtor (Stargate) springen oder ein Beschleunigungstor benutzen.",
      "Q: Anfliegen. W: Umkreisen. E: Abstand halten.",
      "A: Schiff dorthin ausrichten. T: Info zeigen.",
      "Strg und Leertaste: Schiff stoppen.",
@@ -1891,7 +2540,7 @@
     ],
     "en": [
      "First select an object. S: warp to it.",
-     "D: dock, jump or use a gate.",
+     "D: dock, jump through a stargate or use an acceleration gate.",
      "Q: approach. W: orbit. E: keep at range.",
      "A: align to it. T: show info.",
      "Ctrl and Space: stop the ship.",
@@ -1911,17 +2560,17 @@
    "punkte": {
     "de": [
      "F1 bis F8: obere Module (Waffen, Laser) ein und aus.",
-     "Alt und F1 bis F8: mittlere Module.",
-     "Strg und F1 bis F8: untere Module.",
+     "Alt und F1 bis F8: mittlere Module ein und aus.",
+     "Strg und F1 bis F8: untere Module ein und aus.",
      "Strg und R: Munition nachladen.",
      "Umschalt und F: Drohnen starten. F: Drohnen greifen an.",
      "Umschalt und R: Drohnen zurückholen.",
      "Standardtasten laut EVE University Wiki. Bei dir kann es anders eingestellt sein."
     ],
     "en": [
-     "F1 to F8: switch high slot modules (weapons, lasers).",
-     "Alt and F1 to F8: medium slot modules.",
-     "Ctrl and F1 to F8: low slot modules.",
+     "F1 to F8: switch high slot modules (weapons, lasers) on and off.",
+     "Alt and F1 to F8: switch medium slot modules on and off.",
+     "Ctrl and F1 to F8: switch low slot modules on and off.",
      "Ctrl and R: reload ammo.",
      "Shift and F: launch drones. F: drones engage.",
      "Shift and R: return drones to the bay.",
@@ -1939,11 +2588,12 @@
    },
    "punkte": {
     "de": [
-     "Alt und C: Inventar. Alt und F: Fitting.",
-     "Alt und A: Charakterbogen. Alt und X: Skills.",
-     "Alt und W: Geldbörse. Alt und R: Markt.",
+     "Alt und C: Inventar. Alt und F: Ausrüstungsfenster (Fitting).",
+     "Alt und A: Charakterübersicht. Alt und X: Skills.",
+     "Alt und W: Konto (dein Geld, englisch Wallet). Alt und R: Markt.",
+     "Alt und T: Besitz (wo deine Sachen liegen). Alt und M: die Agency.",
      "Alt und P: Sondenscanner. Alt und D: Richtungsscan. V: D Scan auslösen.",
-     "F10: Karte. F12: Hilfe.",
+     "F9: Sonnensystemkarte. F10: Sternenkarte. F12: Hilfe.",
      "Strg und W: aktives Fenster schließen.",
      "Standardtasten laut EVE University Wiki. Bei dir kann es anders eingestellt sein."
     ],
@@ -1951,13 +2601,41 @@
      "Alt and C: inventory. Alt and F: fitting.",
      "Alt and A: character sheet. Alt and X: skills.",
      "Alt and W: wallet. Alt and R: market.",
+     "Alt and T: assets (where your things are). Alt and M: the Agency.",
      "Alt and P: probe scanner. Alt and D: D Scan window. V: run D Scan.",
-     "F10: map. F12: help.",
+     "F9: solar system map. F10: star map. F12: help.",
      "Ctrl and W: close the active window.",
      "Default keys according to the EVE University wiki. Yours may differ."
     ]
    },
    "quelle": "https://wiki.eveuniversity.org/Quick_Keys"
+  },
+  {
+   "id": "route",
+   "bereich": "steuerung",
+   "titel": {
+    "de": "Ziel setzen und Route prüfen",
+    "en": "Set a destination and check the route"
+   },
+   "punkte": {
+    "de": [
+     "Such das Zielsystem, zum Beispiel auf der Sternenkarte (F10).",
+     "Rechtsklick auf das System, \"Kurs setzen\".",
+     "Sieh dir vor dem Losfliegen die Route an. Liegt ein System darin unter 0,5, führt sie durch Lowsec oder Nullsec.",
+     "Wähle in den Routeneinstellungen \"Bevorzuge sichere Gebiete\". Manche Ziele erreicht man trotzdem nur durch Lowsec.",
+     "Dann Sprungtor für Sprungtor fliegen. Das nächste Sprungtor ist in der Übersicht markiert.",
+     "Sicherer heißt nicht ungefährlich. Auch im Highsec kannst du angegriffen werden."
+    ],
+    "en": [
+     "Find the target system, for example on the star map (F10).",
+     "Right click the system, \"Set Destination\".",
+     "Look at the route before you leave. If a system in it is below 0.5, it goes through lowsec or nullsec.",
+     "Choose \"Prefer Safer\" in the route settings. Some places can still only be reached through lowsec.",
+     "Then fly stargate by stargate. The next stargate is marked in the overview.",
+     "Safer does not mean safe. You can be attacked in highsec too."
+    ]
+   },
+   "quelle": "https://wiki.eveuniversity.org/Star_Map"
   },
   {
    "id": "bergbau-ablauf",
@@ -1968,20 +2646,22 @@
    },
    "punkte": {
     "de": [
-     "Venture nehmen, zwei Miner I (Bergbaulaser) einbauen, abdocken.",
-     "Zu einem Asteroidengürtel warpen. Veldspar ist ein gutes erstes Erz.",
-     "Näher als 10 km heranfliegen, den Asteroiden aufschalten, beide Laser einschalten.",
-     "Drohnen starten. Sie wehren kleine Piraten ab.",
-     "Wenn der Erzfrachtraum voll ist: Drohnen einholen und zur Station warpen.",
-     "Erz verkaufen oder zu Mineralien aufbereiten. Vorher Preise vergleichen."
+     "Nimm eine Venture und bau zwei Miner I (Bergbaulaser) ein. Woher du beides bekommst, steht unter Nachschlagen in \"Etwas kaufen und einbauen\".",
+     "Für Drohnen lernst du zuerst das Skillbuch Light Drone Operation. Kauf Hobgoblin I am Markt und lege sie in den Drohnenhangar. Für zwei Drohnen brauchst du Drones II. Dann abdocken.",
+     "In Exordium gibt es keine Asteroidengürtel. Öffne die Agency (Alt und M), wähle \"Ressourcenabbau\" und \"Erzanomalien\" und warpe zu \"Von ORE verwalteter Asteroidengürtel\". Außerhalb von Exordium warpst du in einen normalen Asteroidengürtel.",
+     "Veldspar ist ein gutes erstes Erz. Näher als 10 km heranfliegen, den Asteroiden aufschalten (Strg und Klick), beide Laser einschalten.",
+     "Greifen Piraten an: Drohnen starten (Umschalt und F), Pirat aufschalten (Strg und Klick) und F drücken. In der Grundeinstellung greifen Drohnen nicht von allein an.",
+     "Wenn der Bergbaufrachtraum voll ist: Drohnen zurückholen (Umschalt und R) und zur Station warpen.",
+     "Erz verkaufen oder zu Mineralien aufbereiten (Reprocessing). Vorher Preise vergleichen."
     ],
     "en": [
-     "Take a Venture, fit two Miner I (mining lasers), undock.",
-     "Warp to an asteroid belt. Veldspar is a good first ore.",
-     "Fly closer than 10 km, lock the asteroid, switch on both lasers.",
-     "Launch drones. They fight off small pirates.",
-     "When the ore hold is full: recall drones and warp to a station.",
-     "Sell the ore or refine it into minerals. Compare prices first."
+     "Take a Venture and fit two Miner I (mining lasers). How to get both is under Look up in \"Buying and fitting things\".",
+     "For drones, first train the skill book Light Drone Operation. Buy Hobgoblin I on the market and put them into the drone bay. For two drones you need Drones II. Then undock.",
+     "Exordium has no asteroid belts. Open the Agency (Alt and M), choose \"Resource Harvesting\" and \"Ore Anomalies\" and warp to an \"ORE Managed Asteroid Belt\". Outside Exordium, warp to a normal asteroid belt.",
+     "Veldspar is a good first ore. Fly closer than 10 km, lock the asteroid (Ctrl and click), switch on both lasers.",
+     "If pirates attack: launch drones (Shift and F), lock the pirate (Ctrl and click) and press F. By default drones do not attack on their own.",
+     "When the mining hold is full: recall drones (Shift and R) and warp to a station.",
+     "Sell the ore or reprocess it into minerals. Compare prices first."
     ]
    },
    "quelle": "https://wiki.eveuniversity.org/Mining_Primer_for_Complete_Beginners"
@@ -1996,7 +2676,7 @@
    "punkte": {
     "de": [
      "Fremde Spieler greifen an: sofort wegwarpen. CONCORD rettet dein Schiff nicht.",
-     "Verdächtige Piloten im Local: lieber gleich andocken.",
+     "Verdächtige Piloten im Chat \"Lokal\": lieber gleich andocken.",
      "Laser gibt nichts: Bist du nah genug? Ist der Frachtraum voll? Ist der Asteroid leer?",
      "Nicht weggehen während du abbaust (kein AFK).",
      "Ein Jetcan im All ist nicht sicher. Jeder kann ihn öffnen. Er verschwindet nach 2 Stunden.",
@@ -2024,7 +2704,8 @@
     "de": [
      "Core Probe Launcher einbauen und Core Scanner Probes laden. Nimm Ersatzsonden mit.",
      "Alt und P öffnet den Scanner. Anomalien kannst du sofort anfliegen. Signaturen musst du scannen.",
-     "Im Scanner die Sonden starten. Die Anordnung \"Pinpoint\" wählen, die Sonden auf das Signal ziehen und auf Analysieren klicken.",
+     "Im Scanner \"In enger Formation starten\" klicken (englisch Pinpoint). Das startet die Sonden.",
+     "Öffne die Sonnensystemkarte (F9). Zieh dort die Sonden an den Pfeilen in der Mitte auf das Signal. Dann im Scanner auf \"Analysieren\" klicken.",
      "Den Suchkreis kleiner machen, wieder auf das Signal ziehen, erneut analysieren.",
      "Bei 100 Prozent kannst du hinwarpen.",
      "Signal weg: Reichweite wieder vergrößern. Keine Signale: anderes System probieren."
@@ -2032,7 +2713,8 @@
     "en": [
      "Fit a Core Probe Launcher and load Core Scanner Probes. Carry spare probes.",
      "Alt and P opens the scanner. You can warp to anomalies at once. Signatures must be scanned.",
-     "Launch the probes in the scanner. Choose the \"Pinpoint\" formation, drag the probes onto the signal and click Analyze.",
+     "In the scanner, click \"Launch Pinpoint Formation\". This launches the probes.",
+     "Open the solar system map (F9). There, drag the probes by the arrows in the middle onto the signal. Then click \"Analyze\" in the scanner.",
      "Make the search circle smaller, drag it onto the signal again, analyze again.",
      "At 100 percent you can warp there.",
      "Signal gone: make the range bigger again. No signals: try another system."
@@ -2050,17 +2732,17 @@
    "punkte": {
     "de": [
      "Data Analyzer für Data Sites, Relic Analyzer für Relic Sites einbauen.",
-     "Nah an den Behälter, Analyzer starten. Klicke Felder an, um sie aufzudecken.",
+     "Flieg näher als 5 km an den Behälter und starte den Analyzer. Klicke Felder an, um sie aufzudecken.",
      "Ziel: Finde den Kern (System Core) und bring seine Zahl auf 0. Die Zahl deines Virus (dein Angreifer) darf nicht auf 0 fallen.",
-     "Zahlen von 1 bis 5 zeigen, wie nah etwas Wichtiges ist.",
+     "Eine Zahl von 1 bis 5 zeigt den Abstand zu etwas Wichtigem. 1 ist direkt daneben. 5 heißt fünf Felder oder weiter.",
      "Nach 2 Fehlversuchen ist der Behälter zerstört. Nicht wegfliegen während des Hackens.",
      "Finger weg von \"Covert Research Facility\". Bei einem Fehler explodiert sie."
     ],
     "en": [
      "Fit a Data Analyzer for data sites and a Relic Analyzer for relic sites.",
-     "Get close to the container and start the analyzer. Click nodes to reveal them.",
+     "Get closer than 5 km to the container and start the analyzer. Click nodes to reveal them.",
      "Goal: find the System Core and bring its number to 0. The number of your virus (your attacker) must not drop to 0.",
-     "Numbers from 1 to 5 show how close something important is.",
+     "A number from 1 to 5 shows the distance to something important. 1 is right next to it. 5 means five nodes or more.",
      "After 2 failed tries the container is destroyed. Do not move away while hacking.",
      "Stay away from \"Covert Research Facility\". It explodes if you fail."
     ]
@@ -2071,7 +2753,7 @@
    "id": "kampf-level1",
    "bereich": "kampf",
    "titel": {
-    "de": "Level 1 Mission Schritt für Schritt",
+    "de": "Mission der Stufe 1 Schritt für Schritt",
     "en": "Level 1 mission step by step"
    },
    "punkte": {
@@ -2079,6 +2761,7 @@
      "Beim Agenten das Angebot lesen: Wer ist der Gegner? Dann annehmen.",
      "Schiff vorbereiten (eine Fregatte reicht meist). Abdocken.",
      "Zum Missionsort warpen. Steht dort ein Beschleunigungstor (Acceleration Gate), benutze es.",
+     "Geht das Tor nicht, zerstöre zuerst alle Gegner in der Nähe. Manchmal brauchst du auch einen Schlüssel aus dem Wrack des Anführers.",
      "Gegner aufschalten, Waffen einschalten. Nicht alle Gruppen auf einmal anlocken.",
      "Missionstext lesen. Manchmal musst du etwas einsammeln.",
      "Sind die Ziele erfüllt, zeigt die Mission einen grünen Haken. Dann zurück zum Agenten und die Belohnung holen."
@@ -2087,6 +2770,7 @@
      "Read the offer at the agent: who is the enemy? Then accept.",
      "Prepare your ship (a frigate is usually enough). Undock.",
      "Warp to the mission site. If there is an Acceleration Gate, use it.",
+     "If the gate does not work, first destroy all enemies nearby. Sometimes you also need a key from the commander's wreck.",
      "Lock enemies and switch on weapons. Do not pull all groups at once.",
      "Read the mission text. Sometimes you must pick something up.",
      "When the goals are done, the mission shows a green check mark. Then return to the agent and collect the reward."
@@ -2106,16 +2790,18 @@
      "Früh fliehen, nicht erst kurz vor dem Ende.",
      "Wähle Station oder Planet und drücke S zum Wegwarpen.",
      "Warp geht nicht: Vielleicht hält dich ein Gegner fest (Warp Disruptor). Diesen zuerst zerstören.",
-     "In der Station reparieren. Panzerung und Struktur heilen nicht von selbst.",
+     "In der Station reparieren. Panzerung und Struktur heilen nicht von selbst. Struktur ist die letzte Schutzschicht nach Schild und Panzerung.",
      "Nach dem Annehmen hast du 7 Tage. Du kannst später mit besserem Schiff zurück.",
+     "Schaffst du es nicht in 7 Tagen, ist die Mission gescheitert. Dann verlierst du Standing (Ansehen).",
      "Mehr als eine Ablehnung beim selben Agenten in 4 Stunden kostet Standing."
     ],
     "en": [
      "Leave early, not at the last second.",
      "Select a station or planet and press S to warp away.",
      "Cannot warp: an enemy may be holding you (warp disruptor). Destroy that one first.",
-     "Repair in the station. Armor and hull do not heal by themselves.",
+     "Repair in the station. Armor and structure do not heal by themselves. Structure is the last layer after shield and armor.",
      "After accepting you have 7 days. You can return later with a better ship.",
+     "If you do not finish in 7 days, the mission fails. Then you lose standing.",
      "Declining more than once with the same agent in 4 hours costs standing."
     ]
    },
@@ -2132,17 +2818,19 @@
     "de": [
      "Ruhig bleiben. Du sitzt jetzt in deiner Kapsel.",
      "Sofort wegwarpen: Planet oder Station wählen und S drücken.",
-     "Die Versicherung zahlt nur den Rumpf. Module und Fracht zählen nicht.",
+     "Die Versicherung zahlt nur für das Schiff selbst. Module und Fracht zählen nicht.",
      "Zerstört CONCORD dein Schiff, gibt es keine Versicherung.",
-     "Ohne Schiff: In der Station bekommst du kostenlos eine Korvette.",
+     "Ohne Schiff: In der Station auf \"Meine Corvette betreten\" klicken. Die Corvette ist kostenlos.",
+     "Versichere das neue Schiff vor dem nächsten Flug: in der Station Rechtsklick auf das Schiff, \"Versichern\".",
      "Auf zKillboard kannst du oft nachsehen, was passiert ist."
     ],
     "en": [
      "Stay calm. You are now in your capsule.",
      "Warp away at once: select a planet or station and press S.",
-     "Insurance pays the hull only. Modules and cargo do not count.",
+     "Insurance pays for the ship itself only. Modules and cargo do not count.",
      "If CONCORD destroys your ship, insurance does not pay.",
-     "No ship left: the station gives you a free corvette.",
+     "No ship left: in the station, click \"Board my Corvette\". The corvette is free.",
+     "Insure your new ship before you fly again: in the station, right click the ship, \"Insure\".",
      "On zKillboard you can often look up what happened."
     ]
    },
@@ -2159,15 +2847,15 @@
     "de": [
      "Du wachst in einem neuen Klon in deiner Heimatstation auf. Dein Charakter lebt weiter.",
      "Implantate im alten Klon sind weg.",
-     "Hol dir ein Ersatzschiff, zur Not die kostenlose Korvette.",
-     "Prüfe, ob deine Heimatstation noch gut liegt.",
+     "Hol dir ein Ersatzschiff. Zur Not klickst du in der Station auf \"Meine Corvette betreten\". Die Corvette ist kostenlos.",
+     "Prüfe, ob deine Heimatstation noch gut liegt. Ändern: dort andocken, Charakterübersicht (Alt und A), \"Heimatstation\".",
      "Denk nach: Warum ist es passiert? Ändere eine Sache."
     ],
     "en": [
      "You wake up in a new clone at your home station. Your character lives on.",
      "Implants in the old clone are gone.",
-     "Get a replacement ship, if needed the free Corvette.",
-     "Check that your home station is still in a good place.",
+     "Get a replacement ship. If needed, click \"Board my Corvette\" in the station. The corvette is free.",
+     "Check that your home station is still in a good place. To change it: dock there, open the character sheet (Alt and A), \"Home Station\".",
      "Think: why did it happen? Change one thing."
     ]
    },
@@ -2183,9 +2871,9 @@
    "punkte": {
     "de": [
      "Ist ein passender Slot frei (oben, Mitte, unten)?",
-     "Reichen CPU und Powergrid? Schau im Ausrüstungsfenster (Alt und F).",
+     "Reichen CPU und Stromnetz (Powergrid)? Schau im Ausrüstungsfenster (Alt und F).",
      "Waffen brauchen einen freien Turret oder Launcher Platz.",
-     "Fehlt ein Skill? Rechtsklick auf das Modul, \"Info\". Dort stehen die nötigen Skills.",
+     "Fehlt ein Skill? Rechtsklick auf das Modul, \"Info anzeigen\". Dort stehen die nötigen Skills.",
      "Nimm eine kleinere Waffe oder ein einfaches Modul statt eines Moduls mit \"II\" am Ende.",
      "Du kannst Fittings im Ausrüstungsfenster auch simulieren."
     ],
@@ -2201,6 +2889,87 @@
    "quelle": "https://wiki.eveuniversity.org/Fitting_ships"
   },
   {
+   "id": "kaufen",
+   "bereich": "geld",
+   "titel": {
+    "de": "Etwas kaufen und einbauen",
+    "en": "Buying and fitting things"
+   },
+   "punkte": {
+    "de": [
+     "Öffne den Markt (Alt und R) und such den Namen.",
+     "Prüfe vor dem Kauf, wo das Angebot liegt. Am besten in deiner Station. Nichts kaufen, was in Lowsec oder Nullsec liegt.",
+     "Dann Rechtsklick auf das Angebot und kaufen. Preis und Anzahl vorher lesen.",
+     "Die Ware liegt in der Station des Angebots. Ist das eine andere Station, musst du sie dort abholen.",
+     "Alt und T (Besitz) zeigt, wo deine Sachen liegen.",
+     "Ein neues Schiff ist noch verpackt: Rechtsklick, \"Schiff zusammenbauen\". Dann Rechtsklick, \"An Bord gehen\".",
+     "Modul einbauen: angedockt das Ausrüstungsfenster (Alt und F) öffnen und das Modul in einen freien Slot ziehen.",
+     "Skillbuch lernen: Rechtsklick auf das Buch, \"Skill hinzufügen\". Dann den Skill in die Warteschlange legen.",
+     "Eine Venture gibt es beim Karriereagenten \"Industrieller Entrepreneur\" oder am Markt. Miner I kaufst du am Markt."
+    ],
+    "en": [
+     "Open the market (Alt and R) and search for the name.",
+     "Before you buy, check where the offer is. Best in your station. Do not buy anything that is in lowsec or nullsec.",
+     "Then right click the offer and buy. Read price and amount first.",
+     "The goods are in the station of the offer. If that is another station, you must pick them up there.",
+     "Alt and T (assets) shows where your things are.",
+     "A new ship is still packaged: right click, \"Assemble Ship\". Then right click, \"Board Ship\".",
+     "Fit a module: while docked, open the fitting window (Alt and F) and drag the module into a free slot.",
+     "Learn a skill book: right click the book, \"Inject Skill\". Then put the skill into the queue.",
+     "You get a Venture from the career agent \"Industrialist - Entrepreneur\" or on the market. Buy Miner I on the market."
+    ]
+   },
+   "quelle": "https://wiki.eveuniversity.org/Assembling"
+  },
+  {
+   "id": "gefahren",
+   "bereich": "hilfe",
+   "titel": {
+    "de": "Filamente: am Anfang Finger weg",
+    "en": "Filaments: leave them for now"
+   },
+   "punkte": {
+    "de": [
+     "Filamente sind Gegenstände, die dich an einen anderen Ort bringen. Benutze am Anfang keine.",
+     "Ein Abyss Filament führt in einen Kampf mit 20 Minuten Zeitlimit.",
+     "Läuft die Zeit ab, sind Schiff und Kapsel weg.",
+     "Manche anderen Filamente werfen dich ins Nullsec. Dort darf dich jeder angreifen."
+    ],
+    "en": [
+     "Filaments are items that take you to another place. Do not use any at first.",
+     "An Abyss filament leads into a fight with a 20 minute time limit.",
+     "If the time runs out, your ship and your capsule are gone.",
+     "Some other filaments throw you into nullsec. Anyone can attack you there."
+    ]
+   },
+   "quelle": "https://wiki.eveuniversity.org/Abyssal_Deadspace"
+  },
+  {
+   "id": "ausloggen",
+   "bereich": "hilfe",
+   "titel": {
+    "de": "Spiel sicher beenden",
+    "en": "Leaving the game safely"
+   },
+   "punkte": {
+    "de": [
+     "Am besten zuerst andocken. Dann kannst du das Spiel sofort beenden.",
+     "Im All: Rechtsklick auf den Kondensator (Capacitor) unten in der Mitte, dann \"Sicherer Abmeldevorgang\". Das dauert 30 Sekunden.",
+     "Dafür musst du stillhalten: Module aus, Drohnen an Bord, nichts aufschalten, nicht warpen. Du darfst nicht in einer Flotte sein. Niemand darf dich aufschalten oder angreifen.",
+     "Spiel einfach schließen rettet dich nicht. Dein Schiff bleibt noch eine Weile im All.",
+     "Nach einem Kampf bleibt es viel länger dort und kann zerstört werden."
+    ],
+    "en": [
+     "Best dock first. Then you can close the game at once.",
+     "In space: right click the capacitor at the bottom center, then \"Log Off Safely\". It takes 30 seconds.",
+     "You must keep still for it: modules off, drones on board, no targets locked, no warping. You must not be in a fleet. Nobody may lock or attack you.",
+     "Just closing the game does not save you. Your ship stays in space for a while.",
+     "After a fight it stays there much longer and can be destroyed."
+    ]
+   },
+   "quelle": "https://wiki.eveuniversity.org/Timers"
+  },
+  {
    "id": "fest-flug",
    "bereich": "hilfe",
    "titel": {
@@ -2213,7 +2982,7 @@
      "Kein Warp: Du wirst festgehalten, oder du hängst an einem Gegenstand. Dann davon wegfliegen.",
      "Keine Signale: Das System ist leer. Nimm ein anderes.",
      "Keine Munition: Rechtsklick auf die Waffe und laden. Die Munition muss im Schiff liegen.",
-     "Keine Munition im Schiff: docken, am Markt kaufen, in den Frachtraum legen.",
+     "Keine Munition im Schiff: docken, am Markt kaufen, in den Frachtraum legen. Wie das geht, steht unter Nachschlagen in \"Etwas kaufen und einbauen\".",
      "Frachtraum voll: docken und ausladen oder verkaufen."
     ],
     "en": [
@@ -2221,7 +2990,7 @@
      "No warp: something holds you, or you are stuck on an object. Then fly away from it.",
      "No signals: the system is empty. Try another one.",
      "Out of ammo: right click the weapon and load. The ammo must be in the ship.",
-     "No ammo in the ship: dock, buy on the market, put it in the cargo hold.",
+     "No ammo in the ship: dock, buy on the market, put it in the cargo hold. How to do that is under Look up in \"Buying and fitting things\".",
      "Cargo full: dock and unload or sell."
     ]
    },
@@ -2237,9 +3006,10 @@
    "punkte": {
     "de": [
      "Karriereagenten: Schiffe, Skillbücher und Belohnungen.",
-     "Tagesziele (AIR Daily Goals) und Achievements abholen.",
+     "Tagesziele (AIR Daily Goals) und Erfolge abholen.",
      "Bergbau: Erz oder Mineralien verkaufen.",
-     "Kampf: Missionen und Kopfgelder. Wracks plündern und ausschlachten.",
+     "Kampf: Missionen und Kopfgelder. Eigene Wracks plündern und ausschlachten.",
+     "Aus fremden Wracks nichts nehmen, sonst wirst du angreifbar.",
      "Erkundung: Beute aus Data und Relic Sites verkaufen.",
      "Probiere aus, was dir Spaß macht. Verdienst hängt von Ort, Zeit und Können ab."
     ],
@@ -2247,7 +3017,8 @@
      "Career agents: ships, skill books and rewards.",
      "Collect AIR Daily Goals and Achievements.",
      "Mining: sell ore or minerals.",
-     "Combat: missions and bounties. Loot and salvage wrecks.",
+     "Combat: missions and bounties. Loot and salvage your own wrecks.",
+     "Take nothing from other players' wrecks, or you can be attacked.",
      "Exploration: sell loot from data and relic sites.",
      "Try what you enjoy. Earnings depend on place, time and skill."
     ]
@@ -2288,20 +3059,24 @@
    },
    "punkte": {
     "de": [
-     "Chatkanal Anfänger-Hilfe (Rookie Help): für den Start gedacht.",
-     "Danach: German Help, Englische Hilfe oder der Kanal EVE University.",
+     "Zuerst: Chatkanal Anfänger-Hilfe (englisch Rookie Help). Er ist für deinen Start gedacht.",
+     "Auf Deutsch: Chatkanal German Help.",
+     "Später auch: Englische Hilfe oder der Kanal EVE University.",
      "Fragen zu Canary: Chatkanal eve-canary.",
      "F12 öffnet die Hilfe im Spiel.",
      "Technisches Problem oder festsitzender Charakter: Support Ticket bei CCP.",
-     "Gib niemals dein Passwort weiter, an niemanden.",
+     "Gib dein Passwort nur im Spiel, im EVE Launcher und auf login.eveonline.com ein. Prüfe die Adresse. Klicke keine Anmeldelinks aus Mails oder Chats.",
+     "Gib dein Passwort niemandem.",
      "Ratschläge prüfen. Manche Anleitungen im Netz sind alt."
     ],
     "en": [
-     "Chat channel Rookie Help: meant for your start.",
-     "Later: German Help, English Help or the EVE University channel.",
+     "First: chat channel Rookie Help. It is meant for your start.",
+     "In German: chat channel German Help.",
+     "Later also: English Help or the EVE University channel.",
      "Questions about Canary: chat channel eve-canary.",
      "F12 opens the help in game.",
      "Technical problem or stuck character: send CCP a support ticket.",
+     "Only enter your password in the game, in the EVE Launcher and on login.eveonline.com. Check the address. Do not click login links from mails or chats.",
      "Never share your password with anyone.",
      "Check advice. Some online guides are old."
     ]
@@ -2367,18 +3142,32 @@
    },
    "punkte": {
     "de": [
+     "Sofort kaufen: beim günstigsten Verkaufsangebot, das du gut erreichst.",
+     "Vor dem Kauf prüfen: In welchem System liegt die Ware, und wie viele Sprünge sind es? Du musst sie dort abholen.",
+     "Kaufe nichts im Lowsec oder Nullsec. Mehr dazu unter Nachschlagen in \"Etwas kaufen und einbauen\".",
+     "Kauforder (Buy Order): Du nennst deinen Preis und wartest.",
      "Sofort verkaufen: an die beste Buy Order. Schnell, oft weniger ISK.",
      "Sell Order: eigener Preis, dafür warten.",
+     "So geht die Sell Order: Rechtsklick auf den Gegenstand, \"Verkaufen\". Bei \"Dauer\" statt \"Unverzüglich\" eine Zeit wählen. Preis eintragen und bestätigen.",
+     "Siehst du keine \"Dauer\", suche im Fenster nach der erweiterten Ansicht.",
      "Brokergebühr für eigene Orders: in NPC Stationen höchstens 3 Prozent, mindestens 100 ISK.",
-     "Umsatzsteuer beim Verkauf: 7,5 Prozent für Alpha.",
+     "Umsatzsteuer beim Verkauf: meist 7,5 Prozent für Alpha.",
+     "In Exordium kommen bei einer eigenen Order 5 Prozent dazu.",
      "Order ändern kostet wieder eine Gebühr.",
      "Preis und Anzahl vor dem Klick zweimal lesen."
     ],
     "en": [
+     "Buy at once: from the cheapest sell offer that you can reach easily.",
+     "Check before you buy: which system is the item in, and how many jumps away? You have to pick it up there.",
+     "Buy nothing in lowsec or nullsec. More under Look up in \"Buying and fitting things\".",
+     "Buy order: you name your price and wait.",
      "Sell at once: to the best buy order. Fast, often less ISK.",
      "Sell order: your own price, but you wait.",
+     "How to make a sell order: right click the item, \"Sell This Item\". At \"Duration\", pick a time instead of \"Immediate\". Enter your price and confirm.",
+     "If you see no \"Duration\", look for the advanced view in the window.",
      "Broker fee for your own orders: at most 3 percent in NPC stations, at least 100 ISK.",
-     "Sales tax on sales: 7.5 percent for Alpha.",
+     "Sales tax on sales: usually 7.5 percent for Alpha.",
+     "In Exordium your own order costs an extra 5 percent.",
      "Changing an order costs a fee again.",
      "Read price and amount twice before you click."
     ]
@@ -2396,9 +3185,10 @@
     "de": [
      "Alpha lernt halb so schnell wie Omega.",
      "Freies Training bis 5 Millionen Skillpunkte.",
-     "Kampfschiffe bis Schlachtschiff und einfache Frachter gehen.",
+     "Kampfschiffe bis Schlachtschiff und einfache Transportschiffe (Hauler) gehen.",
      "Missionen der Stufe 4 und 5 gehen nicht.",
      "Planetenindustrie geht nicht.",
+     "Als Alpha darfst du nur einen Charakter gleichzeitig einloggen. Das gilt auch bei zwei Konten.",
      "Daily Alpha Injector (Extra Skillpunkte) erst nutzen, wenn du 5 Millionen erreicht hast."
     ],
     "en": [
@@ -2407,6 +3197,7 @@
      "Combat ships up to battleship and basic haulers work.",
      "Level 4 and 5 missions are not possible.",
      "Planetary Industry is not possible.",
+     "As Alpha, you may only log in one character at a time. This also applies with two accounts.",
      "Use Daily Alpha Injectors (extra skill points) only after reaching 5 million."
     ]
    },
@@ -2497,18 +3288,22 @@
    "punkte": {
     "de": [
      "Immer jede Zeile lesen, auch bei guten Angeboten.",
-     "Preis und \"kaufen oder verkaufen\" können vertauscht sein.",
+     "Prüfe, ob du ISK zahlst oder bekommst und ob du auch Gegenstände abgeben musst. Betrüger vertauschen das.",
      "Werbung im Chat, vor allem in Jita, mit Misstrauen lesen.",
-     "Kurierauftrag: Pfand viel höher als der Warenwert ist eine Warnung.",
-     "Kurze Route durch Lowsec ist auch eine Warnung.",
+     "Kurierauftrag: Du bringst Ware für jemand anderen an ein Ziel. Beim Annehmen hinterlegst du ein Pfand in ISK. Kommt die Ware nicht an, ist das Pfand weg.",
+     "Ist das Pfand viel höher als der Warenwert: Finger weg.",
+     "Führt die Route durch Lowsec, kannst du dort abgefangen werden, auch wenn sie kurz ist. Nicht annehmen.",
+     "Ist das Ziel eine Spielerstation (Struktur), darfst du dort vielleicht nicht andocken. Dann kannst du dein Pfand verlieren. Am Anfang nur zu NPC Stationen liefern.",
      "Niemand verdoppelt dein ISK."
     ],
     "en": [
      "Always read every line, even for good offers.",
-     "Price and \"buying or selling\" may be swapped.",
+     "Check whether you pay or receive ISK, and whether you must also hand over items. Scammers swap this.",
      "Be suspicious of adverts in chat, especially in Jita.",
-     "Courier: collateral far above the cargo value is a warning.",
-     "A short route through lowsec is also a warning.",
+     "Courier contract: you carry goods for someone else to a destination. When you accept, you put down a collateral in ISK. If the goods do not arrive, the collateral is gone.",
+     "Collateral far above the cargo value: hands off.",
+     "If the route goes through lowsec, you can be ambushed there, even if it is short. Do not accept.",
+     "If the destination is a player station (structure), you may not be allowed to dock there. Then you can lose your collateral. At first, deliver only to NPC stations.",
      "Nobody doubles your ISK."
     ]
    },
@@ -2525,7 +3320,7 @@
     "de": [
      "Missionen geben LP bei der Corporation des Agenten. Karriere und Storyline Missionen nicht.",
      "Ausgeben im LP Laden dieser Corporation, in ihren NPC Stationen.",
-     "In der Geldbörse zeigt der LP Reiter den nächsten Laden.",
+     "Im Konto (dein Geld, englisch Wallet) zeigt der LP Reiter den nächsten Laden.",
      "Viele Angebote kosten zusätzlich ISK oder Gegenstände.",
      "Vorher den Marktpreis prüfen."
     ],
@@ -2561,7 +3356,7 @@
     {
      "name": "Drones",
      "typeID": 3436,
-     "stufe": 3
+     "stufe": 2
     },
     {
      "name": "Light Drone Operation",
@@ -2614,8 +3409,8 @@
      "stufe": 1
     }
    ],
-   "info_de": "Für die Drohnen brauchst du zuerst den Skill Light Drone Operation (Skillbuch kaufen und lernen). Jede Stufe im Skill Drones erlaubt eine Drohne mehr. Flieg in einen Asteroidengürtel im Highsec. Fliege näher als 10 km an einen Asteroiden. Schalte ihn auf (Strg und Klick) und schalte beide Miner I ein. Schalte auch den Hardener (Schildverstärkung) ein. Greifen Piraten an, starte die Drohnen und lass sie angreifen. Den Afterburner (Zusatzantrieb) nur zum Fliegen nutzen. Munition brauchst du nicht. Nicht gut für Kämpfe, Missionen, Lowsec oder Nullsec. Die Rigs (feste Einbauten) sind teuer. Am Anfang kannst du sie weglassen.",
-   "info_en": "For the drones you first need the skill Light Drone Operation (buy the skill book and learn it). Each level in the Drones skill allows one more drone. Fly to an asteroid belt in highsec. Get closer than 10 km to an asteroid. Lock it (Ctrl and click) and switch on both Miner I. Also switch on the hardener (shield protection). If pirates attack, launch your drones and let them attack. Use the afterburner (extra speed) only for flying. No ammo needed. Not good for fighting, missions, lowsec or nullsec. The rigs (permanent upgrades) are expensive. You can leave them out at first.",
+   "info_de": "Mit diesem Schiff baust du Erz ab, egal welches Volk du gewählt hast. Übe im Highsec und nimm es nicht für Kämpfe, Missionen, Lowsec oder Nullsec. Flieg zu einer Erzanomalie: In Exordium ist das \"Von ORE verwalteter Asteroidengürtel\" (Agency, Alt und M). Außerhalb von Exordium kannst du auch in einen normalen Asteroidengürtel warpen. Fliege näher als 10 km an einen Asteroiden, schalte ihn auf (Strg und Klick) und schalte beide Miner I ein. Schalte auch den Hardener ein: Er verringert den Schaden am Schild, solange er an ist. Den Afterburner (Zusatzantrieb) nutzt du nur zum Fliegen. Für die Drohnen lernst du zuerst das Skillbuch Light Drone Operation, für beide Drohnen brauchst du Drones II. Greifen Piraten an, starte die Drohnen, schalte einen Piraten auf (Strg und Klick) und drücke F. In der Grundeinstellung greifen Drohnen nicht von allein an. Munition brauchst du nicht. Die Rigs (feste Einbauten) sind teuer und du kannst sie am Anfang weglassen.",
+   "info_en": "This ship is for mining ore, whichever race you chose. Practice in highsec and do not use it for fighting, missions, lowsec or nullsec. Fly to an ore anomaly: in Exordium this is an \"ORE Managed Asteroid Belt\" (Agency, Alt and M). Outside Exordium you can also warp to a normal asteroid belt. Get closer than 10 km to an asteroid, lock it (Ctrl and click) and switch on both Miner I. Also switch on the hardener: it reduces the damage to your shield while it is on. Use the afterburner (extra speed) only for flying. For the drones, first learn the skill book Light Drone Operation. For both drones you need Drones II. If pirates attack, launch your drones, lock a pirate (Ctrl and click) and press F. With the default setting, drones do not attack on their own. No ammo needed. The rigs (permanent upgrades) are expensive and you can leave them out at first.",
    "preis_isk": 968000,
    "schiff_id": 32880,
    "teile": {
@@ -2716,8 +3511,8 @@
      "stufe": 3
     }
    ],
-   "info_de": "Für die Drohnen brauchst du zuerst den Skill Light Drone Operation (Skillbuch kaufen und lernen). Jede Stufe im Skill Drones erlaubt eine Drohne mehr. Starte mit dem Core Probe Launcher deine Sonden, suche Data und Relic Stellen und öffne die Behälter mit dem passenden Analyzer. 8 Sonden stecken im Werfer, 16 Ersatzsonden liegen im Frachtraum. Übe zuerst im Highsec. Deine 3 Hobgoblin I sind nur zur Verteidigung da. Das Schiff ist nicht gut für Kämpfe und Missionen, und im Lowsec oder Nullsec kannst du es leicht verlieren. Mit dem Cargo Scanner siehst du vor dem Hacken, was im Behälter liegt. Das Rig (fester Einbau) macht das Scannen leichter. Es kostet wenig, du kannst es am Anfang aber auch weglassen.",
-   "info_en": "For the drones you first need the skill Light Drone Operation (buy the skill book and learn it). Each level in the Drones skill allows one more drone. Launch probes with the Core Probe Launcher, scan down data and relic sites and open the cans with the matching analyzer. 8 probes are in the launcher, 16 spare probes are in the cargo hold. Practise in highsec first. Your 3 Hobgoblin I are only for self defence. Not good for combat or missions, and easy to lose in lowsec or nullsec. With the Cargo Scanner you can see what is in the container before hacking. The rig (permanent upgrade) makes scanning easier. It is cheap, but you can also leave it out at first.",
+   "info_de": "Mit diesem Schiff suchst du Data und Relic Stellen und holst dort Beute. Übe zuerst im Highsec, denn im Lowsec oder Nullsec kannst du das Schiff leicht verlieren. Starte mit dem Core Probe Launcher deine Sonden und suche damit die Stellen. Öffne dort die Behälter mit dem passenden Analyzer. Kauf zusammen 24 Core Scanner Probe I: 8 kommen in den Werfer und 16 als Ersatz in den Frachtraum. Mit dem Cargo Scanner siehst du vor dem Hacken, was im Behälter liegt. Deine 3 Hobgoblin I sind nur zur Verteidigung da. Lerne dafür zuerst das Skillbuch Light Drone Operation. Für alle 3 Drohnen brauchst du Drones III, mit weniger startest du weniger Drohnen. Drohnen greifen in der Grundeinstellung nicht von allein an: Schalte den Gegner auf (Strg und Klick) und drücke F. Das Schiff ist nicht gut für Kämpfe und Missionen. Das Rig (fester Einbau) macht das Scannen leichter. Es kostet wenig, du kannst es am Anfang aber auch weglassen.",
+   "info_en": "This ship finds data and relic sites and collects loot there. Practice in highsec first, because you can easily lose the ship in lowsec or nullsec. Launch probes with the Core Probe Launcher and scan down the sites. Open the containers there with the matching analyzer. Buy 24 Core Scanner Probe I in total: 8 go into the launcher and 16 spares into the cargo hold. With the Cargo Scanner you can see what is in the container before hacking. Your 3 Hobgoblin I are only for self defense. For them, first learn the skill book Light Drone Operation. For all 3 drones you need Drones III, with less you launch fewer drones. With the default setting, drones do not attack on their own: lock the enemy (Ctrl and click) and press F. The ship is not good for combat or missions. The rig (permanent upgrade) makes scanning easier. It is cheap, but you can also leave it out at first.",
    "preis_isk": 962000,
    "schiff_id": 607,
    "teile": {
@@ -2826,8 +3621,8 @@
      "stufe": 3
     }
    ],
-   "info_de": "Für die Drohnen brauchst du zuerst den Skill Light Drone Operation (Skillbuch kaufen und lernen). Jede Stufe im Skill Drones erlaubt eine Drohne mehr. Starte mit dem Core Probe Launcher deine Sonden, suche Data und Relic Stellen und öffne die Behälter mit dem passenden Analyzer. 8 Sonden stecken im Werfer, 16 Ersatzsonden liegen im Frachtraum. Übe zuerst im Highsec. Deine 3 Hobgoblin I sind nur zur Verteidigung da. Das Schiff ist nicht gut für Kämpfe und Missionen, und im Lowsec oder Nullsec kannst du es leicht verlieren. Mit dem Cargo Scanner siehst du vor dem Hacken, was im Behälter liegt. Das Rig (fester Einbau) macht das Scannen leichter. Es kostet wenig, du kannst es am Anfang aber auch weglassen.",
-   "info_en": "For the drones you first need the skill Light Drone Operation (buy the skill book and learn it). Each level in the Drones skill allows one more drone. Launch probes with the Core Probe Launcher, scan down data and relic sites and open the cans with the matching analyzer. 8 probes are in the launcher, 16 spare probes are in the cargo hold. Practise in highsec first. Your 3 Hobgoblin I are only for self defence. Not good for combat or missions, and easy to lose in lowsec or nullsec. With the Cargo Scanner you can see what is in the container before hacking. The rig (permanent upgrade) makes scanning easier. It is cheap, but you can also leave it out at first.",
+   "info_de": "Mit diesem Schiff suchst du Data und Relic Stellen und holst dort Beute. Übe zuerst im Highsec, denn im Lowsec oder Nullsec kannst du das Schiff leicht verlieren. Starte mit dem Core Probe Launcher deine Sonden und suche damit die Stellen. Öffne dort die Behälter mit dem passenden Analyzer. Kauf zusammen 24 Core Scanner Probe I: 8 kommen in den Werfer und 16 als Ersatz in den Frachtraum. Mit dem Cargo Scanner siehst du vor dem Hacken, was im Behälter liegt. Deine 3 Hobgoblin I sind nur zur Verteidigung da. Lerne dafür zuerst das Skillbuch Light Drone Operation. Für alle 3 Drohnen brauchst du Drones III, mit weniger startest du weniger Drohnen. Drohnen greifen in der Grundeinstellung nicht von allein an: Schalte den Gegner auf (Strg und Klick) und drücke F. Das Schiff ist nicht gut für Kämpfe und Missionen. Das Rig (fester Einbau) macht das Scannen leichter. Es kostet wenig, du kannst es am Anfang aber auch weglassen.",
+   "info_en": "This ship finds data and relic sites and collects loot there. Practice in highsec first, because you can easily lose the ship in lowsec or nullsec. Launch probes with the Core Probe Launcher and scan down the sites. Open the containers there with the matching analyzer. Buy 24 Core Scanner Probe I in total: 8 go into the launcher and 16 spares into the cargo hold. With the Cargo Scanner you can see what is in the container before hacking. Your 3 Hobgoblin I are only for self defense. For them, first learn the skill book Light Drone Operation. For all 3 drones you need Drones III, with less you launch fewer drones. With the default setting, drones do not attack on their own: lock the enemy (Ctrl and click) and press F. The ship is not good for combat or missions. The rig (permanent upgrade) makes scanning easier. It is cheap, but you can also leave it out at first.",
    "preis_isk": 928000,
    "schiff_id": 605,
    "teile": {
@@ -2932,8 +3727,8 @@
      "stufe": 3
     }
    ],
-   "info_de": "Für die Drohnen brauchst du zuerst den Skill Light Drone Operation (Skillbuch kaufen und lernen). Jede Stufe im Skill Drones erlaubt eine Drohne mehr. Starte mit dem Core Probe Launcher deine Sonden, suche Data und Relic Stellen und öffne die Behälter mit dem passenden Analyzer. 8 Sonden stecken im Werfer, 16 Ersatzsonden liegen im Frachtraum. Übe zuerst im Highsec. Deine 3 Acolyte I sind nur zur Verteidigung da. Das Schiff ist nicht gut für Kämpfe und Missionen, und im Lowsec oder Nullsec kannst du es leicht verlieren. Das Rig (fester Einbau) macht das Scannen leichter. Es kostet wenig, du kannst es am Anfang aber auch weglassen.",
-   "info_en": "For the drones you first need the skill Light Drone Operation (buy the skill book and learn it). Each level in the Drones skill allows one more drone. Launch probes with the Core Probe Launcher, scan down data and relic sites and open the cans with the matching analyzer. 8 probes are in the launcher, 16 spare probes are in the cargo hold. Practise in highsec first. Your 3 Acolyte I are only for self defence. Not good for combat or missions, and easy to lose in lowsec or nullsec. The rig (permanent upgrade) makes scanning easier. It is cheap, but you can also leave it out at first.",
+   "info_de": "Mit diesem Schiff suchst du Data und Relic Stellen und holst dort Beute. Übe zuerst im Highsec, denn im Lowsec oder Nullsec kannst du das Schiff leicht verlieren. Starte mit dem Core Probe Launcher deine Sonden und suche damit die Stellen. Öffne dort die Behälter mit dem passenden Analyzer. Kauf zusammen 24 Core Scanner Probe I: 8 kommen in den Werfer und 16 als Ersatz in den Frachtraum. Deine 3 Acolyte I sind nur zur Verteidigung da. Lerne dafür zuerst das Skillbuch Light Drone Operation. Für alle 3 Drohnen brauchst du Drones III, mit weniger startest du weniger Drohnen. Drohnen greifen in der Grundeinstellung nicht von allein an: Schalte den Gegner auf (Strg und Klick) und drücke F. Das Schiff ist nicht gut für Kämpfe und Missionen. Das Rig (fester Einbau) macht das Scannen leichter. Es kostet wenig, du kannst es am Anfang aber auch weglassen.",
+   "info_en": "This ship finds data and relic sites and collects loot there. Practice in highsec first, because you can easily lose the ship in lowsec or nullsec. Launch probes with the Core Probe Launcher and scan down the sites. Open the containers there with the matching analyzer. Buy 24 Core Scanner Probe I in total: 8 go into the launcher and 16 spares into the cargo hold. Your 3 Acolyte I are only for self defense. For them, first learn the skill book Light Drone Operation. For all 3 drones you need Drones III, with less you launch fewer drones. With the default setting, drones do not attack on their own: lock the enemy (Ctrl and click) and press F. The ship is not good for combat or missions. The rig (permanent upgrade) makes scanning easier. It is cheap, but you can also leave it out at first.",
    "preis_isk": 983000,
    "schiff_id": 29248,
    "teile": {
@@ -3037,8 +3832,8 @@
      "stufe": 3
     }
    ],
-   "info_de": "Für die Drohnen brauchst du zuerst den Skill Light Drone Operation (Skillbuch kaufen und lernen). Jede Stufe im Skill Drones erlaubt eine Drohne mehr. Starte mit dem Core Probe Launcher deine Sonden, suche Data und Relic Stellen und öffne die Behälter mit dem passenden Analyzer. 8 Sonden stecken im Werfer, 16 Ersatzsonden liegen im Frachtraum. Übe zuerst im Highsec. Deine 3 Warrior I sind nur zur Verteidigung da. Das Schiff ist nicht gut für Kämpfe und Missionen, und im Lowsec oder Nullsec kannst du es leicht verlieren. Mit dem Cargo Scanner siehst du vor dem Hacken, was im Behälter liegt. Das Rig (fester Einbau) macht das Scannen leichter. Es kostet wenig, du kannst es am Anfang aber auch weglassen.",
-   "info_en": "For the drones you first need the skill Light Drone Operation (buy the skill book and learn it). Each level in the Drones skill allows one more drone. Launch probes with the Core Probe Launcher, scan down data and relic sites and open the cans with the matching analyzer. 8 probes are in the launcher, 16 spare probes are in the cargo hold. Practise in highsec first. Your 3 Warrior I are only for self defence. Not good for combat or missions, and easy to lose in lowsec or nullsec. With the Cargo Scanner you can see what is in the container before hacking. The rig (permanent upgrade) makes scanning easier. It is cheap, but you can also leave it out at first.",
+   "info_de": "Mit diesem Schiff suchst du Data und Relic Stellen und holst dort Beute. Übe zuerst im Highsec, denn im Lowsec oder Nullsec kannst du das Schiff leicht verlieren. Starte mit dem Core Probe Launcher deine Sonden und suche damit die Stellen. Öffne dort die Behälter mit dem passenden Analyzer. Kauf zusammen 24 Core Scanner Probe I: 8 kommen in den Werfer und 16 als Ersatz in den Frachtraum. Mit dem Cargo Scanner siehst du vor dem Hacken, was im Behälter liegt. Deine 3 Warrior I sind nur zur Verteidigung da. Lerne dafür zuerst das Skillbuch Light Drone Operation. Für alle 3 Drohnen brauchst du Drones III, mit weniger startest du weniger Drohnen. Drohnen greifen in der Grundeinstellung nicht von allein an: Schalte den Gegner auf (Strg und Klick) und drücke F. Das Schiff ist nicht gut für Kämpfe und Missionen. Das Rig (fester Einbau) macht das Scannen leichter. Es kostet wenig, du kannst es am Anfang aber auch weglassen.",
+   "info_en": "This ship finds data and relic sites and collects loot there. Practice in highsec first, because you can easily lose the ship in lowsec or nullsec. Launch probes with the Core Probe Launcher and scan down the sites. Open the containers there with the matching analyzer. Buy 24 Core Scanner Probe I in total: 8 go into the launcher and 16 spares into the cargo hold. With the Cargo Scanner you can see what is in the container before hacking. Your 3 Warrior I are only for self defense. For them, first learn the skill book Light Drone Operation. For all 3 drones you need Drones III, with less you launch fewer drones. With the default setting, drones do not attack on their own: lock the enemy (Ctrl and click) and press F. The ship is not good for combat or missions. The rig (permanent upgrade) makes scanning easier. It is cheap, but you can also leave it out at first.",
    "preis_isk": 943000,
    "schiff_id": 586,
    "teile": {
@@ -3142,8 +3937,8 @@
      "stufe": 1
     }
    ],
-   "info_de": "Für die Drohnen brauchst du zuerst den Skill Light Drone Operation (Skillbuch kaufen und lernen). Jede Stufe im Skill Drones erlaubt eine Drohne mehr. Schick deine Hobgoblin I auf die Gegner, halte mit dem Afterburner Abstand und schieße mit Antimatter Charge S, für weite Ziele mit Iron Charge S. Schalte den Repairer ein, wenn die Panzerung Schaden nimmt. Am Anfang fliegen nur so viele Drohnen wie dein Skill Drones Stufen hat, und die 3 Warrior I sind gegen schnelle Gegner. Das Schiff ist nicht gut für Level 2 Missionen und höher oder für Kämpfe gegen andere Spieler. Die Rigs (feste Einbauten) sind teuer. Am Anfang kannst du sie weglassen.",
-   "info_en": "For the drones you first need the skill Light Drone Operation (buy the skill book and learn it). Each level in the Drones skill allows one more drone. Send your Hobgoblin I at the enemies, keep distance with the afterburner and shoot Antimatter Charge S, or Iron Charge S for far targets. Use the repairer when your armour takes damage. At first you can only launch as many drones as your Drones level, and the 3 Warrior I are for fast enemies. Not good for level 2 missions or higher, or for fighting other players. The rigs (permanent upgrades) are expensive. You can leave them out at first.",
+   "info_de": "Ein Kampfschiff mit Drohnen und Railguns für schwache Gegner. Es ist nicht gut für Missionen der Stufe 2 und höher oder für Kämpfe gegen andere Spieler. Lerne zuerst das Skillbuch Light Drone Operation. Jede Stufe im Skill Drones erlaubt eine Drohne mehr, höchstens fünf. Schalte den Gegner auf (Strg und Klick) und drücke F, damit deine Hobgoblin I angreifen. In der Grundeinstellung greifen Drohnen nicht von allein an. Gegen sehr schnelle Gegner nimm die Warrior I. Halte mit dem Afterburner Abstand und schieße mit Antimatter Charge S, auf weite Ziele mit Iron Charge S. Schalte den Repairer ein, wenn die Panzerung Schaden nimmt. Railguns und Hobgoblin I passen gut gegen Serpentis und Guristas, gegen andere Piraten dauert es länger. Die Rigs (feste Einbauten) sind teuer und du kannst sie am Anfang weglassen.",
+   "info_en": "A combat ship with drones and railguns for weak enemies. It is not good for level 2 missions or higher, or for fighting other players. First learn the skill book Light Drone Operation. Each level in the Drones skill allows one more drone, up to five. Lock the enemy (Ctrl and click) and press F to make your Hobgoblin I attack. With the default setting, drones do not attack on their own. Against very fast enemies, use the Warrior I. Keep your distance with the afterburner and shoot Antimatter Charge S, or Iron Charge S for far targets. Use the repairer when your armor takes damage. Railguns and Hobgoblin I work well against Serpentis and Guristas, other pirates take longer. The rigs (permanent upgrades) are expensive and you can leave them out at first.",
    "preis_isk": 1297000,
    "schiff_id": 593,
    "teile": {
@@ -3243,8 +4038,8 @@
      "stufe": 1
     }
    ],
-   "info_de": "Halte mit dem Afterburner etwas Abstand und schieße mit Antimatter Charge S, für weite Ziele mit Iron Charge S. Lass den Hardener an und schalte den Shield Booster nur ein, wenn das Schild sinkt, er leert den Stromspeicher in etwa einer halben Minute. Das Schiff hat keine Drohnen. Es ist nicht gut für Level 2 Missionen und höher oder für Gegner, die sehr nah und schnell um dich kreisen. Die Rigs (feste Einbauten) sind teuer. Am Anfang kannst du sie weglassen.",
-   "info_en": "Keep some distance with the afterburner and shoot Antimatter Charge S, or Iron Charge S for far targets. Keep the hardener on and run the shield booster only when your shield drops, it empties your capacitor in about half a minute. It has no drones. Not good for level 2 missions or higher, or against enemies that orbit you very close and fast. The rigs (permanent upgrades) are expensive. You can leave them out at first.",
+   "info_de": "Ein Kampfschiff mit Railguns für schwache Gegner, ohne Drohnen. Es ist nicht gut für Missionen der Stufe 2 und höher oder für Gegner, die sehr nah und schnell um dich kreisen. Halte mit dem Afterburner etwas Abstand und schieße mit Antimatter Charge S, auf weite Ziele mit Iron Charge S. Lass den Hardener an, er verringert den Schaden am Schild. Schalte den Shield Booster nur ein, wenn der Schild sinkt. Er leert den Kondensator (Capacitor) in etwa einer halben Minute. Railguns passen gut gegen Serpentis und Guristas, gegen andere Piraten dauert es länger. Die Rigs (feste Einbauten) sind teuer und du kannst sie am Anfang weglassen.",
+   "info_en": "A combat ship with railguns for weak enemies, without drones. It is not good for level 2 missions or higher, or against enemies that orbit you very close and fast. Keep some distance with the afterburner and shoot Antimatter Charge S, or Iron Charge S for far targets. Keep the hardener on, it reduces the damage to your shield. Run the shield booster only when your shield drops. It empties your capacitor in about half a minute. Railguns work well against Serpentis and Guristas, other pirates take longer. The rigs (permanent upgrades) are expensive and you can leave them out at first.",
    "preis_isk": 1012000,
    "schiff_id": 603,
    "teile": {
@@ -3339,8 +4134,8 @@
      "stufe": 1
     }
    ],
-   "info_de": "Nimm Multifrequency S für nahe Ziele, Standard S für mittlere und Infrared S für weite Ziele, die Kristalle gehen nicht kaputt. Schalte den Repairer nur ein, wenn die Panzerung Schaden nimmt, denn Laser und Repairer brauchen viel Strom. Das Schiff hat keine Drohnen. Es ist nicht gut gegen Gegner, die Laserschaden gut aushalten, und nicht für Level 2 Missionen und höher. Die Rigs (feste Einbauten) sind teuer. Am Anfang kannst du sie weglassen. Laser sind gut gegen Sansha und Blood Raiders, schwach gegen andere Piraten wie Angel Cartel.",
-   "info_en": "Use Multifrequency S for close targets, Standard S for medium and Infrared S for far targets, the crystals do not wear out. Run the repairer only when armour is damaged, because lasers and repairer use a lot of capacitor. It has no drones. Not good against enemies that resist laser damage, or for level 2 missions and higher. The rigs (permanent upgrades) are expensive. You can leave them out at first. Lasers are good against Sansha and Blood Raiders, weak against others such as Angel Cartel.",
+   "info_de": "Ein Kampfschiff mit Lasern gegen Sansha und Blood Raiders, ohne Drohnen. Es ist nicht gut für Missionen der Stufe 2 und höher oder gegen Piraten, die Laser gut aushalten, zum Beispiel Angel Cartel. Nimm Multifrequency S für nahe Ziele, Standard S für mittlere und Infrared S für weite Ziele. Diese Kristalle gehen nicht kaputt. Schalte den Repairer nur ein, wenn die Panzerung Schaden nimmt. Laser und Repairer verbrauchen viel vom Kondensator (Capacitor). Die Rigs (feste Einbauten) sind teuer und du kannst sie am Anfang weglassen.",
+   "info_en": "A combat ship with lasers against Sansha and Blood Raiders, without drones. It is not good for level 2 missions or higher, or against pirates that resist lasers well, such as Angel Cartel. Use Multifrequency S for close targets, Standard S for medium and Infrared S for far targets. These crystals do not wear out. Run the repairer only when your armor takes damage. Lasers and repairer use a lot of capacitor. The rigs (permanent upgrades) are expensive and you can leave them out at first.",
    "preis_isk": 1325000,
    "schiff_id": 597,
    "teile": {
@@ -3436,8 +4231,8 @@
      "stufe": 1
     }
    ],
-   "info_de": "Flieg mit dem Afterburner nah an die Gegner heran, denn die AutoCannons schießen nicht weit. Nimm Fusion S, EMP S oder Phased Plasma S, je nachdem welcher Schaden beim Gegner gut wirkt, und schalte bei Bedarf den Repairer ein. Das Schiff hat keine Drohnen. Es ist nicht gut für weit entfernte Ziele oder Level 2 Missionen und höher. Die Rigs (feste Einbauten) sind teuer. Am Anfang kannst du sie weglassen. Gegen Angel Cartel Fusion S, gegen Sansha und Blood Raiders EMP S, gegen Serpentis und Guristas Phased Plasma S.",
-   "info_en": "Use the afterburner to get close, because autocannons have short range. Pick Fusion S, EMP S or Phased Plasma S depending on what works against the enemy, and run the repairer when needed. It has no drones. Not good for far targets or level 2 missions and higher. The rigs (permanent upgrades) are expensive. You can leave them out at first. Fusion S against Angel Cartel, EMP S against Sansha and Blood Raiders, Phased Plasma S against Serpentis and Guristas.",
+   "info_de": "Ein Kampfschiff mit AutoCannons für den Nahkampf, ohne Drohnen. Es ist nicht gut für weit entfernte Ziele oder für Missionen der Stufe 2 und höher. Flieg mit dem Afterburner nah an die Gegner heran, denn die AutoCannons schießen nicht weit. Wähle die Munition passend zum Gegner. Gegen Angel Cartel Fusion S, gegen Sansha und Blood Raiders EMP S, gegen Serpentis und Guristas Phased Plasma S. Schalte bei Bedarf den Repairer ein. Die Rigs (feste Einbauten) sind teuer und du kannst sie am Anfang weglassen.",
+   "info_en": "A combat ship with autocannons for close fights, without drones. It is not good for far targets or for level 2 missions and higher. Use the afterburner to get close, because autocannons have short range. Pick the ammo that fits the enemy. Fusion S against Angel Cartel, EMP S against Sansha and Blood Raiders, Phased Plasma S against Serpentis and Guristas. Run the repairer when needed. The rigs (permanent upgrades) are expensive and you can leave them out at first.",
    "preis_isk": 1218000,
    "schiff_id": 587,
    "teile": {
@@ -3461,10 +4256,11 @@
    "eintraege": [
     {
      "name": "Anfänger-Hilfe (Rookie Help)",
+     "name_en": "Rookie Help",
      "url": "",
      "sprache": "en",
-     "info_de": "Dieser offizielle Kanal ist für neue Spieler. Dort wird meistens Englisch geschrieben. Im englischen Spiel heißt er Rookie Help.",
-     "info_en": "This official channel is for new players. It is mostly in English, and the German game calls it Anfänger-Hilfe.",
+     "info_de": "Dieser offizielle Kanal ist für neue Spieler. Er ist nur in den ersten 30 Tagen offen. Dort wird meistens Englisch geschrieben. Im englischen Spiel heißt er Rookie Help.",
+     "info_en": "This official channel is for new players. It is only open for your first 30 days. It is mostly in English, and the German game calls it Anfänger-Hilfe.",
      "stand": "2027-01-01"
     },
     {
@@ -3485,6 +4281,7 @@
     },
     {
      "name": "Englische Hilfe (English Help)",
+     "name_en": "English Help",
      "url": "",
      "sprache": "en",
      "info_de": "In diesem offiziellen Kanal kann jeder Fragen auf Englisch stellen, und du findest ihn über die Sprechblase im Ordner Hilfe.",
@@ -3500,11 +4297,12 @@
      "stand": "2027-01-01"
     },
     {
-     "name": "Lokal (Local)",
+     "name": "Lokal",
+     "name_en": "Local",
      "url": "",
-     "sprache": "de",
-     "info_de": "Hier schreibst du mit allen im selben Sonnensystem, also glaube keinen Angeboten von Fremden.",
-     "info_en": "You chat here with everyone in the same solar system, so do not trust offers from strangers.",
+     "sprache": "alle",
+     "info_de": "Hier schreibst du mit allen im selben Sonnensystem. Lokal ist kein Hilfekanal. Glaube keinen Angeboten von Fremden.",
+     "info_en": "You chat here with everyone in the same solar system. Local is not a help channel. Do not trust offers from strangers.",
      "stand": "2027-01-01"
     }
    ]
@@ -3582,11 +4380,11 @@
    "id": "twitch",
    "eintraege": [
     {
-     "name": "Twitch Kategorie EVE Online",
+     "name": "Twitch: EVE Online",
      "url": "https://www.twitch.tv/directory/category/eve-online",
-     "sprache": "de",
-     "info_de": "Hier siehst du alle Livestreams zu EVE und kannst nach der Sprache Deutsch filtern.",
-     "info_en": "You see all live EVE streams here and can filter them by language.",
+     "sprache": "alle",
+     "info_de": "Hier siehst du alle Livestreams zu EVE. Du kannst sie nach Sprache filtern, zum Beispiel nach Deutsch.",
+     "info_en": "You see all live EVE streams here. You can filter them by language, for example German.",
      "stand": "2027-01-01"
     },
     {
@@ -3659,11 +4457,12 @@
      "stand": "2027-01-01"
     },
     {
-     "name": "EVE Online (offiziell / official)",
+     "name": "EVE Online (offiziell)",
+     "name_en": "EVE Online (official)",
      "url": "https://discord.gg/eveonline",
      "sprache": "en",
-     "info_de": "Das ist der offizielle Server zum Spiel und er ist vor allem auf Englisch.",
-     "info_en": "This is the official server for the game.",
+     "info_de": "Das ist der offizielle Server zum Spiel. Dort wird vor allem Englisch geschrieben.",
+     "info_en": "This is the official server for the game. It is mostly in English.",
      "stand": "2027-01-01"
     },
     {
@@ -3687,7 +4486,7 @@
      "url": "https://discord.gg/karmafleet",
      "sprache": "en",
      "info_de": "Das ist der Server einer Corporation von Spielern, die neue Piloten ins Nullsec mitnimmt.",
-     "info_en": "This is the server of a player corporation that takes new pilots to null security space.",
+     "info_en": "This is the server of a player corporation that takes new pilots to nullsec.",
      "stand": "2027-01-01"
     }
    ]

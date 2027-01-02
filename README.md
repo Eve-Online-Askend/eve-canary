@@ -56,7 +56,7 @@ also French and Russian.*
 
 ## Installation
 
-Ein Befehl, mehr nicht. Python wird bei Bedarf mitinstalliert.
+Ein Befehl, mehr nicht. Unter Windows wird Python bei Bedarf mitinstalliert. Linux und macOS brauchen ein vorhandenes Python 3.
 
 **Windows** (PowerShell):
 

@@ -32,7 +32,8 @@ curl -fsSL https://raw.githubusercontent.com/Eve-Online-Askend/eve-canary/main/i
 
 Canary landet in `~/.local/share/eve-canary`, bekommt einen Startmenü-Eintrag
 "EVE Canary" und startet danach direkt. Gebraucht wird nur Python 3, das bei den
-meisten Distributionen ohnehin dabei ist.
+meisten Distributionen ohnehin dabei ist. Anders als unter Windows installiert
+der Befehl Python nicht selbst. Das gilt auch für macOS.
 
 Den Log-Ordner sucht Canary selbst. Unter Linux schreibt EVE nicht nach
 `~/Dokumente`, sondern ins Wine-Präfix, bei Steam also zum Beispiel nach
@@ -82,13 +83,16 @@ Desktop- und Startmenue-Verknuepfung "EVE Canary" und die Datei
 2. **Python 3** (kostenlos): https://www.python.org/downloads/
    - Beim Installieren unbedingt **"Add Python to PATH"** anhaken!
    - Keine weiteren Pakete nötig, das Dashboard nutzt nur die Standardbibliothek.
-3. Im EVE-Client muss das **Spielprotokoll** aktiviert sein (ist Standard):
-   Esc-Menü → Einstellungen → dort „Spielprotokoll speichern" / „Capture Gamelog"
-   aktivieren. Für die System-Anzeige zusätzlich „Chat protokollieren".
+3. Das Spielprotokoll schreibt EVE von selbst, dafür gibt es nichts einzuschalten.
+   Melde dich einmal mit deinem Charakter im Spiel an, dann findet Canary die
+   Datei. Für die System-Anzeige liest Canary die Chatlogs (Esc, "Audio & Chat",
+   „Chat in Datei protokollieren").
 
 ## Installation
 
-1. Diesen Ordner irgendwohin entpacken/kopieren (z. B. `C:\EVE-Dashboard`)
+1. Den Ordner herunterladen: auf
+   https://github.com/Eve-Online-Askend/eve-canary den Knopf "Code" und dann
+   "Download ZIP" wählen. Das ZIP entpacken (z. B. nach `C:\EVE-Dashboard`).
 2. Doppelklick auf **`start_dashboard.bat`**
 3. Der Browser öffnet sich automatisch mit http://localhost:8765
 4. Fertig. Beim ersten Start werden alle vorhandenen Logs eingelesen.
@@ -273,4 +277,5 @@ ins Programm.
   bei Mining/Kampf/Kompression ebenfalls (sprachunabhängige Erkennung), nur
   einzelne Warnungen (Frachtraum voll, Drohnen verladen) brauchen Textmuster,
   erweiterbar in `eve_dashboard.py` (`CARGO_FULL_TEXTS` / `DRONE_UNLOAD_TEXTS`).
-- Beenden: das schwarze Konsolenfenster schließen.
+- Das schwarze Konsolenfenster offen lassen (minimieren geht). Beenden: das
+  Fenster schließen.

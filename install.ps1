@@ -8,12 +8,16 @@ param(
     [switch]$NoShortcut
 )
 $ErrorActionPreference = "Stop"
+# Deutsches Windows bekommt deutsche Texte, alle anderen englische.
+$de = $false
+try { $de = (Get-UICulture).TwoLetterISOLanguageName -eq "de" } catch {}
+function Get-Msg($deutsch, $english) { if ($de) { $deutsch } else { $english } }
 # TLS 1.2 explizit erzwingen (aeltere Windows-Defaults scheitern sonst an GitHub)
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch {}
 
 Write-Host ""
 Write-Host "  ================================" -ForegroundColor DarkCyan
-Write-Host "   EVE Canary wird installiert" -ForegroundColor Cyan
+Write-Host (Get-Msg "   EVE Canary wird installiert" "   Installing EVE Canary") -ForegroundColor Cyan
 Write-Host "  ================================" -ForegroundColor DarkCyan
 Write-Host ""
 
@@ -29,11 +33,11 @@ if (-not $Dir) {
         if ([Threading.Thread]::CurrentThread.GetApartmentState() -ne 'STA') {
             throw "kein STA-Thread, Fenster nicht moeglich"
         }
-        Write-Host "  Es oeffnet sich ein Fenster zur Ordner-Auswahl ..."
-        Write-Host "  (kommt es nicht nach vorn: Alt+Tab, es liegt dann hinter diesem Fenster)" -ForegroundColor DarkGray
+        Write-Host (Get-Msg "  Es oeffnet sich ein Fenster zur Ordner-Auswahl ..." "  A window to choose the folder opens ...")
+        Write-Host (Get-Msg "  (kommt es nicht nach vorn: Alt+Tab, es liegt dann hinter diesem Fenster)" "  (not in front? Press Alt+Tab, it is then behind this window)") -ForegroundColor DarkGray
         Add-Type -AssemblyName System.Windows.Forms
         $dlg = New-Object System.Windows.Forms.FolderBrowserDialog
-        $dlg.Description = "Wohin soll EVE Canary installiert werden? Canary legt dort einen Unterordner 'EVE-Canary' an. Abbrechen nimmt den Standardordner."
+        $dlg.Description = (Get-Msg "Wohin soll EVE Canary installiert werden? Canary legt dort einen Unterordner 'EVE-Canary' an. Abbrechen nimmt den Standardordner." "Where should EVE Canary be installed? Canary creates a subfolder 'EVE-Canary' there. Cancel uses the default folder.")
         $dlg.SelectedPath = $env:LOCALAPPDATA
         $dlg.ShowNewFolderButton = $true
         # Der Besitzer muss WIRKLICH angezeigt werden, sonst hat er kein
@@ -60,12 +64,12 @@ if (-not $Dir) {
                 $Dir = Join-Path $dlg.SelectedPath "EVE-Canary"
             }
         } else {
-            Write-Host "  Keine Auswahl getroffen, es bleibt beim Standardordner."
+            Write-Host (Get-Msg "  Keine Auswahl getroffen, es bleibt beim Standardordner." "  Nothing chosen, using the default folder.")
             $Dir = $default
         }
     } catch {
         # Kein Fenster moeglich (z.B. Fernsitzung): Eingabe per Tastatur, sonst Standard
-        try { $inp = Read-Host "  Ordner [$default]" } catch { $inp = "" }
+        try { $inp = Read-Host (Get-Msg "  Ordner [$default]" "  Folder [$default]") } catch { $inp = "" }
         if ($inp) {
             $Dir = [Environment]::ExpandEnvironmentVariables($inp.Trim().Trim('"'))
         } else {
@@ -73,7 +77,7 @@ if (-not $Dir) {
         }
     }
 }
-Write-Host "  Installationsordner: $Dir"
+Write-Host (Get-Msg "  Installationsordner: $Dir" "  Install folder: $Dir")
 Write-Host ""
 
 function Find-Python {
@@ -89,7 +93,7 @@ function Find-Python {
 $py = Find-Python
 if (-not $py) {
     if (Get-Command winget -ErrorAction SilentlyContinue) {
-        Write-Host "  Python 3 fehlt, Installation laeuft ueber winget (einmalig) ..."
+        Write-Host (Get-Msg "  Python 3 fehlt, Installation laeuft ueber winget (einmalig) ..." "  Python 3 is missing, installing it with winget (once) ...")
         try {
             winget install -e --id Python.Python.3.12 --accept-package-agreements --accept-source-agreements | Out-Null
         } catch {}
@@ -99,18 +103,18 @@ if (-not $py) {
                     [Environment]::GetEnvironmentVariable("Path", "Machine")
         $py = Find-Python
     } else {
-        Write-Host "  Python 3 fehlt und winget ist nicht verfuegbar (aelteres Windows)." -ForegroundColor Yellow
+        Write-Host (Get-Msg "  Python 3 fehlt und winget ist nicht verfuegbar (aelteres Windows)." "  Python 3 is missing and winget is not available (older Windows).") -ForegroundColor Yellow
     }
 }
 if (-not $py) {
     Write-Host ""
-    Write-Host "  Python konnte nicht automatisch installiert werden." -ForegroundColor Yellow
-    Write-Host "  Bitte von https://www.python.org/downloads/ installieren," -ForegroundColor Yellow
-    Write-Host "  beim Setup den Haken bei 'Add Python to PATH' setzen" -ForegroundColor Yellow
-    Write-Host "  und diesen Befehl danach noch einmal ausfuehren." -ForegroundColor Yellow
+    Write-Host (Get-Msg "  Python konnte nicht automatisch installiert werden." "  Python could not be installed automatically.") -ForegroundColor Yellow
+    Write-Host (Get-Msg "  Bitte von https://www.python.org/downloads/ installieren," "  Please install it from https://www.python.org/downloads/,") -ForegroundColor Yellow
+    Write-Host (Get-Msg "  beim Setup den Haken bei 'Add Python to PATH' setzen" "  tick 'Add Python to PATH' during setup") -ForegroundColor Yellow
+    Write-Host (Get-Msg "  und diesen Befehl danach noch einmal ausfuehren." "  and then run this command again.") -ForegroundColor Yellow
     return
 }
-Write-Host "  Python gefunden ($py)"
+Write-Host (Get-Msg "  Python gefunden ($py)" "  Python found ($py)")
 
 # Diese Liste MUSS alle Datendateien aus FILES in release.py enthalten, sonst
 # startet eine frische Installation mit weniger Erkennung als eine aktualisierte.
@@ -148,13 +152,13 @@ try {
         if (-not $ok) {
             Invoke-WebRequest -Uri "$Repo/$f" -OutFile $dest -UseBasicParsing
         }
-        Write-Host "  geladen: $f"
+        Write-Host (Get-Msg "  geladen: $f" "  downloaded: $f")
     }
 } catch {
     Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
     Write-Host ""
-    Write-Host "  Download fehlgeschlagen: $($_.Exception.Message)" -ForegroundColor Red
-    Write-Host "  Es wurde nichts installiert. Bitte Internetverbindung pruefen und erneut versuchen." -ForegroundColor Yellow
+    Write-Host (Get-Msg "  Download fehlgeschlagen: $($_.Exception.Message)" "  Download failed: $($_.Exception.Message)") -ForegroundColor Red
+    Write-Host (Get-Msg "  Es wurde nichts installiert. Bitte Internetverbindung pruefen und erneut versuchen." "  Nothing was installed. Please check your internet connection and try again.") -ForegroundColor Yellow
     return
 }
 # Laeuft schon eine Canary? Dann JETZT beenden, vor dem Austausch der Dateien.
@@ -169,7 +173,7 @@ try {
     foreach ($proz in ($alt.OwningProcess | Select-Object -Unique)) {
         try {
             Stop-Process -Id $proz -Force -ErrorAction Stop
-            Write-Host "  laufende Canary beendet (PID $proz)"
+            Write-Host (Get-Msg "  laufende Canary beendet (PID $proz)" "  stopped the running Canary (PID $proz)")
         } catch { }
     }
     Start-Sleep -Seconds 2
@@ -182,7 +186,7 @@ try {
             if ($proz -match '^\d+$') {
                 try {
                     Stop-Process -Id ([int]$proz) -Force -ErrorAction Stop
-                    Write-Host "  laufende Canary beendet (PID $proz)"
+                    Write-Host (Get-Msg "  laufende Canary beendet (PID $proz)" "  stopped the running Canary (PID $proz)")
                 } catch { }
             }
         }
@@ -205,12 +209,13 @@ if (-not $NoShortcut) {
         $lnk.IconLocation = "$env:SystemRoot\System32\shell32.dll,13"
         $lnk.Save()
     }
-    Write-Host "  Verknuepfungen angelegt: Desktop und Startmenue"
+    Write-Host (Get-Msg "  Verknuepfungen angelegt: Desktop und Startmenue" "  Shortcuts created: desktop and start menu")
 }
 
 Write-Host ""
-Write-Host "  Fertig! Canary liegt jetzt in $Dir" -ForegroundColor Green
+Write-Host (Get-Msg "  Fertig! Canary liegt jetzt in $Dir" "  Done! Canary is now in $Dir") -ForegroundColor Green
 if (-not $NoStart) {
-    Write-Host "  Das Dashboard startet, der Browser oeffnet sich gleich ..."
+    Write-Host (Get-Msg "  Das Dashboard startet, der Browser oeffnet sich gleich ..." "  The dashboard is starting, the browser opens in a moment ...")
+    Write-Host (Get-Msg "  Das schwarze Fenster offen lassen (minimieren geht). Schliessen beendet Canary." "  Keep the black window open (you can minimize it). Closing it stops Canary.")
     Start-Process -FilePath (Join-Path $Dir "start_dashboard.bat") -WorkingDirectory $Dir
 }

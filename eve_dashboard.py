@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "3.6.2"
+VERSION = "3.7.0"
 
 # Das Canary-Logo als eingebettetes Bild. Bewusst in der Datei und nicht
 # als Extra-Datei: Canary ist EIN Python-Skript, und der Ladebildschirm
@@ -4188,8 +4188,9 @@ class CharSession:
         # Objekt (Voll-Audit 02.09.2026).
         self.first_ts = None
         self.trip_ts = None
-        # True bei Sitzungen, die nur eine alte Datei nachlesen.
+        # True, solange gelesene Spruenge nicht als Besuch zaehlen sollen.
         self.ohne_besuche = False
+        self.besuche_nachlese = False
         # Flugschreiber: die Route dieser Sitzung, Stationsebene. Kommt aus
         # dem Gamelog-Kanal (None), unabhaengig vom Local-Chat. Gedeckelt,
         # damit eine lange Reise den Speicher nicht aufblaeht.
@@ -4422,7 +4423,8 @@ class CharSession:
             # reichen. Spruenge sind rund ein Prozent der Zeilen, das
             # zusaetzliche Schreiben faellt nicht ins Gewicht.
             if not self.ohne_besuche:
-                besuch_merken(ev["key"], self.name, ev["ts"])
+                besuch_merken(ev["key"], self.name, ev["ts"],
+                              nachlese=self.besuche_nachlese)
             self.system = ev["key"]      # aktueller Ort aus dem Gamelog
             self.station = None          # unterwegs, nicht mehr angedockt
             self.system_status = None    # neues System, alter Zustand weg
@@ -4571,7 +4573,8 @@ class CharSession:
                                    "nach": ortsname(ev.get("system"))})
                 if not self.ohne_besuche:
                     besuch_merken(ev.get("system"), self.name, ev["ts"],
-                                  ev.get("station"))
+                                  ev.get("station"),
+                                  nachlese=self.besuche_nachlese)
                 if ev.get("system"):     # Ziel des Undocks = aktueller Ort
                     self.system = ev["system"]
         elif k in ("depleted", "modul_stopp"):
@@ -5130,8 +5133,10 @@ def mission_hinweis(cname, md):
     und wuesste nicht, dass sie im Verlauf gelandet sind."""
     isk = f"{round(md['bounty']):,}".replace(",", ".")
     k = md["kills"]
+    # Der Loot wird im Tab Missionen eingetragen, den gibt es fuer Anfaenger nicht.
+    loot = "" if CONFIG.get("modus") == "anfaenger" else " Loot lässt sich jetzt eintragen."
     return (f"{cname}: Einsatz abgeschlossen ({k} Kill{'' if k == 1 else 's'}, "
-            f"{isk} ISK Kopfgeld). Loot lässt sich jetzt eintragen.")
+            f"{isk} ISK Kopfgeld).{loot}")
 
 
 # ---------------------------------------------------------------- Ingest
@@ -5561,7 +5566,10 @@ class Ingest(threading.Thread):
             grenzen = []
             if nachlese:
                 sess = CharSession(cid, cname, f)
-                sess.ohne_besuche = True
+                sess.besuche_nachlese = True
+                # Solange der einmalige Nachtrag noch aussteht, zaehlt er diese
+                # Zeilen selbst, sonst waeren sie doppelt.
+                sess.ohne_besuche = meta_get("besuche_nachtrag") != "1"
                 grenzen = speicher_grenzen(cid)
                 if offset > 0:
                     self._kopf_nachspielen(sess, f, offset, cid, grenzen, False)
@@ -12096,7 +12104,7 @@ def ortsname(t):
     return (t or "").strip().rstrip("*").strip()
 
 
-def besuch_merken(system, char, ts, station=None):
+def besuch_merken(system, char, ts, station=None, nachlese=False):
     """Ein besuchtes System festhalten. Dauerhaft, ueber Sitzungen hinweg.
 
     Die ESI kennt nur den AKTUELLEN Ort und keine Historie. Wer wissen will,
@@ -12110,13 +12118,16 @@ def besuch_merken(system, char, ts, station=None):
     station = ortsname(station) or None
     if not system or not char:
         return
+    # Beim Nachlesen kann dieselbe Zeile schon gezaehlt sein (Neuaufbau nach
+    # Parser-Update): dann zaehlt nur, was neuer ist als alles Bekannte.
+    plus = "(excluded.letzt_ts>letzt_ts)" if nachlese else "1"
     try:
         with DB_LOCK:
             DB.execute(
                 "INSERT INTO besuche(system,char,erst_ts,letzt_ts,n,station) "
                 "VALUES(?,?,?,?,1,?) "
                 "ON CONFLICT(system,char) DO UPDATE SET "
-                "  letzt_ts=max(letzt_ts,excluded.letzt_ts), n=n+1, "
+                "  letzt_ts=max(letzt_ts,excluded.letzt_ts), n=n+" + plus + ", "
                 # Eine spaeter bekannt gewordene Station nicht mit NULL
                 # ueberschreiben: sie kommt nur beim Abdocken vorbei.
                 "  station=COALESCE(excluded.station, station)",
@@ -16489,6 +16500,7 @@ def guide_pruefen(roh):
             url = e.get("url")
             eintraege.append({
                 "name": e["name"][:80], "sprache": str(e.get("sprache") or "")[:5],
+                "name_en": str(e.get("name_en") or "")[:80],
                 "url": url if isinstance(url, str) and url.startswith("https://") else "",
                 "info": paar({"de": e.get("info_de"), "en": e.get("info_en")}),
                 "stand": str(e.get("stand") or "")[:20]})
@@ -16498,7 +16510,9 @@ def guide_pruefen(roh):
         "stand": str(roh.get("stand") or "")[:20],
         "phasen": phasen,
         "regeln": [paar(x) for x in liste(roh.get("regeln")) if paar(x)],
-        "woerter": [{"wort": x["wort"], "de": x.get("de"), "en": x.get("en") or x.get("de")}
+        "woerter": [{"wort": x["wort"], "de": x.get("de"), "en": x.get("en") or x.get("de"),
+                     "wort_en": x["wort_en"] if isinstance(x.get("wort_en"), str) else "",
+                     "formen": texte(x.get("formen")), "formen_en": texte(x.get("formen_en"))}
                     for x in liste(roh.get("woerter")) if isinstance(x, dict)
                     and isinstance(x.get("wort"), str) and isinstance(x.get("de"), str)]}
 
@@ -17800,7 +17814,11 @@ class Handler(BaseHTTPRequestHandler):
                            "cargo hold and wallet automatically." if en else
                            "Du kannst dieses Fenster schließen. "
                            "Canary gleicht Laderaum und Wallet ab jetzt automatisch ab."))
-                       + "</p></body></html>", "text/html; charset=utf-8")
+                       + "</p>"
+                       + ((("<p>Go back to Canary and tap your character.</p>" if en else
+                            "<p>Geh zurück zu Canary und tippe auf deinen Charakter.</p>")
+                           if ok and CONFIG.get("modus") == "anfaenger" else ""))
+                       + "</body></html>", "text/html; charset=utf-8")
         elif p == "/sprachbeitrag.txt":
             self._send(sprachbeitrag(), "text/plain; charset=utf-8")
         elif p == "/diagnose.txt":
@@ -20510,7 +20528,7 @@ padding:7px 14px;border-radius:8px;cursor:pointer;margin:4px 6px 0 0}
  <div class="optgroup" data-og="alarme">
   <div class="sect">🔔 Alarme &amp; Wachen</div>
   <label><input type="checkbox" id="sndPvp" checked> Sound bei Spieler-Angriff</label>
-  <label><input type="checkbox" id="sndDep" checked> Sound bei leerem Asteroiden</label>
+  <label><input type="checkbox" id="sndDep" checked> Sound beim Mining (Frachtraum voll, Mining steht und ähnliches)</label>
   <label><input type="checkbox" id="sndWatch" checked> Sound bei Watchlist-Treffer</label>
   <label><input type="checkbox" id="ttsAlerts"> 🔊 Sprachansagen bei Alarmen (spricht Charakter und Warnung)</label>
   <div id="ttsVoiceRow" style="margin:2px 0 4px 22px;font-size:13px;color:var(--dim)"><span>Stimme:</span> <select aria-label="Stimme" id="ttsVoice" class="pill"><option value="">Standard</option></select> <span id="ttsVoiceHint" hidden style="color:var(--gold);font-size:11px"></span></div>
@@ -23189,8 +23207,8 @@ function renderLive(chars,summary){
   let txt;
   if(!lastChars.length)
    // Gar nichts gelesen. Kein Filter, kein Schalter aendert daran etwas.
-   txt=en?'Waiting for game log data … (Is the EVE client running? Enable „Save game log“ in the client settings.)'
-         :'Warte auf Gamelog-Daten … (EVE-Client an? Im Client „Spielprotokoll speichern“ aktivieren.)';
+   txt=en?'Waiting for game log data … (Is the EVE client running? Log in to the game with your character once.)'
+         :'Warte auf Gamelog-Daten … (EVE-Client an? Melde dich einmal mit deinem Charakter im Spiel an.)';
   else if(f&&!lastChars.some(c=>c.name===f&&(showOff||c.active)))
    txt=en?`The filter is set to „${f}“ and that character is not showing right now. Switch it back to „All characters“ above.`
          :`Der Filter steht auf „${f}“, und dieser Charakter ist gerade nicht dabei. Oben wieder auf „Alle Charaktere“ stellen.`;
@@ -23201,8 +23219,8 @@ function renderLive(chars,summary){
    txt=en?'No character logged in right now. Turn on „💤 Show offline“ to see the logged-out ones too.'
          :'Gerade ist kein Charakter eingeloggt. Mit „💤 Offline zeigen“ siehst du auch die abgemeldeten.';
   else
-   txt=en?'Waiting for game log data … (Is the EVE client running? Enable „Save game log“ in the client settings.)'
-         :'Warte auf Gamelog-Daten … (EVE-Client an? Im Client „Spielprotokoll speichern“ aktivieren.)';
+   txt=en?'Waiting for game log data … (Is the EVE client running? Log in to the game with your character once.)'
+         :'Warte auf Gamelog-Daten … (EVE-Client an? Melde dich einmal mit deinem Charakter im Spiel an.)';
   $('#empty').textContent=txt;
   $('#grid').innerHTML='';return;}
  $('#empty').hidden=true;
@@ -23584,7 +23602,7 @@ function factionHtml(f){
    ${(f.shoot&&f.shoot.length)?`<span class="fshoot">${lang==='en'?'shoot':'schieße'} <b>${dmgList(f.shoot)}</b></span>`:''}
    ${(f.deal&&f.deal.length)?`<span class="ftank">${lang==='en'?'tank':'tanke'} <b>${dmgList(f.deal)}</b></span>`:''}
    ${ew?`<span class="fdim">${lang==='en'?'their EWAR':'ihr EWAR'}: ${ew}</span>`:''}
-   <span class="falpha" title="${lang==='en'?'Experimental, being verified':'Experimentell, wird noch geprüft'}">Alpha</span>
+   <span class="falpha" title="${lang==='en'?'Experimental, being verified':'Experimentell, wird noch geprüft'}">${lang==='en'?'experimental':'ungeprüft'}</span>
   </div>`;
 }
 // EWAR gegen dich als kompakte Zeile (Missions-Historie und Live-Karte).
@@ -23639,8 +23657,8 @@ function renderCombat(chars,summary){
   const en=lang==='en';
   let txt;
   if(!lastChars.length)
-   txt=en?'Waiting for game log data … (Is the EVE client running? Enable „Save game log“ in the client settings.)'
-         :'Warte auf Gamelog-Daten … (EVE-Client an? Im Client „Spielprotokoll speichern“ aktivieren.)';
+   txt=en?'Waiting for game log data … (Is the EVE client running? Log in to the game with your character once.)'
+         :'Warte auf Gamelog-Daten … (EVE-Client an? Melde dich einmal mit deinem Charakter im Spiel an.)';
   else if(f&&!lastChars.some(c=>c.name===f&&(showOff||c.active)))
    txt=en?`The filter is set to „${f}“ and that character is not showing right now. Switch it back to „All characters“ above.`
          :`Der Filter steht auf „${f}“, und dieser Charakter ist gerade nicht dabei. Oben wieder auf „Alle Charaktere“ stellen.`;
@@ -23651,8 +23669,8 @@ function renderCombat(chars,summary){
    txt=en?'No character logged in right now. Turn on „💤 Show offline“ to see the logged-out ones too.'
          :'Gerade ist kein Charakter eingeloggt. Mit „💤 Offline zeigen“ siehst du auch die abgemeldeten.';
   else
-   txt=en?'Waiting for game log data … (Is the EVE client running? Enable „Save game log“ in the client settings.)'
-         :'Warte auf Gamelog-Daten … (EVE-Client an? Im Client „Spielprotokoll speichern“ aktivieren.)';
+   txt=en?'Waiting for game log data … (Is the EVE client running? Log in to the game with your character once.)'
+         :'Warte auf Gamelog-Daten … (EVE-Client an? Melde dich einmal mit deinem Charakter im Spiel an.)';
   $('#empty').textContent=txt;
   $('#grid').innerHTML='';return;}
  $('#empty').hidden=true;
@@ -24237,7 +24255,7 @@ function drawOverlayCanvas(d){
   x.fillText(fmtM(sumIsk)+' ISK',W-10,y+11);
   y+=22;
  }
- const alerts=(d.state.alerts||[]).filter(a=>now-a.ts<180&&!(d.state.modus==='anfaenger'&&/^(pack|packinfo|pi)$/.test(a.kind))).slice(-3).reverse();
+ const alerts=(d.state.alerts||[]).filter(a=>now-a.ts<180&&!(d.state.modus==='anfaenger'&&/^(pack|packinfo|pi|fleet|intel)$/.test(a.kind))).slice(-3).reverse();
  x.textAlign='left';x.font='11px sans-serif';
  alerts.forEach(a=>{
   x.fillStyle=(a.kind==='pvp'||a.kind==='cargo'||a.kind==='drones')?'#e8564f':'#e8c645';
@@ -24381,7 +24399,7 @@ async function overlayTick(){
   if(ffVid){drawOverlayCanvas(d);return;}   // Firefox/Safari: Canvas neu zeichnen
   const doc=pipWin.document, now=Date.now()/1000;
   doc.body.style.zoom={1:'1',2:'1.15',3:'1.3'}[fontsize]||'1';
-  const alerts=(d.state.alerts||[]).filter(a=>now-a.ts<180&&!(d.state.modus==='anfaenger'&&/^(pack|packinfo|pi)$/.test(a.kind))).slice(-3).reverse();
+  const alerts=(d.state.alerts||[]).filter(a=>now-a.ts<180&&!(d.state.modus==='anfaenger'&&/^(pack|packinfo|pi|fleet|intel)$/.test(a.kind))).slice(-3).reverse();
   const hot=alerts.some(a=>(a.kind==='pvp'||a.kind==='cargo'||a.kind==='drones')&&now-a.ts<45);
   doc.body.classList.toggle('alarm',hot);
   doc.getElementById('ov').innerHTML=
@@ -28075,20 +28093,19 @@ function renderSetup(){
     ?'Canary did not find the EVE game logs automatically. Enter the <b>Gamelogs</b> folder to continue.'
     :'Canary hat die EVE-Gamelogs nicht automatisch gefunden. Bitte den Ordner <b>Gamelogs</b> angeben, dann geht es weiter.'}</div>
   <div class="sub" style="margin:8px 0">${lang==='en'
-    ? `If EVE runs through <b>Steam/Proton</b>, it sits in the Wine prefix, roughly:<br>
-   <code>~/.steam/steam/steamapps/compatdata/8500/pfx/drive_c/users/steamuser/Documents/EVE/logs/Gamelogs</code><br>
-   Important: down to and including <b>Gamelogs</b>, not just to <code>logs</code>.`
-    : `Läuft EVE über <b>Steam/Proton</b>, liegt er im Wine-Präfix, etwa:<br>
-   <code>~/.steam/steam/steamapps/compatdata/8500/pfx/drive_c/users/steamuser/Documents/EVE/logs/Gamelogs</code><br>
-   Wichtig: bis einschließlich <b>Gamelogs</b>, nicht nur bis <code>logs</code>.`}</div>
+    ?'Never logged in yet? Start EVE and log in with your character. Canary then finds the folder by itself. It keeps looking.'
+    :'Noch nie angemeldet? Starte EVE und melde dich mit deinem Charakter an. Canary findet den Ordner dann von selbst. Es sucht weiter.'}</div>
+  <div class="sub" style="margin:8px 0">${/Windows/i.test(navigator.userAgent)
+    ?(lang==='en'?'On Windows the folder is usually here:':'Unter Windows liegt der Ordner meist hier:')+'<br><code>Documents&#92;EVE&#92;logs&#92;Gamelogs</code>'
+    :/Mac/i.test(navigator.userAgent)
+    ?(lang==='en'?'On a Mac the folder is usually here:':'Am Mac liegt der Ordner meist hier:')+'<br><code>~/Documents/EVE/logs/Gamelogs</code>'
+    :(lang==='en'?'If EVE runs through <b>Steam/Proton</b>, it sits in the Wine prefix, roughly:':'Läuft EVE über <b>Steam/Proton</b>, liegt er im Wine-Präfix, etwa:')+'<br><code>~/.steam/steam/steamapps/compatdata/8500/pfx/drive_c/users/steamuser/Documents/EVE/logs/Gamelogs</code>'}
+   <br>${lang==='en'?'Important: down to and including <b>Gamelogs</b>, not just to <code>logs</code>.':'Wichtig: bis einschließlich <b>Gamelogs</b>, nicht nur bis <code>logs</code>.'}</div>
   <div class="btnrow" style="margin-top:10px">
    <input id="setupDir" style="flex:1;min-width:280px" placeholder="${lang==='en'?'Path to the Gamelogs folder':'Pfad zum Gamelogs-Ordner'}">
    <button class="btn" id="setupGo">${lang==='en'?'Check and apply':'Prüfen und übernehmen'}</button>
   </div>
   <div class="hint" id="setupStat" style="margin-top:8px"></div>
-  <div class="sub" style="margin-top:12px">${lang==='en'
-    ?'The game log also has to be on in the EVE client: Esc &rarr; Settings &rarr; „Capture Gamelog".'
-    :'Im EVE-Client muss außerdem das Spielprotokoll aktiv sein: Esc &rarr; Einstellungen &rarr; „Spielprotokoll speichern".'}</div>
   ${state&&state.guide_da?`<div class="sub" style="margin-top:12px">${lang==='en'
     ?'New to EVE and no logs yet? The beginner guide works without them.'
     :'Ganz neu in EVE und noch keine Logs? Der Anfänger Guide geht auch ohne.'}</div>
@@ -28296,7 +28313,7 @@ const EN = {
 'Aktive Baseline: zählt seit':'Active baseline: counting since',
 'Desktop-Benachrichtigungen erlauben':'Allow desktop notifications',
 'Sound bei Spieler-Angriff':'Sound on player attack',
-'Sound bei leerem Asteroiden':'Sound on depleted asteroid',
+'Sound beim Mining (Frachtraum voll, Mining steht und ähnliches)':'Sound while mining (cargo full, mining stopped and similar)',
 'Sound bei Watchlist-Treffer':'Sound on watchlist hit',
 '🔊 Sprachansagen bei Alarmen (spricht Charakter und Warnung)':'🔊 Spoken alerts (says character and warning)',
 '💸 ISK-Verlust anzeigen, wenn ein Strip Miner steht':'💸 Show ISK lost when a strip miner is idle',
@@ -28629,8 +28646,8 @@ const EN = {
 'Einmal am Tag holt Canary eine leere Datei von GitHub, deren Name nur das Datum enthält. Gesendet wird dabei nichts: keine Kennung, keine Namen, keine Spieldaten. GitHub zählt nur, wie oft die Datei ausgeliefert wurde, und daraus wird sichtbar, wie viele Installationen es gibt. Ohne diese Zahl gibt es keinen Nachweis für die EVE-Partnerschaft.':
  'Once a day Canary fetches an empty file from GitHub whose name only contains the date. Nothing is sent: no identifier, no names, no game data. GitHub merely counts how often that file was served, which shows how many installations exist. Without that number there is no proof for the EVE partnership.',
 'Schriftgröße (3 Stufen)':'Font size (3 steps)',
-'Warte auf Gamelog-Daten … (EVE-Client an? Im Client „Spielprotokoll speichern" aktivieren.)':
- 'Waiting for game log data … (Is the EVE client running? Enable „Capture Gamelog" in the client.)',
+'Warte auf Gamelog-Daten … (EVE-Client an? Melde dich einmal mit deinem Charakter im Spiel an.)':
+ 'Waiting for game log data … (Is the EVE client running? Log in to the game with your character once.)',
 'Heavy Water im Laderaum (Stück). Nach dem Nachfüllen einfach Enter drücken, 0 entfernt die Anzeige':
  'Heavy Water in the cargo hold (units). After refilling just press Enter, 0 removes the display',
 'Piloten-Namen einfügen … (Auto-Scan gibt es nur unter Windows)':
@@ -28927,7 +28944,7 @@ const SRV_MUSTER=[
  [/^(.*): Heavy Water fast leer, reicht noch etwa (\\d+) Minuten!$/, '$1: Heavy Water almost empty, about $2 minutes left!'],
  [/^(.*): Seit (\\d+) Minuten kein Erz\\. Laser und Drohnen prüfen!$/, '$1: no ore for $2 minutes. Check lasers and drones!'],
  [/^(.*): Abbaurate nur noch (\\d+)%\\. Vermutlich ist ein Modul oder eine Drohne aus!$/, '$1: mining rate down to $2%. A module or a drone is probably off!'],
- [/^(.*): Einsatz abgeschlossen \\((\\d+) Kills?, ([\\d.]+) ISK Kopfgeld\\)\\. Loot lässt sich jetzt eintragen\\.$/, (m,c,k,i)=>c+': run completed ('+k+(k==='1'?' kill, ':' kills, ')+i.replace(/\\./g,',')+' ISK bounty). You can enter the loot now.'],
+ [/^(.*): Einsatz abgeschlossen \\((\\d+) Kills?, ([\\d.]+) ISK Kopfgeld\\)\\.( Loot lässt sich jetzt eintragen\\.)?$/, (m,c,k,i,l)=>c+': run completed ('+k+(k==='1'?' kill, ':' kills, ')+i.replace(/\\./g,',')+' ISK bounty).'+(l?' You can enter the loot now.':'')],
  [/^(.*): Mit Kampf-Markierung unterwegs, du bist hier für andere frei angreifbar!$/, '$1: you carry a combat flag, others may attack you freely here!'],
  [/^(.*): Fraktionspolizei greift gleich an, System sofort verlassen!$/, '$1: faction police about to attack, leave the system now!'],
  [/^(.*): Frachtraum voll, Mining gestoppt!$/, '$1: cargo hold full, mining stopped!'],
@@ -29174,10 +29191,11 @@ new MutationObserver(()=>{
  }
 }).observe(document.body,{childList:true,subtree:true});
 
-// Im Anfaenger Modus keine Rudel und Extraktor Meldungen: ohne Banner, Ton, Ansage und Meldung.
+// Im Anfaenger Modus keine Rudel, Gank Flotten, Intel und Extraktor Meldungen:
+// ohne Banner, Ton, Ansage und Meldung. Echte Angriffe (pvp) bleiben.
 function alarmeSichtbar(s){
  const a=(s&&s.alerts)||[];
- return s&&s.modus==='anfaenger'?a.filter(x=>!/^(pack|packinfo|pi)$/.test(x.kind)):a;
+ return s&&s.modus==='anfaenger'?a.filter(x=>!/^(pack|packinfo|pi|fleet|intel)$/.test(x.kind)):a;
 }
 
 // ---------- Startwahl: regulär oder Anfänger Modus
@@ -29220,7 +29238,7 @@ function startWahlZeigen(){
  w.innerHTML=`<div><h2 id="startWahlTitel">${gdT('Wie möchtest du Canary nutzen?','How would you like to use Canary?')}</h2>
   ${wahl('regulaer',gdIcon('bilder'),gdT('Regulär','Regular'),gdT('Alle Bereiche, für Spieler, die EVE schon kennen.','All areas, for players who already know EVE.'))}
   ${wahl('anfaenger',gdIcon('kompass'),gdT('🎓 Anfänger Modus','🎓 Beginner mode'),gdT('Du bist neu in EVE. Canary zeigt nur den Anfänger Guide und Live und führt dich Schritt für Schritt.','You are new to EVE. Canary shows only the beginner guide and Live and guides you step by step.'))}
-  <p>${gdT('Ändern kannst du das jederzeit in den Optionen.','You can change this anytime in the options.')}</p>
+  <p>${gdT('Ändern kannst du das jederzeit: Optionen, System & Daten, Anfänger Modus.','You can change this anytime: Options, System & data, Beginner mode.')}</p>
   <div class="g-sprachen"><button type="button" data-s="de" aria-pressed="${lang!=='en'}">Deutsch</button><button type="button" data-s="en" aria-pressed="${lang==='en'}">English</button></div></div>`;
  w.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{setLang(b.dataset.s);startWahlZeigen();});
  w.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>modusSetzen(b.dataset.m));
@@ -29238,7 +29256,7 @@ function startWahlWeg(){
 // Eine kleine Website im Tab: Start, Mein Weg, Schiffe, Nachschlagen, Hilfe.
 // Die Unterseite steht im Hash. Kopf und Suchfeld werden nur beim
 // Sprachwechsel gebaut, der 2-Sekunden-Takt zeichnet nur den Inhalt neu.
-let gdSuche='', gdDaten=null, gdSchritt=null, gdVorher=null, gdKopiert='', gdZiel='';
+let gdSuche='', gdDaten=null, gdSchritt=null, gdVorher=null, gdKopiert='', gdZiel='', gdLoginUrl='';
 const gdOffen=new Set();
 const gdT=(de,en)=>lang==='en'?en:de;
 const gdX=p=>p?p[lang==='en'?'en':'de']:'';
@@ -29291,7 +29309,7 @@ function gdTippZu(){
 function gdTippAuf(b){
  const t=$('#gdTipp'), w=gdDaten.inhalt.woerter.find(x=>x.wort===b.dataset.v); if(!t||!w)return;
  gdTippZu();
- t.innerHTML=`<b>${esc(w.wort)}</b>${esc(gdX(w))}`;
+ t.innerHTML=`<b>${esc(gdWort(w))}</b>${esc(gdX(w))}`;
  t.classList.toggle('is-oben',b.getBoundingClientRect().bottom>window.innerHeight*0.6);
  t.hidden=false; b.setAttribute('aria-expanded','true');
 }
@@ -29299,12 +29317,15 @@ function gdGehe(ziel){
  gdSucheZu(); gdTippZu();
  const neu='/guide'+(ziel&&ziel!=='start'?'#'+ziel:'');
  if(location.pathname+location.hash!==neu)history.pushState(null,'',neu);
- gdSuche=''; gdKopiert=''; const f=$('#gdFeld'); if(f)f.value='';
+ gdSuche=''; gdKopiert=''; gdLoginUrl=''; const f=$('#gdFeld'); if(f)f.value='';
  renderGuide(gdDaten);
  window.scrollTo(0,0);
 }
 async function gdZurueckZuCanary(){
- if(state&&state.modus==='anfaenger')await modusSetzen('regulaer');
+ if(state&&state.modus==='anfaenger'){
+  if(!confirm(gdT('Anfänger Modus ausschalten? Zurück geht es unter Optionen, System & Daten, Anfänger Modus.','Turn off beginner mode? To get back: Options, System & data, Beginner mode.')))return false;
+  await modusSetzen('regulaer');
+ }
  modusGehe('live');
 }
 const gdRueckText=()=>state&&state.modus==='anfaenger'?gdT('Ganz Canary zeigen','Show all of Canary'):gdT('Zurück zu Canary','Back to Canary');
@@ -29360,27 +29381,38 @@ function gdWahlKarten(g){
   ['kampf',gdT('Kampf','Combat'),gdT('Missionen fliegen und Piraten besiegen.','Fly missions and beat pirates.')]];
  return `<p><b>${gdT('Tippe auf eine Karte.','Tap a card.')}</b></p><div class="g-choice">${k.map(x=>`<button type="button" class="g-choice-card" data-g="wahl" data-v="${x[0]}" aria-pressed="${g.wahl===x[0]}">${gdIcon(x[0])}<b>${x[1]}</b><span>${x[2]}</span>${g.wahl===x[0]?`<span class="g-badge is-primary">✓ ${gdT('gewählt','chosen')}</span>`:`<span class="g-pick">${gdT('Das wähle ich','I choose this')}</span>`}</button>`).join('')}</div>`;
 }
+// Nach dem Klick auf Anmelden: Hinweis und Ersatzlink, falls kein Tab aufgeht.
+const gdWartet=()=>gdLoginUrl?`<p class="g-muted" role="status">${gdT('Warte auf die Anmeldung. Kein neuer Tab?','Waiting for the login. No new tab?')} ${gdExtern(gdLoginUrl,gdT('Anmeldeseite öffnen','Open the login page'))}</p>`:'';
+const gdLoginText=()=>`<p class="g-muted">${gdT('Es öffnet sich die offizielle Anmeldeseite von EVE Online in einem neuen Tab. Canary sieht dein Passwort nicht. Dort werden mehrere Rechte abgefragt. Canary liest damit deine Daten. Im Spiel kann es nur auf deinen Klick ein Fenster öffnen oder eine Route setzen.','The official EVE Online login page opens in a new tab. Canary does not see your password. The page asks for several permissions. Canary uses them to read your data. In game it can only open a window or set a route when you click.')}</p>`;
+const gdKontoText=()=>`<p class="g-muted">${gdT('Noch kein EVE Konto? Lege auf eveonline.com ein kostenloses Konto an. Installiere den EVE Launcher, starte das Spiel und erstelle deinen Charakter. Komm dann hierher zurück.','No EVE account yet? Create a free account on eveonline.com. Install the EVE Launcher, start the game and create your character. Then come back here.')}</p>`;
+const gdLoginBlock=()=>`<div class="g-actions">${gdKnopf('login',gdT('Mit EVE anmelden','Log in with EVE'),'','is-primary')}</div>${gdWartet()}${gdLoginText()}${gdKontoText()}`;
 function gdWarnungen(g){
- // Solange der Schritt zum Spielprotokoll noch offen ist, braucht es keine Warnung.
- const logsDran=!g.char||(!(g.stand.logs||{}).fertig&&!g.uebersprungen.stunde);
- return (state&&state.log_ok===false&&!logsDran?`<div class="g-note">${gdIcon('kompass')}<div><p><b>${gdT('Noch sehe ich dein Spiel nicht.','I cannot see your game yet.')}</b> ${gdT('Das ist nicht schlimm. Den Ordner kannst du auch oben unter Live Anzeige angeben.','That is fine. You can also enter the folder under Live view at the top.')}</p><div class="g-actions" style="margin-top:12px">${gdKnopf('zeig',gdT('Zeig mir wie','Show me how'),'logs')}</div></div></div>`:'')
-  +(g.char&&!g.verbunden?gdNotiz(gdT('Dieser Charakter ist nicht mehr verbunden. Skills, Geld und Corporation werden nicht aktualisiert.','This character is no longer connected. Skills, wallet and corporation are not updated.'),true):'');
+ const esiChar=((state&&state.esi&&state.esi.chars)||[]).find(x=>x.name===g.char);
+ const neu=(titel,text)=>`<div class="g-note is-warn">${gdIcon('warnung')}<div><p><b>${titel}</b> ${text}</p><div class="g-actions" style="margin-top:12px">${gdKnopf('login',gdT('Mit EVE anmelden','Log in with EVE'),'')}</div>${gdWartet()}</div></div>`;
+ let anmeldung='';
+ if(g.char&&!g.verbunden)anmeldung=neu(gdT('Dieser Charakter ist nicht mehr verbunden.','This character is no longer connected.'),gdT('Skills, Geld und Corporation werden nicht aktualisiert. Melde ihn neu an.','Skills, wallet and corporation are not updated. Log it in again.'));
+ else if(esiChar&&esiChar.relogin)anmeldung=neu(gdT('Bitte melde diesen Charakter neu an.','Please log this character in again.'),gdT('Die gespeicherte Anmeldung gilt nicht mehr. Bis dahin werden Skills, Geld und Corporation nicht aktualisiert.','The saved login no longer works. Until then skills, wallet and corporation are not updated.'));
+ else if(esiChar&&esiChar.status==='verbunden'&&(esiChar.missing||[]).length)anmeldung=neu(gdT('Es fehlt eine Berechtigung.','A permission is missing.'),gdT('Melde diesen Charakter einmal neu an. Sonst erkennt Canary nicht alles.','Log this character in once more. Otherwise Canary does not detect everything.'));
+ return (g.char&&state&&state.log_ok===false?`<div class="g-note">${gdIcon('kompass')}<div><p><b>${gdT('Noch sehe ich dein Spiel nicht.','I cannot see your game yet.')}</b> ${gdT('Melde dich mit deinem Charakter einmal im Spiel an. Hilft das nicht, gib den Ordner Gamelogs oben unter Live Anzeige an.','Log in to the game with your character once. If that does not help, enter the Gamelogs folder under Live view at the top.')}</p><div class="g-actions" style="margin-top:12px">${gdKnopf('zeig',gdT('Zeig mir wie','Show me how'),'logs')}</div></div></div>`:'')
+  +anmeldung;
 }
+// Beim ersten Erfolg richtet sich das Bild nach der gewaehlten Taetigkeit.
+const gdBildSchritt=(g,id)=>id==='erfolg'?({bergbau:'bergbau',erkundung:'scannen'})[g.wahl]:GD_BILD_SCHRITT[id];
 function gdStartHtml(g){
  const willkommen=(titel,text,inhalt)=>`<div class="g-hero"><div><h1 class="g-h1">${titel}</h1><p class="g-lead">${text}</p>${inhalt}</div><div class="g-hero-side">${gdArt()}</div></div>`;
  let oben;
  if(!g.char&&!g.chars.length)
   oben=willkommen(gdT('Willkommen in EVE!','Welcome to EVE!'),gdT('Melde deinen Charakter an. Dann zeigt dir Canary immer den nächsten Schritt.','Sign in your character. Canary then always shows you the next step.'),
-   `<div class="g-actions">${gdKnopf('login',gdT('Mit EVE anmelden','Log in with EVE'),'','is-primary')}</div>`);
+   gdLoginBlock());
  else if(!g.char)
   oben=willkommen(gdT('Wer bist du?','Who are you?'),gdT('Tippe auf deinen neuen Charakter. Wechseln kannst du später im Menü.','Tap your new character. You can change it later in the menu.'),
-   `<div class="g-actions">${g.chars.map(n=>gdKnopf('char',n,n,'is-primary')).join('')}</div><div class="g-actions">${gdKnopf('login',gdT('Anderen anmelden','Log in another'),'','is-quiet')}</div>`);
+   `<div class="g-actions">${g.chars.map(n=>gdKnopf('char',n,n,'is-primary')).join('')}</div><div class="g-actions">${gdKnopf('login',gdT('Anderen anmelden','Log in another'),'','is-quiet')}</div>${gdWartet()}`);
  else{
   const dran=gdSchritte(g).find(x=>x.a.id===g.naechster);
   if(!dran)oben=willkommen(gdT('Geschafft!','You did it!'),gdT('Alle offenen Schritte sind erledigt oder übersprungen. Jetzt findest du Leute zum Spielen.','All open steps are done or skipped. Now find people to play with.'),
     `<div class="g-actions">${gdKnopf('gehe',gdT('Zu den Kanälen','To the channels'),'hilfe','is-primary')}</div>`);
   else{
-   const n=gdFertig(g,dran.p), von=dran.p.schritte.length, bild=gdBild(g,GD_BILD_SCHRITT[dran.a.id]);
+   const n=gdFertig(g,dran.p), von=dran.p.schritte.length, bild=gdBild(g,gdBildSchritt(g,dran.a.id));
    const wahl=dran.a.pruefung.art==='wahl';
    oben=`<div class="g-hero"><div><p class="g-eyebrow">${gdT('Das machst du jetzt','Do this now')} · ${esc(gdX(dran.p.titel))}</p><h1 class="g-h1">${esc(gdX(dran.a.titel))}</h1><p class="g-lead">${gdText(gdX(dran.a.warum)||'',new Set())}</p>
      ${wahl?'':`<div class="g-actions">${gdKnopf('zeig',gdT('Zeig mir wie','Show me how'),dran.a.id,'is-primary')}</div>`}
@@ -29409,6 +29441,7 @@ function gdReiseHtml(g,gezeigt){
 }
 function gdAktionen(g,a){
  const st=g.stand[a.id]||{fertig:''};
+ if(!g.char)return '';
  if(a.pruefung.art==='wahl')return gdWahlKarten(g);
  if(st.fertig==='auto')
   return `<p><span class="g-badge is-ok">✓ ${gdT('Von Canary erkannt','Detected by Canary')}${st.datum?' · '+esc(tagText(st.datum)):''}</span></p>`;
@@ -29419,30 +29452,42 @@ function gdAktionen(g,a){
  if(art==='erfolg'&&!g.wahl)hinweis=gdT('Wähle zuerst eine Tätigkeit.','Choose an activity first.');
  else if(art==='erfolg'&&g.wahl==='erkundung')hinweis=gdT('Ein gelungenes Hacken erkennt Canary nur mit englischem Client.','Canary only detects a successful hack with an English client.');
  else if(st.anzeichen)hinweis=gdT('Canary sieht dazu schon etwas. Wenn du fertig bist, hake ab.','Canary already sees something for this. Tick it once you are done.');
+ else if(art==='logs')hinweis=gdT('Canary erkennt das selbst, sobald du im Spiel angemeldet warst.','Canary detects this itself once you have logged in to the game.');
+ else if(art==='log')hinweis=gdT('Canary erkennt das selbst, sobald etwas im Spielprotokoll steht.','Canary detects this itself once the game log shows it.');
+ else if(art==='skills')hinweis=gdT('Canary erkennt das selbst. Du musst nicht warten: Leg die Skills in die Warteschlange. Klick auf Erledigt oder mach mit anderen Schritten weiter.','Canary detects this itself. You do not need to wait: put the skills in your queue. Click Done or go on with other steps.');
  else if(art!=='manuell'&&art!=='erfolg')hinweis=gdT('Canary erkennt das selbst, das kann bis zu einer Stunde dauern.','Canary detects this itself, which can take up to an hour.');
  return (hinweis?`<p class="g-muted">${esc(hinweis)}</p>`:'')
   +`<div class="g-actions">${gdKnopf('haken',gdT('✓ Erledigt','✓ Done'),a.id,'is-primary')}</div>`;
 }
+const gdQuelle=url=>gdT('Quelle: Anleitung im Netz','Source: guide on the web')+(lang!=='en'&&/eveuniversity[.]org|[/]en(-us)?[/]/.test(url)?' (Englisch)':'');
 function gdSchrittHtml(g,a){
  const ok=!!(g.stand[a.id]||{}).fertig, jetzt=a.id===g.naechster;
- const wie=gdX(a.wie)||[], bild=gdBild(g,GD_BILD_SCHRITT[a.id]);
+ let wie=gdX(a.wie)||[];
+ const bild=gdBild(g,gdBildSchritt(g,a.id));
+ // Beim ersten Erfolg nur die Zeilen der gewaehlten Taetigkeit zeigen.
+ // Eine Zeile ohne Vorsatz gehoert zur Taetigkeit der Zeile davor.
+ if(a.pruefung.art==='erfolg'&&g.wahl){
+  const arten=[['bergbau',['Bergbau:','Mining:']],['erkundung',['Erkundung:','Exploration:']],['kampf',['Kampf:','Combat:']]];
+  let teil='';
+  wie=wie.filter(z=>{const t=arten.find(x=>x[1].some(v=>z.indexOf(v)===0));if(t)teil=t[0];return !teil||teil===g.wahl;});
+ }
  const gesehen=new Set(), warum=gdText(gdX(a.warum)||'',gesehen);
  const anleitung=wie.length&&a.pruefung.art!=='wahl'?`<div><h3 class="g-h3">${gdT("So geht's",'How to do it')}</h3><ol class="g-how">${wie.map(x=>`<li><span>${gdText(x,gesehen)}</span></li>`).join('')}</ol></div>`:'';
  return `<details class="g-step${ok?' is-done':''}${jetzt?' is-now':''}" data-gd="s:${esc(a.id)}"><summary><span class="g-check" aria-hidden="true">${ok?'✓':jetzt?'➜':''}</span><span>${esc(gdX(a.titel))}</span><span class="g-badges">${a.freiwillig?`<span class="g-badge">${gdT('Freiwillig','Optional')}</span>`:''}${ok?`<span class="g-badge is-ok">${gdT('erledigt','done')}</span>`:jetzt?`<span class="g-badge is-primary">${gdT('jetzt','now')}</span>`:''}</span></summary>
   <div class="g-body"><p>${warum}</p>${bild?`<div class="g-step-cols">${anleitung}${bild}</div>`:anleitung}
-  ${a.quelle?`<p class="g-muted">${gdExtern(a.quelle,gdT('Quelle: Anleitung im Netz','Source: guide on the web'))}</p>`:''}${gdAktionen(g,a)}</div></details>`;
+  ${a.quelle?`<p class="g-muted">${gdExtern(a.quelle,gdQuelle(a.quelle))}</p>`:''}${gdAktionen(g,a)}</div></details>`;
 }
 function gdWegHtml(g,sub){
- if(!g.char)return gdKopf('',gdT('Dein Weg','Your path'),gdT('Dafür muss Canary wissen, wer du bist.','For this Canary needs to know who you are.'))+`<div class="g-actions">${gdKnopf('gehe',gdT('Charakter wählen','Choose character'),'start','is-primary')}</div>`;
+ const anmelden=g.char?'':`<div class="g-note">${gdIcon('kompass')}<div><p>${gdT('Du kannst alle Schritte lesen. Zum Abhaken muss Canary wissen, wer du bist.','You can read all steps. To tick them off, Canary needs to know who you are.')}</p>${g.chars.length?`<div class="g-actions">${gdKnopf('gehe',gdT('Charakter wählen','Choose character'),'start','is-primary')}</div>`:gdLoginBlock()}</div></div>`;
  const dran=gdSchritte(g).find(x=>x.a.id===g.naechster);
  const alle=g.inhalt.phasen;
  const p=alle.find(x=>x.id===sub)||(dran?dran.p:alle[alle.length-1]);
  const nr=alle.indexOf(p)+1, n=gdFertig(g,p), weg=!!g.uebersprungen[p.id];
  return `<div class="g-head"><h2 class="g-h2">${gdT('Dein Weg','Your path')}</h2><p class="g-muted">${gdT('Tippe auf eine Etappe, um ihre Schritte zu sehen.','Tap a stage to see its steps.')}</p></div>`
-  +gdReiseHtml(g,p.id)+gdWarnungen(g)
+  +anmelden+gdReiseHtml(g,p.id)+gdWarnungen(g)
   +`<div class="g-stage-head">${gdRing(n,p.schritte.length,nr)}<div><p class="g-eyebrow">${gdT('Etappe','Stage')} ${nr} ${gdT('von','of')} ${alle.length} · ${n} ${gdT('von','of')} ${p.schritte.length} ${gdT('Schritten','steps')}</p><h1 class="g-h1">${esc(gdX(p.titel))}</h1><p class="g-lead">${esc(gdX(p.ziel))}</p></div></div>
    <div class="g-steps">${p.schritte.map(a=>gdSchrittHtml(g,a)).join('')}</div>
-   <div class="g-actions">${weg?gdKnopf('nichtweiter',gdT('Etappe wieder einplanen','Include this stage again'),p.id):gdKnopf('weiter',gdT('Das kann ich schon, Etappe überspringen','I know this, skip the stage'),p.id)}</div>`;
+   <div class="g-actions">${!g.char?'':weg?gdKnopf('nichtweiter',gdT('Etappe wieder einplanen','Include this stage again'),p.id):gdKnopf('weiter',gdT('Das kann ich schon, Etappe überspringen','I know this, skip the stage'),p.id)}</div>`;
 }
 
 // ----- Schiffe
@@ -29459,13 +29504,30 @@ function gdTeile(f){
  });
  return bloecke;
 }
+// Geladene Munition und Sonden stehen hinter dem Komma. Ein Sondenwerfer fasst 8.
+function gdMitLadung(f,extra){
+ const liste=extra.map(x=>x.slice()), geladen=new Map();
+ f.eft.split(String.fromCharCode(10)).slice(1).forEach(z=>{
+  const t=z.split(',');
+  if(t.length<2)return;
+  const name=t[1].trim(), werfer=t[0].indexOf('Probe Launcher')>=0;
+  const alt=geladen.get(name)||{n:0,werfer};
+  alt.n+=werfer?8:1; geladen.set(name,alt);
+ });
+ geladen.forEach((v,name)=>{
+  const da=liste.find(x=>x[0]===name);
+  if(!da)liste.push([name,v.n]);
+  else if(v.werfer)da[1]+=v.n;
+ });
+ return liste;
+}
 function gdSlotsHtml(f){
  const b=gdTeile(f);
  const namen=[gdT('Unten','Low'),gdT('Mitte','Mid'),gdT('Oben','High'),'Rigs'];
  const teil=x=>`<div class="gdTeil">${f.teile[x[0]]?`<img src="${GD_BILD}${encodeURIComponent(f.teile[x[0]])}/icon?size=64" alt="" width="40" height="40" loading="lazy">`:''}<span>${x[1]>1?x[1]+' × ':''}${esc(x[0])}</span></div>`;
  const zeile=(titel,liste)=>liste.length?`<div class="g-rack"><b>${titel}</b><div>${liste.map(teil).join('')}</div></div>`:'';
  // Reihenfolge wie im Spiel: Oben zuerst.
- return zeile(namen[2],b[2]||[])+zeile(namen[1],b[1]||[])+zeile(namen[0],b[0]||[])+zeile(namen[3],b[3]||[])+zeile(gdT('Dazu','Extra'),b.slice(4).flat());
+ return zeile(namen[2],b[2]||[])+zeile(namen[1],b[1]||[])+zeile(namen[0],b[0]||[])+zeile(namen[3],b[3]||[])+zeile(gdT('Dazu (auch Ladung)','Extra (charges too)'),gdMitLadung(f,b.slice(4).flat()));
 }
 function gdPunkte(g,s){
  const hat=g.skills?(g.skills[String(s.typeID)]||0):0;
@@ -29483,19 +29545,34 @@ function gdKurz(t){
  const i=t.indexOf('. '), j=i<0?-1:t.indexOf('. ',i+2);
  return j<0?[t,'']:[t.slice(0,j+1),t.slice(j+2)];
 }
+// Der Fittingname im Importtext ist deutsch, im Englischen umbenennen.
+const gdEft=f=>lang==='en'?f.eft.replace(/, Anfaenger (Bergbau|Erkundung|Kampf)\\]/,(m,a)=>', Beginner '+({Bergbau:'Mining',Erkundung:'Exploration',Kampf:'Combat'})[a]+']'):f.eft;
+const gdVolk=v=>v==='ORE'?gdT('alle Völker','all races'):v;
+function gdFitSchritte(f){
+ const t=[gdT('Hier auf Fitting kopieren klicken.','Click Copy fit here.'),
+  gdT('Im Spiel das Ausrüstungsfenster öffnen (Alt und F).','Open the fitting window in game (Alt and F).'),
+  gdT('Dort die gespeicherten Ausrüstungen öffnen und "Aus Zwischenablage importieren" wählen.','Open the saved fittings there and choose "Import from Clipboard".'),
+  gdT('Mit "Ausrüstung speichern" sichern. Der Import baut noch nichts ein.','Keep it with "Save Fitting". The import does not fit anything yet.'),
+  gdT('Schiff und fehlende Teile am Markt kaufen. Der "Mehrfachkauf" kann mehrere Dinge auf einmal kaufen. Prüfe vorher Preise und Ort.','Buy the ship and the missing parts on the market. "Multibuy" can buy several things at once. Check prices and location first.'),
+  gdT('Angedockt in das Schiff steigen. Beim gespeicherten Fitting "In aktives Schiff einbauen" wählen.','While docked, board the ship. Choose "Fit to Active Ship" on the saved fitting.')];
+ if(f.aktivitaet==='erkundung')t.push(gdT('Prüfe, ob Sonden im Sondenwerfer geladen sind.','Check that probes are loaded in the probe launcher.'));
+ else if(f.aktivitaet==='kampf')t.push(gdT('Prüfe, ob Munition in den Waffen geladen ist.','Check that ammo is loaded in your weapons.'));
+ return t.map(x=>`<li>${x}</li>`).join('');
+}
 function gdFitHtml(g,f){
  const info=gdKurz(gdX(f.info)||''), gesehen=new Set();
  const fehlt=g.skills?f.skills.filter(s=>(g.skills[String(s.typeID)]||0)<s.stufe).length:null;
  const bild=(groesse,breit,hoch,alt)=>f.schiff_id?`<img class="g-render" src="${GD_BILD}${encodeURIComponent(f.schiff_id)}/render?size=${groesse}" alt="${esc(alt)}" width="${breit}" height="${hoch}" loading="lazy">`:'';
  const kopiert=gdKopiert===f.id;
- return `<details class="g-fit" data-gd="f:${esc(f.id)}"><summary>${bild(256,256,176,'')}<span><span class="g-fit-name">${esc(f.schiff)}</span><span class="g-muted">${esc(gdTaetigkeit(f.aktivitaet))} · ${esc(f.volk)}</span></span>
+ return `<details class="g-fit" data-gd="f:${esc(f.id)}"><summary>${bild(256,256,176,'')}<span><span class="g-fit-name">${esc(f.schiff)}</span><span class="g-muted">${esc(gdTaetigkeit(f.aktivitaet))} · ${esc(gdVolk(f.volk))}</span></span>
   ${fehlt===null?'':fehlt?`<span class="g-badge is-warn">${fehlt} ${fehlt===1?gdT('Skill fehlt noch','skill still missing'):gdT('Skills fehlen noch','skills still missing')}</span>`:`<span class="g-badge is-ok">${gdT('du kannst es fliegen','you can fly it')}</span>`}</summary>
   <div class="g-fit-body"><div class="g-fit-top">${bild(512,512,512,f.schiff)}<div>${f.preis?`<p><span class="g-badge is-primary">${gdT('Etwa','About')} ${gdPreis(f.preis)} ISK ${gdT('in Jita, Stand','in Jita, as of')} ${esc(tagText(g.inhalt.stand))}</span></p>`:''}<p>${gdText(info[0],gesehen)}</p>${info[1]?`<details class="g-more" data-gd="i:${esc(f.id)}"><summary>${gdT('Mehr dazu','More about it')}</summary><p>${gdText(info[1],gesehen)}</p></details>`:''}</div></div>
-  <div><h3 class="g-h3">${gdT('So kommt das Fitting ins Spiel','How to get the fit into the game')}</h3><ol class="g-flow" style="margin-top:12px"><li>${gdT('Hier auf Fitting kopieren klicken.','Click Copy fit here.')}</li><li>${gdT('Im Spiel das Ausrüstungsfenster öffnen (Alt und F).','Open the fitting window in game (Alt and F).')}</li><li>${gdT('Aus der Zwischenablage importieren.','Import from the clipboard.')}</li></ol>
+  <div><h3 class="g-h3">${gdT('So kommt das Fitting ins Spiel','How to get the fit into the game')}</h3><ol class="g-flow" style="margin-top:12px">${gdFitSchritte(f)}</ol>
    <div class="g-actions">${gdKnopf('kopieren',kopiert?gdT('✓ Kopiert','✓ Copied'):gdT('Fitting kopieren','Copy fit'),f.id,'is-primary')}</div>
-   ${kopiert?`<p class="g-muted" role="status">${gdT('Jetzt im Spiel: Ausrüstungsfenster, aus Zwischenablage importieren.','Now in game: fitting window, import from clipboard.')}</p>`:''}</div>
+   ${kopiert?`<p class="g-muted" role="status">${gdT('Jetzt im Spiel: Ausrüstungsfenster, aus Zwischenablage importieren.','Now in game: fitting window, import from clipboard.')}</p>`:''}
+   <p class="g-muted">${gdT('Fehlt dir für ein Teil der Skill, lerne erst das Skillbuch oder lass das Teil weg.','If you lack the skill for a part, train the skill book first or leave the part out.')}</p></div>
   <div><h3 class="g-h3">${gdT('Was eingebaut wird','What gets fitted')}</h3><div class="g-slots">${gdSlotsHtml(f)}</div></div>
-  <details class="g-more" data-gd="t:${esc(f.id)}"><summary>${gdT('Importtext zeigen','Show import text')}</summary><pre class="gdEft">${esc(f.eft)}</pre></details>
+  <details class="g-more" data-gd="t:${esc(f.id)}"><summary>${gdT('Importtext zeigen','Show import text')}</summary><pre class="gdEft">${esc(gdEft(f))}</pre></details>
   <div><h3 class="g-h3">${gdT('Diese Skills brauchst du','Skills you need')}</h3><p class="g-muted">${gdT('Grün: hast du. Gelber Rahmen: fehlt noch.','Green: you have it. Yellow frame: still missing.')}${g.skills?'':' '+gdT('Canary kennt deine Skills noch nicht, deshalb ist alles gelb.','Canary does not know your skills yet, so everything is yellow.')}</p><div class="gdSkills">${f.skills.map(s=>gdPunkte(g,s)).join('')}</div></div></div></details>`;
 }
 function gdSchiffeHtml(g){
@@ -29511,25 +29588,34 @@ function gdSchiffeHtml(g){
 // ----- Nachschlagen
 const GD_THEMEN=[['steuerung','Steuerung','Controls'],['bergbau','Bergbau','Mining'],['erkundung','Erkundung','Exploration'],['kampf','Kampf','Combat'],['geld','Geld und Handel','Money and trade']];
 const GD_HILFE_BEREICHE=['verlust','hilfe','links'];
+const GD_GUT=['alpha-grenzen','werkzeuge','deutsch','hilfe','gefahren','ausloggen'];
+const gdHilfeKarten=(g,gut)=>g.inhalt.karten.filter(x=>GD_HILFE_BEREICHE.indexOf(x.bereich)>=0&&(GD_GUT.indexOf(x.id)>=0)===gut)
+ .sort((a,b)=>GD_HILFE_BEREICHE.indexOf(a.bereich)-GD_HILFE_BEREICHE.indexOf(b.bereich));
 // Adressen im Text anklickbar machen. Erst escapen, dann verlinken.
 function gdLinks(t){
  const muster=new RegExp('(https://)?([a-z0-9-]+[.])+(com|org|net|de|tech)([/][A-Za-z0-9_./-]*[A-Za-z0-9_-])?','g');
  return esc(t).replace(muster,m=>`<a href="${m.indexOf('https://')===0?m:'https://'+m}" target="_blank" rel="noopener noreferrer">${m}</a>`);
 }
 // Begriffe aus der Woerterliste unterstreichen, je Block nur beim ersten Mal.
-let gdMuster=null, gdMusterVon=null;
+let gdMuster=null, gdMusterVon=null, gdMusterSprache='';
+const gdWort=w=>(lang==='en'&&w.wort_en)||w.wort;
+const gdFormen=w=>(lang==='en'?w.formen_en:w.formen)||[];
 function gdText(t,gesehen){
  const g=gdDaten;
- if(gdMusterVon!==g.inhalt.woerter){
-  gdMusterVon=g.inhalt.woerter;
-  const namen=g.inhalt.woerter.map(w=>[w.wort.split(' (')[0],w.wort]).sort((a,b)=>b[0].length-a[0].length);
+ if(gdMusterVon!==g.inhalt.woerter||gdMusterSprache!==lang){
+  gdMusterVon=g.inhalt.woerter; gdMusterSprache=lang;
+  // Stichwort ohne Klammerzusatz und alle weiteren Formen, ohne Gross und Klein.
+  const karte=new Map();
+  g.inhalt.woerter.forEach(w=>[gdWort(w).split(' (')[0]].concat(gdFormen(w)).forEach(n=>{
+   const k=esc(n).toLowerCase(); if(!karte.has(k))karte.set(k,w.wort);}));
+  const namen=[...karte.keys()].sort((a,b)=>b.length-a.length).map(n=>n.replace(/[.*+?^${}()|[\\]\\\\]/g,'\\\\$&'));
   const frei='A-Za-zÄÖÜäöüß0-9-';
-  gdMuster={karte:new Map(namen),re:namen.length?new RegExp('(^|[^'+frei+'])('+namen.map(n=>n[0]).join('|')+')((?:s|n|en)?)(?!['+frei+'])','g'):null};
+  gdMuster={karte,re:namen.length?new RegExp('(^|[^'+frei+'])('+namen.join('|')+')((?:s|n|en)?)(?!['+frei+'])','gi'):null};
  }
  const teile=gdLinks(t).split(new RegExp('(<a [^>]*>[^<]*</a>)'));
  if(!gdMuster.re)return teile.join('');
  return teile.map((x,i)=>i%2?x:x.replace(gdMuster.re,(alles,vor,name,ende)=>{
-  const wort=gdMuster.karte.get(name);
+  const wort=gdMuster.karte.get(name.toLowerCase());
   if(!wort||gesehen.has(wort))return alles;
   gesehen.add(wort);
   return `${vor}<button type="button" class="g-wort" data-g="wort" data-v="${esc(wort)}" aria-expanded="false" aria-describedby="gdTipp">${name}${ende}</button>`;})).join('');
@@ -29537,7 +29623,7 @@ function gdText(t,gesehen){
 function gdKartenListe(g,liste){
  return `<div class="g-list">${liste.map(x=>{
   const bild=gdBild(g,GD_BILD_KARTE[x.id]), gesehen=new Set();
-  return `<details class="g-acc" data-gd="k:${esc(x.id)}"><summary><span>${esc(gdX(x.titel))}</span>${bild?gdIcon('bilder','g-pic'):''}</summary><div class="g-body">${bild}<ul>${(gdX(x.punkte)||[]).map(t=>`<li>${gdText(t,gesehen)}</li>`).join('')}</ul>${x.quelle?`<p class="g-muted">${gdExtern(x.quelle,gdT('Quelle: Anleitung im Netz','Source: guide on the web'))}</p>`:''}</div></details>`;}).join('')}</div>`;
+  return `<details class="g-acc" data-gd="k:${esc(x.id)}"><summary><span>${esc(gdX(x.titel))}</span>${bild?gdIcon('bilder','g-pic'):''}</summary><div class="g-body">${bild}<ul>${(gdX(x.punkte)||[]).map(t=>`<li>${gdText(t,gesehen)}</li>`).join('')}</ul>${x.quelle?`<p class="g-muted">${gdExtern(x.quelle,gdQuelle(x.quelle))}</p>`:''}</div></details>`;}).join('')}</div>`;
 }
 const gdRegelnHtml=g=>`<ol class="g-rules">${g.inhalt.regeln.map(r=>`<li><span>${esc(gdX(r))}</span></li>`).join('')}</ol>`;
 function gdZonen(){
@@ -29546,13 +29632,14 @@ function gdZonen(){
   ['is-danger','Nullsec '+gdT('0,0','0.0'),gdT('Keine Regeln. Sehr gefährlich.','No rules. Very dangerous.')]];
  return `<div class="g-zones">${z.map(x=>`<div class="g-zone ${x[0]}"><b>${x[1]}</b>${x[2]}</div>`).join('')}</div>`;
 }
-const gdWoerter=g=>g.inhalt.woerter.slice().sort((a,b)=>a.wort.localeCompare(b.wort));
+const gdWoerter=g=>g.inhalt.woerter.slice().sort((a,b)=>gdWort(a).localeCompare(gdWort(b)));
 function gdWissenHtml(g,sub){
  const zurueck=`<div class="g-back">${gdKnopf('gehe',gdT('← Alle Themen','← All topics'),'wissen','is-quiet')}</div>`;
  const thema=GD_THEMEN.find(x=>x[0]===sub);
  if(thema)return zurueck+gdKopf(gdT('Nachschlagen','Look up'),gdT(thema[1],thema[2]),'')+gdKartenListe(g,g.inhalt.karten.filter(x=>x.bereich===sub));
  if(sub==='woerter')return zurueck+gdKopf(gdT('Nachschlagen','Look up'),gdT('Was heißt das?','What does it mean?'),'')
-  +`<div class="g-words">${gdWoerter(g).map(w=>`<div class="g-word" data-wort="${esc(w.wort)}"><b>${esc(w.wort)}</b>${esc(gdX(w))}</div>`).join('')}</div>`;
+  +`<div class="g-words">${gdWoerter(g).map(w=>`<div class="g-word" data-wort="${esc(w.wort)}"><b>${esc(gdWort(w))}</b>${esc(gdX(w))}</div>`).join('')}</div>`;
+ if(sub==='gut')return zurueck+gdKopf(gdT('Nachschlagen','Look up'),gdT('Gut zu wissen','Good to know'),'')+gdKartenListe(g,gdHilfeKarten(g,true));
  if(sub==='sicher')return zurueck+gdKopf(gdT('Nachschlagen','Look up'),gdT('So bleibst du sicher','Stay safe'),'')
   +gdZonen()+`<div class="g-section">${gdRegelnHtml(g)}</div>`;
  if(sub==='bilder')return zurueck+gdKopf(gdT('Nachschlagen','Look up'),gdT('Die wichtigsten Abläufe als Bild','The main steps as pictures'),'')
@@ -29561,58 +29648,73 @@ function gdWissenHtml(g,sub){
  if(g.wahl)themen.sort((a,b)=>(b[0]===g.wahl)-(a[0]===g.wahl));
  const kachel=(v,icon,text)=>`<button type="button" class="g-topic" data-g="gehe" data-v="wissen/${v}">${gdIcon(icon)}<span>${text}</span></button>`;
  return gdKopf('',gdT('Was willst du wissen?','What do you want to know?'),'')
-  +`<div class="g-topics">${themen.map(x=>kachel(x[0],x[0],gdT(x[1],x[2]))).join('')}${kachel('woerter','woerter',gdT('Wörter','Words'))}${kachel('sicher','sicher',gdT('Sicher bleiben','Stay safe'))}${kachel('bilder','bilder',gdT('Bilder','Pictures'))}</div>`;
+  +`<div class="g-topics">${themen.map(x=>kachel(x[0],x[0],gdT(x[1],x[2]))).join('')}${kachel('woerter','woerter',gdT('Wörter','Words'))}${kachel('sicher','sicher',gdT('Sicher bleiben','Stay safe'))}${kachel('bilder','bilder',gdT('Bilder','Pictures'))}${kachel('gut','hilfe',gdT('Gut zu wissen','Good to know'))}</div>`;
 }
 
 // ----- Hilfe
 // "Anfänger-Hilfe (Rookie Help)": deutsch der Name davor, englisch der in Klammern.
 function gdKanalName(e){
+ if(lang==='en'&&e.name_en)return e.name_en;
  const i=e.name.indexOf(' (');
  if(e.url||i<0)return e.name;
  return lang==='en'?e.name.slice(i+2,e.name.length-1):e.name.slice(0,i);
 }
 const gdNameKnopf=(e,art)=>{const n=gdKanalName(e);return gdKnopf('name',gdKopiert==='n:'+n?gdT('✓ Kopiert','✓ Copied'):gdT('Name kopieren','Copy name'),n,art);};
 function gdKanalHtml(e,gruppe){
- const innen=`<b>${esc(e.name)}</b><span class="g-badge">${e.sprache==='de'?gdT('deutsch','German'):gdT('englisch','English')}</span><p>${esc(gdX(e.info))}</p>`;
+ // "alle" heisst: keine feste Sprache, dann kein Schild.
+ const schild=e.sprache==='alle'?'':`<span class="g-badge">${e.sprache==='de'?gdT('deutsch','German'):gdT('englisch','English')}</span>`;
+ const innen=`<b>${esc(gdKanalName(e))}</b>${schild}<p>${esc(gdX(e.info))}</p>`;
  const marke=`data-kanal="${esc(gruppe+'|'+e.name)}"`;
- return e.url?gdExtern(e.url,innen,'g-link',marke):`<div class="g-link" ${marke}>${innen}${gdNameKnopf(e)}</div>`;
+ return e.url?gdExtern(e.url,innen,'g-link',marke):`<div class="g-link" ${marke}>${innen}${gruppe==='chat'&&e.sprache==='alle'?'':gdNameKnopf(e)}</div>`;
 }
 function gdHilfeHtml(g){
- const kanaele=g.inhalt.kanaele, chat=kanaele.find(k=>k.id==='chat'), erster=chat&&(chat.eintraege.find(e=>e.name.indexOf(lang==='en'?'Anfänger-Hilfe':'German Help')===0)||chat.eintraege[0]);
+ const kanaele=g.inhalt.kanaele, chat=kanaele.find(k=>k.id==='chat'), erster=chat&&(chat.eintraege.find(e=>e.name.indexOf('Anfänger-Hilfe')===0)||chat.eintraege[0]);
+ const deutsch=lang!=='en'&&chat&&chat.eintraege.find(e=>e.name.indexOf('German Help')===0);
  const titel={chat:gdT('Im Spiel','In game'),discord:'Discord',youtube:'YouTube',twitch:'Twitch'};
  const ich=lang==='en'?'en':'de';
- const karten=g.inhalt.karten.filter(x=>GD_HILFE_BEREICHE.indexOf(x.bereich)>=0)
-  .sort((a,b)=>GD_HILFE_BEREICHE.indexOf(a.bereich)-GD_HILFE_BEREICHE.indexOf(b.bereich));
  return gdKopf('',gdT('Du brauchst Hilfe?','Need help?'),'')
-  +(erster?`<div class="g-ask"><h2 class="g-h2">${gdT('Frag einfach','Just ask')}</h2><p class="g-lead">${esc(gdKanalName(erster))}</p><p>${esc(gdX(erster.info))} ${gdT('Beim Chatfenster auf das Plus klicken und den Namen suchen.','In game click the plus in the chat window and search the name.')}</p><div class="g-actions">${gdNameKnopf(erster,'is-primary')}</div></div>`:'')
-  +gdNotiz(gdT('Gib nirgends dein Passwort ein und zahle nie etwas im Voraus. Geprüft wurde, dass es die Seiten und Einladungen gibt, nicht was dort geschrieben wird.','Never type your password anywhere and never pay anything first. We checked that the pages and invites exist, not what is written there.'),true)
+  +(erster?`<div class="g-ask"><h2 class="g-h2">${gdT('Frag einfach','Just ask')}</h2><p class="g-lead">${esc(gdKanalName(erster))}</p><p>${esc(gdX(erster.info))} ${gdT('Beim Chatfenster auf das Plus klicken und den Namen suchen.','In game click the plus in the chat window and search the name.')}</p>${deutsch?'<p>Auf Deutsch fragen: German Help.</p>':''}<div class="g-actions">${gdNameKnopf(erster,'is-primary')}${deutsch?gdKnopf('name',gdKopiert==='n:German Help'?'✓ Kopiert':'German Help kopieren','German Help'):''}</div></div>`:'')
+  +gdNotiz(gdT('Gib dein Passwort nur im Spiel, im EVE Launcher und auf login.eveonline.com ein. Prüfe die Adresse. Klicke keine Anmeldelinks aus Mails oder Chats. Zahle nie etwas im Voraus. Geprüft wurde, dass es die Seiten und Einladungen gibt, nicht was dort geschrieben wird.','Only enter your password in the game, in the EVE Launcher and on login.eveonline.com. Check the address. Do not click login links from mails or chats. Never pay anything first. We checked that the pages and invites exist, not what is written there.'),true)
   +`<div class="g-section"><div class="g-head"><h2 class="g-h2">${gdT('Hier kannst du fragen','Where you can ask')}</h2><p class="g-muted">${gdT('Geprüft am','Checked on')} ${esc(tagText(g.inhalt.stand))}.</p></div>
    ${['chat','discord','youtube','twitch'].map(id=>{
     const gr=kanaele.find(k=>k.id===id); if(!gr)return '';
-    const liste=gr.eintraege.slice().sort((a,b)=>(b.sprache===ich)-(a.sprache===ich));
+    // Anfänger-Hilfe zuerst, dann die eigene Sprache, Lokal ganz ans Ende.
+    const rang=e=>id==='chat'&&e.name.indexOf('Anfänger-Hilfe')===0?3:id==='chat'&&e.sprache==='alle'?0:e.sprache===ich||e.sprache==='alle'?2:1;
+    const liste=gr.eintraege.slice().sort((a,b)=>rang(b)-rang(a));
     const alle=gdOffen.has('a:'+id);
     return `<div class="g-stack" data-gruppe="${id}"><h3 class="g-h3">${titel[id]}</h3><div class="g-links">${(alle?liste:liste.slice(0,3)).map(e=>gdKanalHtml(e,id)).join('')}</div>${!alle&&liste.length>3?`<div>${gdKnopf('alle',gdT('Alle '+liste.length+' zeigen','Show all '+liste.length),id)}</div>`:''}</div>`;}).join('<br>')}</div>`
-  +`<div class="g-section"><div class="g-head"><h2 class="g-h2">${gdT('Etwas ist schiefgegangen?','Something went wrong?')}</h2></div>${gdKartenListe(g,karten)}</div>`;
+  +`<div class="g-section"><div class="g-head"><h2 class="g-h2">${gdT('Etwas ist schiefgegangen?','Something went wrong?')}</h2></div>${gdKartenListe(g,gdHilfeKarten(g,false))}</div>`
+  +`<div class="g-section"><div class="g-head"><h2 class="g-h2">${gdT('Gut zu wissen','Good to know')}</h2></div>${gdKartenListe(g,gdHilfeKarten(g,true))}</div>`;
 }
 
 // ----- Suche
+// Suchwoerter: jedes Wort einzeln, dazu verwandte Begriffe.
+const GD_SYNONYME=[['betrug','betrüg','scam','abzock','fraud'],['geld','isk','verdien','money','earn','konto','wallet'],['kauf','markt','buy','market'],['verkauf','sell'],['einbau','ausrüst','fitting','modul','fit'],['skill','lern','train'],['überweis','geld schicken','isk senden','send isk','transfer'],['sicherung','safety'],['verlor','verlust','sterb','tot','lost','loss'],['schiff','ship'],['pirat','ganker','gank']];
+const GD_FUELLWOERTER='wie ich mein meine der die das den dem ein eine einen einem ist wo was kann man zu und oder mit für im in auf mir how do does i the a an my to and or is where what can you me'.split(' ');
+function gdPasser(suche){
+ const f=suche.trim().toLowerCase();
+ let w=f.split(/[^a-zäöüß0-9-]+/).filter(x=>x&&GD_FUELLWOERTER.indexOf(x)<0);
+ if(!w.length)w=[f];
+ const gruppen=w.map(x=>[x].concat(...GD_SYNONYME.filter(g=>g.some(s=>x.indexOf(s)===0))));
+ return t=>{const u=t.toLowerCase();return u.indexOf(f)>=0||gruppen.every(g=>g.some(x=>u.indexOf(x)>=0));};
+}
 function gdTreffer(g){
- const f=gdSuche.trim().toLowerCase();
- const passt=t=>t.toLowerCase().indexOf(f)>=0;
+ const passt=gdPasser(gdSuche);
  const txt=p=>{const x=gdX(p);return Array.isArray(x)?x.join(' '):x||'';};
  const gruppen=[];
- const dazu=(titel,liste)=>{if(liste.length)gruppen.push([titel,liste.slice(0,5)]);};
- if(g.char)dazu(gdT('Schritte','Steps'),gdSchritte(g).filter(x=>passt(txt(x.a.titel)+' '+txt(x.a.warum)+' '+txt(x.a.wie))).map(x=>['s:'+x.a.id,txt(x.a.titel)]));
+ // Treffer in der Ueberschrift zuerst.
+ const dazu=(titel,liste)=>{if(liste.length)gruppen.push([titel,liste.sort((a,b)=>passt(b[1])-passt(a[1])).slice(0,5)]);};
+ dazu(gdT('Schritte','Steps'),gdSchritte(g).filter(x=>passt(txt(x.a.titel)+' '+txt(x.a.warum)+' '+txt(x.a.wie))).map(x=>['s:'+x.a.id,txt(x.a.titel)]));
  dazu(gdT('Themen','Topics'),g.inhalt.karten.filter(x=>passt(txt(x.titel)+' '+txt(x.punkte))).map(x=>['k:'+x.id,txt(x.titel)]));
- dazu(gdT('Wörter','Words'),gdWoerter(g).filter(w=>passt(w.wort+' '+txt(w))).map(w=>['w:'+w.wort,w.wort+': '+txt(w)]));
- dazu(gdT('Schiffe','Ships'),g.inhalt.fittings.filter(x=>passt(x.schiff+' '+x.volk+' '+gdTaetigkeit(x.aktivitaet)+' '+txt(x.info))).map(x=>['f:'+x.id,x.schiff+' · '+gdTaetigkeit(x.aktivitaet)]));
- dazu(gdT('Kanäle','Channels'),g.inhalt.kanaele.flatMap(k=>k.eintraege.map(e=>[k.id,e])).filter(x=>passt(x[1].name+' '+gdX(x[1].info))).map(x=>['c:'+x[0]+'|'+x[1].name,x[1].name]));
+ dazu(gdT('Wörter','Words'),gdWoerter(g).filter(w=>passt([gdWort(w)].concat(gdFormen(w)).join(' ')+' '+txt(w))).map(w=>['w:'+w.wort,gdWort(w)+': '+txt(w)]));
+ dazu(gdT('Schiffe','Ships'),g.inhalt.fittings.filter(x=>passt(x.schiff+' '+gdVolk(x.volk)+' '+gdTaetigkeit(x.aktivitaet)+' '+txt(x.info))).map(x=>['f:'+x.id,x.schiff+' · '+gdTaetigkeit(x.aktivitaet)]));
+ dazu(gdT('Kanäle','Channels'),g.inhalt.kanaele.flatMap(k=>k.eintraege.map(e=>[k.id,e])).filter(x=>passt(gdKanalName(x[1])+' '+gdX(x[1].info))).map(x=>['c:'+x[0]+'|'+x[1].name,gdKanalName(x[1])]));
  dazu(gdT('Regeln','Rules'),g.inhalt.regeln.filter(r=>passt(txt(r))).map(r=>['r:',txt(r)]));
  return gruppen;
 }
 function gdSucheHtml(g){
  const gruppen=gdTreffer(g);
- if(!gruppen.length)return `<div class="g-box"><p>${gdT('Nichts gefunden. Frag im Chat German Help.','Nothing found. Ask in the Rookie Help chat.')}</p><div class="g-actions">${gdKnopf('gehe',gdT('Zur Hilfe','To help'),'hilfe','is-primary')}</div></div>`;
+ if(!gruppen.length)return `<div class="g-box"><p>${gdT('Nichts gefunden. Frag im Chat Anfänger-Hilfe oder German Help.','Nothing found. Ask in the Rookie Help chat.')}</p><div class="g-actions">${gdKnopf('gehe',gdT('Zur Hilfe','To help'),'hilfe','is-primary')}</div></div>`;
  return gruppen.map(gr=>`<div class="g-section" style="margin-top:0;margin-bottom:28px"><h2 class="g-h3">${gr[0]}</h2><div class="g-hits">${gr[1].map(t=>`<button type="button" class="g-hit" data-g="treffer" data-v="${esc(t[0])}">${esc(t[1])}</button>`).join('')}</div></div>`).join('');
 }
 function gdOeffne(v){
@@ -29676,7 +29778,7 @@ const GD_BILDER={
   +gdTx(192,54,gdT('Schiff','Ship'))+gdTx(228,88,gdT('Sonden','Probes'))+gdTx(104,118,gdT('außerhalb: nicht in der Liste','outside: not listed'),'class="leise"'))
 };
 const GD_BILD_KARTE={'bergbau-ablauf':'bergbau','erkundung-scannen':'scannen','erkundung-hacken':'hacken','markt-order':'handel','verlust-schiff':'verlust','handelszentren':'karte'};
-const GD_BILD_SCHRITT={sicherheit:'sicherheit',dscan:'dscan',erfolg:'bergbau',verkaufen:'handel','w2-order':'handel',verlust:'verlust','w4-fundstellen':'dscan'};
+const GD_BILD_SCHRITT={sicherheit:'sicherheit',dscan:'dscan',verkaufen:'handel','w2-order':'handel',verlust:'verlust','w4-fundstellen':'dscan'};
 // Wege zwischen den Handelsplätzen, vom Server aus der Sternenkarte berechnet.
 function gdKarteSvg(g){
  const k=g.karte;
@@ -29858,7 +29960,7 @@ function gdKlick(ev){
  // Rechnet vom sichtbaren Zustand aus: ohne gespeicherte Wahl ist der Guide hell.
  if(a==='thema'){const t=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=t;localStorage.setItem('theme',t);return;}
  if(a==='live'){modusGehe('live');navFokus();return;}
- if(a==='canary'){gdZurueckZuCanary().then(navFokus);return;}
+ if(a==='canary'){gdZurueckZuCanary().then(ok=>{if(ok!==false)navFokus();});return;}
  if(a==='optionen'){$('#gear').click();return;}
  if(a==='schrift'){$('#fontsize').click();return;}
  if(a==='alle'){
@@ -29870,7 +29972,7 @@ function gdKlick(ev){
  if(a==='login'){omVerbinden();return;}
  if(a==='kopieren'){
   const f=gdDaten.inhalt.fittings.find(x=>x.id===v);
-  if(f){gdOffen.add('f:'+f.id);gdKopieren(f.eft,f.id);}
+  if(f){gdOffen.add('f:'+f.id);gdKopieren(gdEft(f),f.id);}
   return;
  }
  if(a==='name'){gdKopieren(v,'n:'+v);return;}
@@ -29881,15 +29983,16 @@ function gdKlick(ev){
  else if(a==='haken'||a==='zurueck')gdSenden({was:'hand',id:v,an:a==='haken'});
  else if(a==='weiter'||a==='nichtweiter')gdSenden({was:'weiter',id:v,an:a==='weiter'});
  else if(a==='neu'){
-  if(confirm(gdT('Neu anfangen? Alle Haken werden gelöscht.','Start over? All ticks are deleted.'))){gdVorher=null;gdSchritt=null;gdSenden({was:'neu',sicher:true});}
+  if(confirm(gdT('Charakter wechseln? Deine Haken von Hand, die Tätigkeit und übersprungene Etappen werden gelöscht. Was Canary selbst erkennt, wird neu abgehakt.','Change character? Your manual ticks, your activity and skipped stages are deleted. What Canary detects itself is ticked again.'))){gdVorher=null;gdSchritt=null;gdSenden({was:'neu',sicher:true});}
  }
 }
 
 // ---------- Kleine Helfer fuer Guide und Startwahl
 function omT(de,en){return lang==='en'?en:de;}
 async function omVerbinden(){
- const r=await post({action:'esi_login'});
- if(r.url)window.open(r.url,'_blank');
+ const r=await omSenden({action:'esi_login'});
+ if(!r)return;
+ if(r.url){gdLoginUrl=r.url;window.open(r.url,'_blank');renderGuide(gdDaten);}
  else alert(srv(r.error||'Login konnte nicht gestartet werden.'));
 }
 // Antwortet der Server nicht, soll kein Knopf stumm bleiben.
@@ -30187,6 +30290,8 @@ if __name__ == "__main__":
     if not CLIPBOARD_OK:
         THREAD_WACHE.pop("ClipWatch", None)
     print(f"EVE Canary läuft:  http://localhost:{port}")
+    print("Dieses Fenster offen lassen (minimieren geht). Schließen beendet Canary.")
+    print("Keep this window open (you can minimize it). Closing it stops Canary.")
     if "--no-browser" not in sys.argv:
         # Browser erst jetzt öffnen, wo der Port sicher gebunden ist
         try:

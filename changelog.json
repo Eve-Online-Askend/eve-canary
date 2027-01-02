@@ -1,5 +1,25 @@
 [
  {
+  "v": "3.7.0",
+  "d": "2027-01-02",
+  "de": [
+   "Großer Feinschliff am Anfänger Guide: Viele Angaben wurden geprüft und korrigiert, zum Beispiel zum Bergbau im Startgebiet Exordium und zu den Karriereagenten.",
+   "Neue Themen: etwas kaufen und einbauen, Route setzen, Filamente und Abyss, Spiel sicher beenden.",
+   "Die Fitting Anleitung führt jetzt bis zum Kaufen und Einbauen.",
+   "Neue Warnungen zu Duellen, Kriegserklärungen, Kurierfallen und falschen Anmeldeseiten.",
+   "Den Schalter \"Spielprotokoll speichern\" gibt es im Spiel nicht, er wird nirgends mehr genannt.",
+   "Das englische Wörterbuch hat jetzt englische Stichwörter, dazu viele neue Erklärungen."
+  ],
+  "en": [
+   "A big polish of the beginner guide: many statements were checked and corrected, for example about mining in the Exordium starter area and about the career agents.",
+   "New topics: buying and fitting things, setting a route, filaments and abyss, closing the game safely.",
+   "The fitting instructions now go all the way to buying and fitting the modules.",
+   "New warnings about duels, war declarations, courier scams and fake login pages.",
+   "The game has no \"save game log\" switch, so it is no longer mentioned anywhere.",
+   "The English glossary now has English terms, plus many new explanations."
+  ]
+ },
+ {
   "v": "3.6.2",
   "d": "2027-01-01",
   "de": [

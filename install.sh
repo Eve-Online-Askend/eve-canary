@@ -5,6 +5,15 @@
 # Aufruf:  curl -fsSL <repo>/install.sh | sh
 set -eu
 
+# Deutsche Systemsprache bekommt deutsche Texte, alle anderen englische.
+case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in
+  de*) DE=1 ;;
+  *) DE="" ;;
+esac
+say() {
+  if [ -n "$DE" ]; then echo "$1"; else echo "$2"; fi
+}
+
 REPO="${CANARY_REPO:-https://raw.githubusercontent.com/Eve-Online-Askend/eve-canary/main}"
 DIR="${CANARY_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/eve-canary}"
 
@@ -21,7 +30,7 @@ if [ "$SYS" = "Darwin" ]; then
 fi
 
 echo ""
-echo "  EVE Canary wird installiert"
+say "  EVE Canary wird installiert" "  Installing EVE Canary"
 echo ""
 
 PY=""
@@ -32,29 +41,29 @@ for c in python3 python; do
   fi
 done
 if [ -z "$PY" ]; then
-  echo "  Python 3 wurde nicht gefunden."
+  say "  Python 3 wurde nicht gefunden." "  Python 3 was not found."
   if [ -n "$MAC" ]; then
-    echo "  Am schnellsten mit den Kommandozeilen-Tools von Apple:"
+    say "  Am schnellsten mit den Kommandozeilen-Tools von Apple:" "  The quickest way is Apple command line tools:"
     echo "    xcode-select --install"
-    echo "  Alternativ mit Homebrew (brew install python3) oder direkt von"
+    say "  Alternativ mit Homebrew (brew install python3) oder direkt von" "  Or use Homebrew (brew install python3) or get it from"
     echo "    https://www.python.org/downloads/macos/"
   else
-    echo "  Bitte ueber die Paketverwaltung installieren, zum Beispiel:"
+    say "  Bitte ueber die Paketverwaltung installieren, zum Beispiel:" "  Please install it with your package manager, for example:"
     echo "    Ubuntu/Debian:  sudo apt install python3"
     echo "    Fedora:         sudo dnf install python3"
     echo "    Arch:           sudo pacman -S python"
   fi
-  echo "  Danach diesen Befehl noch einmal ausfuehren."
+  say "  Danach diesen Befehl noch einmal ausfuehren." "  Then run this command again."
   exit 1
 fi
-echo "  Python gefunden ($PY)"
+say "  Python gefunden ($PY)" "  Python found ($PY)"
 
 if command -v curl >/dev/null 2>&1; then
   DL='curl -fsSL -o'
 elif command -v wget >/dev/null 2>&1; then
   DL='wget -q -O'
 else
-  echo "  Weder curl noch wget gefunden. Bitte eines davon installieren."
+  say "  Weder curl noch wget gefunden. Bitte eines davon installieren." "  Neither curl nor wget found. Please install one of them."
   exit 1
 fi
 
@@ -87,11 +96,11 @@ for f in $FILES; do
   fi
   if [ -z "$got" ]; then
     echo ""
-    echo "  Download fehlgeschlagen bei: $f"
-    echo "  Es wurde nichts installiert. Bitte Internetverbindung pruefen."
+    say "  Download fehlgeschlagen bei: $f" "  Download failed at: $f"
+    say "  Es wurde nichts installiert. Bitte Internetverbindung pruefen." "  Nothing was installed. Please check your internet connection."
     exit 1
   fi
-  echo "  geladen: $f"
+  say "  geladen: $f" "  downloaded: $f"
 done
 
 # Laeuft schon eine Canary? Dann JETZT beenden, vor dem Austausch der Dateien.
@@ -114,7 +123,7 @@ if [ -n "$ALT" ]; then
   for p in $ALT; do
     kill -9 "$p" 2>/dev/null || true
   done
-  echo "  laufende Canary beendet"
+  say "  laufende Canary beendet" "  stopped the running Canary"
 fi
 
 mkdir -p "$DIR"
@@ -151,26 +160,26 @@ EOF
 fi
 
 echo ""
-echo "  Fertig. Canary liegt in: $DIR"
+say "  Fertig. Canary liegt in: $DIR" "  Done. Canary is in: $DIR"
 if [ -n "$MAC" ]; then
-  echo "  Start ueber 'EVE Canary' auf dem Schreibtisch, per Doppelklick oder"
-  echo "  ueber Spotlight (cmd+Leertaste, Namen tippen), oder:"
+  say "  Start ueber 'EVE Canary' auf dem Schreibtisch, per Doppelklick oder" "  Start it with 'EVE Canary' on the desktop (double click) or"
+  say "  ueber Spotlight (cmd+Leertaste, Namen tippen), oder:" "  with Spotlight (cmd+space, type the name), or:"
   echo "    $DIR/start_dashboard.sh"
   echo ""
-  echo "  macOS ist EXPERIMENTELL. Autostart und Zwischenablage-Erkennung sind"
-  echo "  vorhanden, den Autostart schaltest du in den Optionen ein."
-  echo "  Beim ersten Doppelklick fragt der Mac, ob die Datei ausgefuehrt"
-  echo "  werden darf, das ist normal."
-  echo "  Canary sucht die Logs unter ~/Documents/EVE/logs/Gamelogs. Wird dort"
-  echo "  nichts gefunden, den Pfad in den Optionen eintragen."
-  echo "  Laeuft etwas schief: bitte melden, dann wird es besser."
+  say "  macOS ist EXPERIMENTELL. Autostart und Zwischenablage-Erkennung sind" "  macOS is EXPERIMENTAL. Autostart and clipboard detection are"
+  say "  vorhanden, den Autostart schaltest du in den Optionen ein." "  there, you turn on autostart in the options."
+  say "  Beim ersten Doppelklick fragt der Mac, ob die Datei ausgefuehrt" "  On the first double click the Mac asks whether the file may"
+  say "  werden darf, das ist normal." "  run, that is normal."
+  say "  Canary sucht die Logs unter ~/Documents/EVE/logs/Gamelogs. Wird dort" "  Canary looks for the logs in ~/Documents/EVE/logs/Gamelogs. If nothing"
+  say "  nichts gefunden, den Pfad in den Optionen eintragen." "  is found there, enter the path in the options."
+  say "  Laeuft etwas schief: bitte melden, dann wird es besser." "  If something goes wrong, please report it so it gets better."
 else
-  echo "  Start ueber das Startmenue (EVE Canary) oder:"
+  say "  Start ueber das Startmenue (EVE Canary) oder:" "  Start it from the application menu (EVE Canary) or:"
   echo "    $DIR/start_dashboard.sh"
   echo ""
-  echo "  Hinweis: EVE laeuft unter Linux ueber Proton/Wine. Canary sucht die"
-  echo "  Logs in den Steam- und Wine-Praefixen selbst. Wird nichts gefunden,"
-  echo "  den Pfad in den Optionen eintragen (Ordner 'Gamelogs')."
+  say "  Hinweis: EVE laeuft unter Linux ueber Proton/Wine. Canary sucht die" "  Note: on Linux EVE runs through Proton/Wine. Canary searches the"
+  say "  Logs in den Steam- und Wine-Praefixen selbst. Wird nichts gefunden," "  Steam and Wine prefixes for the logs. If nothing is found,"
+  say "  den Pfad in den Optionen eintragen (Ordner 'Gamelogs')." "  enter the path in the options (folder 'Gamelogs')."
 fi
 echo ""
 
@@ -185,5 +194,6 @@ if [ -n "$MAC" ]; then
   $DL /dev/null "https://github.com/Eve-Online-Askend/eve-canary/releases/download/stats-$JAHR/mac-$JAHR.json" >/dev/null 2>&1 || true
 fi
 
+say "  Dieses Terminal offen lassen. Schliessen beendet Canary." "  Keep this terminal open. Closing it stops Canary."
 cd "$DIR"
 exec ./start_dashboard.sh
