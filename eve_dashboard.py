@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "3.7.0"
+VERSION = "3.7.1"
 
 # Das Canary-Logo als eingebettetes Bild. Bewusst in der Datei und nicht
 # als Extra-Datei: Canary ist EIN Python-Skript, und der Ladebildschirm
@@ -21632,7 +21632,10 @@ function voiceWatch(chars){
 function handleAlerts(){
  const list=alarmeSichtbar(state);
  const now=Date.now()/1000;
- $('#alerts').innerHTML=list.filter(a=>now-a.ts<300).slice(-4).reverse().map(a=>{
+ // Auf der Seite des Anfaenger Guides stehen keine Rudel, Extraktor, Flotten und Intel Banner,
+ // auch im regulaeren Modus. Ton und Meldung bleiben dort wie eingestellt.
+ const banner=view==='guide'?list.filter(a=>!/^(pack|packinfo|pi|fleet|intel)$/.test(a.kind)):list;
+ $('#alerts').innerHTML=banner.filter(a=>now-a.ts<300).slice(-4).reverse().map(a=>{
   const t=new Date(a.ts*1000).toLocaleTimeString(datSprache());
   // Wappen nur bauen, wenn der Pfad exakt passt. So kann ueber dieses Feld
   // keine fremde Adresse ins Bild kommen, auch nicht ueber Umwege.
@@ -29652,7 +29655,7 @@ function gdWissenHtml(g,sub){
 }
 
 // ----- Hilfe
-// "Anfänger-Hilfe (Rookie Help)": deutsch der Name davor, englisch der in Klammern.
+// "Name (Klammer)": deutsch der Name davor, englisch der in Klammern.
 function gdKanalName(e){
  if(lang==='en'&&e.name_en)return e.name_en;
  const i=e.name.indexOf(' (');
@@ -29668,18 +29671,17 @@ function gdKanalHtml(e,gruppe){
  return e.url?gdExtern(e.url,innen,'g-link',marke):`<div class="g-link" ${marke}>${innen}${gruppe==='chat'&&e.sprache==='alle'?'':gdNameKnopf(e)}</div>`;
 }
 function gdHilfeHtml(g){
- const kanaele=g.inhalt.kanaele, chat=kanaele.find(k=>k.id==='chat'), erster=chat&&(chat.eintraege.find(e=>e.name.indexOf('Anfänger-Hilfe')===0)||chat.eintraege[0]);
- const deutsch=lang!=='en'&&chat&&chat.eintraege.find(e=>e.name.indexOf('German Help')===0);
+ const kanaele=g.inhalt.kanaele, chat=kanaele.find(k=>k.id==='chat'), haupt=lang==='en'?'Rookie Help':'German Help', erster=chat&&(chat.eintraege.find(e=>e.name.indexOf(haupt)===0)||chat.eintraege[0]);
  const titel={chat:gdT('Im Spiel','In game'),discord:'Discord',youtube:'YouTube',twitch:'Twitch'};
  const ich=lang==='en'?'en':'de';
  return gdKopf('',gdT('Du brauchst Hilfe?','Need help?'),'')
-  +(erster?`<div class="g-ask"><h2 class="g-h2">${gdT('Frag einfach','Just ask')}</h2><p class="g-lead">${esc(gdKanalName(erster))}</p><p>${esc(gdX(erster.info))} ${gdT('Beim Chatfenster auf das Plus klicken und den Namen suchen.','In game click the plus in the chat window and search the name.')}</p>${deutsch?'<p>Auf Deutsch fragen: German Help.</p>':''}<div class="g-actions">${gdNameKnopf(erster,'is-primary')}${deutsch?gdKnopf('name',gdKopiert==='n:German Help'?'✓ Kopiert':'German Help kopieren','German Help'):''}</div></div>`:'')
+  +(erster?`<div class="g-ask"><h2 class="g-h2">${gdT('Frag einfach','Just ask')}</h2><p class="g-lead">${esc(gdKanalName(erster))}</p><p>${esc(gdX(erster.info))} ${gdT('Beim Chatfenster auf das Plus klicken und den Namen suchen.','In game click the plus in the chat window and search the name.')}</p><div class="g-actions">${gdNameKnopf(erster,'is-primary')}</div></div>`:'')
   +gdNotiz(gdT('Gib dein Passwort nur im Spiel, im EVE Launcher und auf login.eveonline.com ein. Prüfe die Adresse. Klicke keine Anmeldelinks aus Mails oder Chats. Zahle nie etwas im Voraus. Geprüft wurde, dass es die Seiten und Einladungen gibt, nicht was dort geschrieben wird.','Only enter your password in the game, in the EVE Launcher and on login.eveonline.com. Check the address. Do not click login links from mails or chats. Never pay anything first. We checked that the pages and invites exist, not what is written there.'),true)
   +`<div class="g-section"><div class="g-head"><h2 class="g-h2">${gdT('Hier kannst du fragen','Where you can ask')}</h2><p class="g-muted">${gdT('Geprüft am','Checked on')} ${esc(tagText(g.inhalt.stand))}.</p></div>
    ${['chat','discord','youtube','twitch'].map(id=>{
     const gr=kanaele.find(k=>k.id===id); if(!gr)return '';
-    // Anfänger-Hilfe zuerst, dann die eigene Sprache, Lokal ganz ans Ende.
-    const rang=e=>id==='chat'&&e.name.indexOf('Anfänger-Hilfe')===0?3:id==='chat'&&e.sprache==='alle'?0:e.sprache===ich||e.sprache==='alle'?2:1;
+    // Der Hilfekanal der eigenen Sprache zuerst, dann die eigene Sprache, Lokal ganz ans Ende.
+    const rang=e=>id==='chat'&&e.name.indexOf(haupt)===0?3:id==='chat'&&e.sprache==='alle'?0:e.sprache===ich||e.sprache==='alle'?2:1;
     const liste=gr.eintraege.slice().sort((a,b)=>rang(b)-rang(a));
     const alle=gdOffen.has('a:'+id);
     return `<div class="g-stack" data-gruppe="${id}"><h3 class="g-h3">${titel[id]}</h3><div class="g-links">${(alle?liste:liste.slice(0,3)).map(e=>gdKanalHtml(e,id)).join('')}</div>${!alle&&liste.length>3?`<div>${gdKnopf('alle',gdT('Alle '+liste.length+' zeigen','Show all '+liste.length),id)}</div>`:''}</div>`;}).join('<br>')}</div>`
@@ -29714,7 +29716,7 @@ function gdTreffer(g){
 }
 function gdSucheHtml(g){
  const gruppen=gdTreffer(g);
- if(!gruppen.length)return `<div class="g-box"><p>${gdT('Nichts gefunden. Frag im Chat Anfänger-Hilfe oder German Help.','Nothing found. Ask in the Rookie Help chat.')}</p><div class="g-actions">${gdKnopf('gehe',gdT('Zur Hilfe','To help'),'hilfe','is-primary')}</div></div>`;
+ if(!gruppen.length)return `<div class="g-box"><p>${gdT('Nichts gefunden. Frag im Chat German Help.','Nothing found. Ask in the Rookie Help chat.')}</p><div class="g-actions">${gdKnopf('gehe',gdT('Zur Hilfe','To help'),'hilfe','is-primary')}</div></div>`;
  return gruppen.map(gr=>`<div class="g-section" style="margin-top:0;margin-bottom:28px"><h2 class="g-h3">${gr[0]}</h2><div class="g-hits">${gr[1].map(t=>`<button type="button" class="g-hit" data-g="treffer" data-v="${esc(t[0])}">${esc(t[1])}</button>`).join('')}</div></div>`).join('');
 }
 function gdOeffne(v){

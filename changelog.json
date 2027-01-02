@@ -1,5 +1,17 @@
 [
  {
+  "v": "3.7.1",
+  "d": "2027-01-02",
+  "de": [
+   "Auf der Seite des Anfänger Guides erscheinen keine Banner mehr zu Rudeln, Extraktoren, Flotten und Intel, auch im regulären Modus. Ton und Meldungen bleiben dort wie eingestellt.",
+   "Der deutsche Guide nennt den Hilfekanal jetzt so, wie er im Spiel heißt: German Help."
+  ],
+  "en": [
+   "The beginner guide page no longer shows banners about gank packs, extractors, fleets and intel, in regular mode too. Sounds and notifications there stay as you set them.",
+   "The German guide now names the help channel as the game does: German Help."
+  ]
+ },
+ {
   "v": "3.7.0",
   "d": "2027-01-02",
   "de": [

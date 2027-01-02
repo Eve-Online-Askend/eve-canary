@@ -274,17 +274,16 @@
     {
      "id": "rookiehelp",
      "titel": {
-      "de": "Den Hilfekanal Anfänger-Hilfe finden",
+      "de": "Den Hilfekanal German Help finden",
       "en": "Find the Rookie Help channel"
      },
      "warum": {
-      "de": "Dort darfst du alles fragen. Er steht nur in den ersten 30 Tagen offen.",
+      "de": "Dort darfst du alles auf Deutsch fragen.",
       "en": "You can ask anything there. It is only open for your first 30 days."
      },
      "wie": {
       "de": [
-       "Meist bist du schon drin. Wenn nicht: im Chatfenster auf das Plus klicken und \"Anfänger-Hilfe\" beitreten. Auf Englisch heißt er \"Rookie Help\".",
-       "Dort wird meistens Englisch geschrieben. Auf Deutsch fragst du im Kanal \"German Help\".",
+       "Im Chatfenster auf das Plus klicken, \"German Help\" suchen und beitreten.",
        "Hilfe ja, aber nimm von Fremden keine Verträge oder Handel an.",
        "Mehr Orte zum Fragen findest du oben unter \"Hilfe\"."
       ],
@@ -1092,13 +1091,13 @@
       "en": "Learn the key chat channels"
      },
      "warum": {
-      "de": "Die Anfänger-Hilfe ist nur für den Start gedacht. Danach brauchst du andere Orte zum Fragen.",
+      "de": "Später brauchst du auch andere Orte zum Fragen.",
       "en": "Rookie Help is meant for your start only. Later you need other places to ask."
      },
      "wie": {
       "de": [
        "Im Chatfenster auf das Plus klicken und den Kanal suchen.",
-       "\"Englische Hilfe\" (English Help) für Fragen auf Englisch, \"German Help\" für Fragen auf Deutsch.",
+       "\"English Help\" für Fragen auf Englisch, \"German Help\" für Fragen auf Deutsch.",
        "\"eve-canary\" für Fragen zu Canary.",
        "\"EVE University\" ist ein offener Hilfekanal einer Lern Corporation.",
        "Wer dir im Chat Geschenke oder doppeltes ISK verspricht, betrügt fast immer.",
@@ -3059,9 +3058,9 @@
    },
    "punkte": {
     "de": [
-     "Zuerst: Chatkanal Anfänger-Hilfe (englisch Rookie Help). Er ist für deinen Start gedacht.",
-     "Auf Deutsch: Chatkanal German Help.",
-     "Später auch: Englische Hilfe oder der Kanal EVE University.",
+     "Zuerst: Chatkanal German Help.",
+     "Auf Englisch: Chatkanal Rookie Help. Er ist für deinen Start gedacht.",
+     "Später auch: English Help oder der Kanal EVE University.",
      "Fragen zu Canary: Chatkanal eve-canary.",
      "F12 öffnet die Hilfe im Spiel.",
      "Technisches Problem oder festsitzender Charakter: Support Ticket bei CCP.",
@@ -4255,12 +4254,12 @@
    "id": "chat",
    "eintraege": [
     {
-     "name": "Anfänger-Hilfe (Rookie Help)",
+     "name": "Rookie Help",
      "name_en": "Rookie Help",
      "url": "",
      "sprache": "en",
-     "info_de": "Dieser offizielle Kanal ist für neue Spieler. Er ist nur in den ersten 30 Tagen offen. Dort wird meistens Englisch geschrieben. Im englischen Spiel heißt er Rookie Help.",
-     "info_en": "This official channel is for new players. It is only open for your first 30 days. It is mostly in English, and the German game calls it Anfänger-Hilfe.",
+     "info_de": "Dieser offizielle Kanal ist für neue Spieler. Er ist nur in den ersten 30 Tagen offen. Dort wird meistens Englisch geschrieben.",
+     "info_en": "This official channel is for new players. It is only open for your first 30 days. It is mostly in English.",
      "stand": "2027-01-01"
     },
     {
@@ -4280,7 +4279,7 @@
      "stand": "2027-01-01"
     },
     {
-     "name": "Englische Hilfe (English Help)",
+     "name": "English Help",
      "name_en": "English Help",
      "url": "",
      "sprache": "en",
