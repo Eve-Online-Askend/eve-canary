@@ -1,5 +1,19 @@
 [
  {
+  "v": "3.8.0",
+  "d": "2027-01-02",
+  "de": [
+   "Neu im Anfänger Guide: Combat Exploration. Vier Karten unter Nachschlagen, Kampf, und ein freiwilliger Schritt in Woche 4.",
+   "Drei neue Fittings mit Sondenwerfer für Kampfsites: Tristan, Algos und Kestrel. Nachgerechnet, aber noch nicht im Spiel geflogen.",
+   "Neue Seite \"Was ist hier?\": zeigt dein System mit den zu erwartenden Piraten. Kopierst du die Liste aus dem Scanner, steht bei jeder Site, ob sie für Anfänger taugt."
+  ],
+  "en": [
+   "New in the beginner guide: combat exploration. Four cards under Look up, Combat, and an optional step in week 4.",
+   "Three new fittings with probe launcher for combat sites: Tristan, Algos and Kestrel. Calculated, but not yet flown in game.",
+   "New page \"What is here?\": shows your system with the pirates to expect. Copy the list from the scanner and each site shows whether it suits a beginner."
+  ]
+ },
+ {
   "v": "3.7.1",
   "d": "2027-01-02",
   "de": [

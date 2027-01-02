@@ -1367,6 +1367,36 @@
      ]
     },
     {
+     "id": "w4-kampfsite",
+     "titel": {
+      "de": "Eine erste Kampfsite mit Sonden probieren",
+      "en": "Try a first combat site with probes"
+     },
+     "warum": {
+      "de": "Hier verbindest du Scannen und Kämpfen. Manchmal gibt es seltene Beute.",
+      "en": "Here you combine scanning and fighting. Sometimes there is rare loot."
+     },
+     "wie": {
+      "de": [
+       "Lies unter Nachschlagen, Kampf, die vier Karten zu Kampfsites.",
+       "Nimm ein Kampf Fitting mit Sondenwerfer aus \"Deine Schiffe\" (Tristan, Algos oder Kestrel).",
+       "Übe erst eine Anomalie. Nimm danach im Highsec eine kleine Kampfsignatur.",
+       "Bei Gefahr sofort weg. Das Schiff ist wichtiger als die Beute."
+      ],
+      "en": [
+       "Read the four combat site cards under Look up, Combat.",
+       "Take a combat fit with a probe launcher from \"Your ships\" (Tristan, Algos or Kestrel).",
+       "Practise an anomaly first. Then take a small combat signature in highsec.",
+       "Leave at once if in danger. The ship matters more than the loot."
+      ]
+     },
+     "freiwillig": true,
+     "quelle": "https://wiki.eveuniversity.org/Combat_site",
+     "pruefung": {
+      "art": "manuell"
+     }
+    },
+    {
      "id": "w4-stufe2",
      "titel": {
       "de": "Auf Missionen der Stufe 2 hinarbeiten",
@@ -2805,6 +2835,130 @@
     ]
    },
    "quelle": "https://wiki.eveuniversity.org/Missions"
+  },
+  {
+   "id": "kampfsite-start",
+   "bereich": "kampf",
+   "titel": {
+    "de": "Kampfsites: so kommst du rein",
+    "en": "Combat sites: getting started"
+   },
+   "punkte": {
+    "de": [
+     "Eine Kampfsite ist ein Ort im All mit Gegnern. Eine Anomalie steht sofort im Scanner. Eine Signatur findest du nur mit Sonden.",
+     "Bleib im Highsec. Flieg nur ein Schiff, das du sofort ersetzen kannst, zum Beispiel eine Fregatte.",
+     "Passe Waffen und Schutz an die Piraten deiner Gegend an. Siehe Karte \"Kampfsites: Schaden und Schutz\".",
+     "Übe zuerst in einer Anomalie mit \"Burrow\" oder \"Hideaway\" im Namen (deutsch zum Beispiel \"Angel-Bau\" oder \"Angel-Unterschlupf\"). Dafür brauchst du keine Sonden.",
+     "Die Gegner kommen in Wellen. Wird dein Schiff zu schwach, warpe weg. Gegner, die deinen Warp blockieren, schießt du zuerst ab.",
+     "Danach Signaturen: Sondenwerfer und Sonden mitnehmen und scannen wie bei der Erkundung. Die Gruppe muss \"Kampfgebiet\" sein (englisch Combat Site).",
+     "Prüfe vor dem Warp den Namen der Site. Am Beschleunigungstor entscheidet sich, ob dein Schiff hindurch darf.",
+     "\"DED\" mit 1/10 bis 10/10 ist die Stufe einer Signatur. Am Ende wartet ein Anführer (Overseer) oder ein Zielgebäude. Dort liegt meist die beste Beute.",
+     "Fertige Ausrüstung zum Scannen und Kämpfen steht unter \"Deine Schiffe\": die Kampf Fittings mit Sondenwerfer für Tristan, Algos und Kestrel.",
+     "Öffne nur eigene Wracks. Gelbe Wracks gehören anderen. Wer sie plündert, darf 15 Minuten von jedem angegriffen werden."
+    ],
+    "en": [
+     "A combat site is a place in space with enemies. An anomaly shows in the scanner at once. A signature can only be found with probes.",
+     "Stay in highsec. Only fly a ship you can replace at once, for example a frigate.",
+     "Match your weapons and tank to the pirates of your area. See the card \"Combat sites: damage and tank\".",
+     "Practise first in an anomaly with \"Burrow\" or \"Hideaway\" in its name. You need no probes for that.",
+     "Enemies come in waves. If your ship gets too weak, warp out. Shoot enemies that block your warp first.",
+     "Then signatures: bring a probe launcher and probes and scan as in exploration. The group must be Combat Site.",
+     "Check the site name before you warp. The acceleration gate decides whether your ship may pass.",
+     "\"DED\" with 1/10 to 10/10 is the level of a signature. At the end waits a leader (Overseer) or a target building. The best loot is usually there.",
+     "Ready fittings for scanning and fighting are under \"Your ships\": the combat fits with a probe launcher for Tristan, Algos and Kestrel.",
+     "Only open your own wrecks. Yellow wrecks belong to others. If you loot them, anyone may attack you for 15 minutes."
+    ]
+   },
+   "quelle": "https://wiki.eveuniversity.org/Combat_site"
+  },
+  {
+   "id": "kampfsite-schaden",
+   "bereich": "kampf",
+   "titel": {
+    "de": "Kampfsites: Schaden und Schutz",
+    "en": "Combat sites: damage and tank"
+   },
+   "punkte": {
+    "de": [
+     "Angel Cartel: schütze dich gegen Explosiv und Kinetisch, schieße Explosiv.",
+     "Blood Raiders: schütze dich gegen EM und Thermisch, schieße EM.",
+     "Guristas: schütze dich gegen Kinetisch und Thermisch, schieße Kinetisch. Sie stören dein Aufschalten.",
+     "Sansha's Nation: schütze dich gegen EM und Thermisch, schieße EM.",
+     "Serpentis: schütze dich gegen Thermisch und Kinetisch, schieße Kinetisch.",
+     "Rogue Drones: sie machen gemischten Schaden, vor allem Kinetisch und Thermisch. Schieße EM.",
+     "Manche Gegner bremsen dich, saugen deine Energie oder stören deine Geschütze. Plane einen Fluchtweg ein."
+    ],
+    "en": [
+     "Angel Cartel: tank Explosive and Kinetic, shoot Explosive.",
+     "Blood Raiders: tank EM and Thermal, shoot EM.",
+     "Guristas: tank Kinetic and Thermal, shoot Kinetic. They jam your targeting.",
+     "Sansha's Nation: tank EM and Thermal, shoot EM.",
+     "Serpentis: tank Thermal and Kinetic, shoot Kinetic.",
+     "Rogue Drones: mixed damage, mostly Kinetic and Thermal. Shoot EM.",
+     "Some enemies slow you, drain your energy or disrupt your turrets. Plan a way out."
+    ]
+   },
+   "quelle": "https://wiki.eveuniversity.org/Combat_site"
+  },
+  {
+   "id": "kampfsite-reihenfolge",
+   "bereich": "kampf",
+   "titel": {
+    "de": "Kampfsites: welche zuerst",
+    "en": "Combat sites: which ones first"
+   },
+   "punkte": {
+    "de": [
+     "Die Reihenfolge ist eine Empfehlung aus Wiki Angaben, keine Spielregel.",
+     "Im deutschen Spiel stehen viele Namen auf Deutsch. Beispiele: \"Bau\" ist Burrow, \"Unterschlupf\" ist Hideaway, \"Drohnen-Ansammlung\" ist Drone Cluster, \"Heimgesuchter Hinterhof\" ist Haunted Yard. \"Versteck\" kann Hideaway (Anomalie) oder Hideout (Signatur) sein.",
+     "1. Fregatte, Anomalie: Burrow oder Hideaway deiner Gegend, bei Rogue Drones \"Drone Cluster\".",
+     "2. Fregatte, DED 1/10: Angel \"Minmatar Contracted Bio-Farm\", Blood \"Old Meanie - Cultivation Center\", Guristas \"Pith-Robux Asteroid Mining Co.\" (Raum 3 ist hart), Sansha \"Sansha Military Outpost\", Serpentis \"Serpentis Drug Outlet\".",
+     "3. Zerstörer, Signaturen ohne DED Stufe: \"Hideout\" deiner Piraten, bei Rogue Drones \"Haunted Yard\".",
+     "4. Zerstörer, DED 2/10: Angel \"Angel Creo-Corp Mining\", Blood \"Blood Raider Human Farm\", Guristas \"Pith Merchant Depot\", Sansha \"Sansha Acclimatization Facility\", Serpentis \"Serpentis Live Cargo Distribution Facilities\", Rogue Drones \"Rogue Drone Infestation Sprout\".",
+     "5. Kreuzer, DED 3/10. Erst wenn die Stufen davor sicher klappen.",
+     "Lass vorerst aus: DED 5/10 und höher, \"Vigil\" und alles in Lowsec oder Nullsec."
+    ],
+    "en": [
+     "This order is advice based on wiki data, not a game rule.",
+     "The names here are the English ones. A German game client shows many site names in German.",
+     "1. Frigate, anomaly: Burrow or Hideaway of your area, for Rogue Drones \"Drone Cluster\".",
+     "2. Frigate, DED 1/10: Angel \"Minmatar Contracted Bio-Farm\", Blood \"Old Meanie - Cultivation Center\", Guristas \"Pith-Robux Asteroid Mining Co.\" (room 3 is hard), Sansha \"Sansha Military Outpost\", Serpentis \"Serpentis Drug Outlet\".",
+     "3. Destroyer, signatures without a DED level: the \"Hideout\" of your pirates, for Rogue Drones \"Haunted Yard\".",
+     "4. Destroyer, DED 2/10: Angel \"Angel Creo-Corp Mining\", Blood \"Blood Raider Human Farm\", Guristas \"Pith Merchant Depot\", Sansha \"Sansha Acclimatization Facility\", Serpentis \"Serpentis Live Cargo Distribution Facilities\", Rogue Drones \"Rogue Drone Infestation Sprout\".",
+     "5. Cruiser, DED 3/10. Only once the levels before go safely.",
+     "Skip for now: DED 5/10 and higher, \"Vigil\" and everything in lowsec or nullsec."
+    ]
+   },
+   "quelle": "https://wiki.eveuniversity.org/Combat_site"
+  },
+  {
+   "id": "kampfsite-sicher",
+   "bereich": "kampf",
+   "titel": {
+    "de": "Kampfsites: Gefahren und Beute",
+    "en": "Combat sites: dangers and loot"
+   },
+   "punkte": {
+    "de": [
+     "Eine Site gehört dir nicht. Andere dürfen hinein.",
+     "Richtungsscan (Alt und D) oft drücken. Siehst du Combat Scanner Probes, sucht jemand Schiffe: sofort weg. Getarnte Schiffe siehst du nicht.",
+     "Manchmal folgt eine Eskalation: eine neue Site an einem anderen Ort, meist mit Frist. Sie kann ins Lowsec führen. Prüfe die Route und lass sie im Zweifel aus.",
+     "Verlierst du das Schiff, warpe die Kapsel sofort weg.",
+     "Stellen mit \"Chemical Lab\" im Namen (deutsch \"Chemielabor\") sind bewacht, auch wenn sie als \"Gasgebiet\" in der Liste stehen. Nie unbewaffnet hinein.",
+     "Beute: Das Kopfgeld ist in kleinen Sites gering. Das Geld steckt in seltenen Deadspace und Faction Modulen. Viele Durchläufe bringen fast nichts.",
+     "CCP veröffentlicht keine Drop Chancen. Rechne nicht mit einem festen Verdienst."
+    ],
+    "en": [
+     "A site is not yours. Others may enter.",
+     "Press Directional Scan (Alt and D) often. If you see Combat Scanner Probes, someone is hunting ships: leave at once. You cannot see cloaked ships.",
+     "Sometimes an escalation follows: a new site somewhere else, usually with a deadline. It can lead into lowsec. Check the route and skip it if unsure.",
+     "If you lose the ship, warp your capsule away at once.",
+     "\"Chemical Lab\" sites are guarded, even though they are listed as gas sites. Never go in unarmed.",
+     "Loot: bounties are small in small sites. The money is in rare deadspace and faction modules. Many runs bring almost nothing.",
+     "CCP publishes no drop chances. Do not count on a fixed income."
+    ]
+   },
+   "quelle": "https://wiki.eveuniversity.org/Combat_site"
   },
   {
    "id": "verlust-schiff",
@@ -4247,6 +4401,346 @@
     "EMP S": 185,
     "Phased Plasma S": 184
    }
+  },
+  {
+   "id": "kampfsite-tristan",
+   "aktivitaet": "kampf",
+   "volk": "Gallente",
+   "schiff": "Tristan",
+   "eft": "[Tristan, Canary Kampfsite]\nSmall Armor Repairer I\nDamage Control I\nDrone Damage Amplifier I\n\n1MN Afterburner I\nCap Recharger I\nCap Recharger I\n\nCore Probe Launcher I, Core Scanner Probe I\n125mm Railgun I, Antimatter Charge S\n125mm Railgun I, Antimatter Charge S\n\n\nHobgoblin I x5\nWarrior I x3\n\nAntimatter Charge S x1000\nIron Charge S x500\nCore Scanner Probe I x8\n",
+   "skills": [
+    {
+     "name": "Afterburner",
+     "typeID": 3450,
+     "stufe": 1
+    },
+    {
+     "name": "Astrometrics",
+     "typeID": 3412,
+     "stufe": 1
+    },
+    {
+     "name": "CPU Management",
+     "typeID": 3426,
+     "stufe": 3
+    },
+    {
+     "name": "Drones",
+     "typeID": 3436,
+     "stufe": 3
+    },
+    {
+     "name": "Energy Grid Upgrades",
+     "typeID": 3424,
+     "stufe": 2
+    },
+    {
+     "name": "Gallente Frigate",
+     "typeID": 3328,
+     "stufe": 1
+    },
+    {
+     "name": "Gunnery",
+     "typeID": 3300,
+     "stufe": 2
+    },
+    {
+     "name": "Hull Upgrades",
+     "typeID": 3394,
+     "stufe": 1
+    },
+    {
+     "name": "Light Drone Operation",
+     "typeID": 24241,
+     "stufe": 1
+    },
+    {
+     "name": "Mechanics",
+     "typeID": 3392,
+     "stufe": 1
+    },
+    {
+     "name": "Navigation",
+     "typeID": 3449,
+     "stufe": 1
+    },
+    {
+     "name": "Power Grid Management",
+     "typeID": 3413,
+     "stufe": 3
+    },
+    {
+     "name": "Repair Systems",
+     "typeID": 3393,
+     "stufe": 1
+    },
+    {
+     "name": "Science",
+     "typeID": 3402,
+     "stufe": 3
+    },
+    {
+     "name": "Small Hybrid Turret",
+     "typeID": 3301,
+     "stufe": 1
+    },
+    {
+     "name": "Spaceship Command",
+     "typeID": 3327,
+     "stufe": 1
+    },
+    {
+     "name": "Weapon Upgrades",
+     "typeID": 3318,
+     "stufe": 1
+    }
+   ],
+   "info_de": "Eine Fregatte, mit der du im Highsec Kampfsignaturen selbst scannst und Anomalien, DED 1/10 und vorsichtig DED 2/10 probierst. Wird dein Schiff zu schwach, warpe sofort weg. Das Fitting ist nicht im Spiel getestet, Schaden und Haltbarkeit sind nicht berechnet. Im Sondenwerfer sind Sonden geladen, Ersatz liegt im Frachtraum. Mit Drones 3 fliegen drei Drohnen gleichzeitig. Schalte den Gegner auf (Strg und Klick) und drücke F, damit die Drohnen angreifen. Nimm Hobgoblin I gegen Serpentis und Warrior I gegen Angel. Gegen Blood Raiders, Sansha und Rogue Drones kaufe Acolyte I und tausche sie in der Station. Die Railguns passen gut gegen Serpentis und Guristas. Schalte den Repairer ein, wenn die Panzerung Schaden nimmt.",
+   "info_en": "A frigate to scan combat signatures yourself in highsec and to try anomalies, DED 1/10 and, with care, DED 2/10. If your ship gets too weak, warp out at once. The fit is not tested in game, and damage and toughness are not calculated. Probes are loaded in the probe launcher, spares are in the cargo hold. With Drones 3, three drones fly at the same time. Lock the enemy (Ctrl and click) and press F to make the drones attack. Use Hobgoblin I against Serpentis and Warrior I against Angel. Against Blood Raiders, Sansha and Rogue Drones, buy Acolyte I and swap them in a station. The railguns work well against Serpentis and Guristas. Turn the repairer on when your armor takes damage.",
+   "preis_isk": 790000,
+   "schiff_id": 593,
+   "teile": {
+    "Small Armor Repairer I": 523,
+    "Damage Control I": 2046,
+    "Drone Damage Amplifier I": 4393,
+    "1MN Afterburner I": 439,
+    "Cap Recharger I": 1195,
+    "Core Probe Launcher I": 17938,
+    "Core Scanner Probe I": 30013,
+    "125mm Railgun I": 10678,
+    "Antimatter Charge S": 222,
+    "Hobgoblin I": 2454,
+    "Warrior I": 2486,
+    "Iron Charge S": 215
+   }
+  },
+  {
+   "id": "kampfsite-algos",
+   "aktivitaet": "kampf",
+   "volk": "Gallente",
+   "schiff": "Algos",
+   "eft": "[Algos, Canary Kampfsite]\nSmall Armor Repairer I\nDamage Control I\nDrone Damage Amplifier I\n\n1MN Afterburner I\nCap Recharger I\nCap Recharger I\n\nCore Probe Launcher I, Core Scanner Probe I\n75mm Gatling Rail I, Antimatter Charge S\n75mm Gatling Rail I, Antimatter Charge S\n75mm Gatling Rail I, Antimatter Charge S\n75mm Gatling Rail I, Antimatter Charge S\n75mm Gatling Rail I, Antimatter Charge S\n\n\nHobgoblin I x5\nWarrior I x5\n\nAntimatter Charge S x2000\nCore Scanner Probe I x8\n",
+   "skills": [
+    {
+     "name": "Afterburner",
+     "typeID": 3450,
+     "stufe": 1
+    },
+    {
+     "name": "Astrometrics",
+     "typeID": 3412,
+     "stufe": 1
+    },
+    {
+     "name": "CPU Management",
+     "typeID": 3426,
+     "stufe": 3
+    },
+    {
+     "name": "Drones",
+     "typeID": 3436,
+     "stufe": 3
+    },
+    {
+     "name": "Energy Grid Upgrades",
+     "typeID": 3424,
+     "stufe": 2
+    },
+    {
+     "name": "Gallente Destroyer",
+     "typeID": 33093,
+     "stufe": 1
+    },
+    {
+     "name": "Gallente Frigate",
+     "typeID": 3328,
+     "stufe": 3
+    },
+    {
+     "name": "Gunnery",
+     "typeID": 3300,
+     "stufe": 2
+    },
+    {
+     "name": "Hull Upgrades",
+     "typeID": 3394,
+     "stufe": 1
+    },
+    {
+     "name": "Light Drone Operation",
+     "typeID": 24241,
+     "stufe": 1
+    },
+    {
+     "name": "Mechanics",
+     "typeID": 3392,
+     "stufe": 1
+    },
+    {
+     "name": "Navigation",
+     "typeID": 3449,
+     "stufe": 1
+    },
+    {
+     "name": "Power Grid Management",
+     "typeID": 3413,
+     "stufe": 3
+    },
+    {
+     "name": "Repair Systems",
+     "typeID": 3393,
+     "stufe": 1
+    },
+    {
+     "name": "Science",
+     "typeID": 3402,
+     "stufe": 3
+    },
+    {
+     "name": "Small Hybrid Turret",
+     "typeID": 3301,
+     "stufe": 1
+    },
+    {
+     "name": "Spaceship Command",
+     "typeID": 3327,
+     "stufe": 1
+    },
+    {
+     "name": "Weapon Upgrades",
+     "typeID": 3318,
+     "stufe": 1
+    }
+   ],
+   "info_de": "Ein Zerstörer, mit dem du Kampfsignaturen selbst scannst und Anomalien, \"Hideout\" Sites und DED 2/10 probierst. Durch das Tor einer DED 1/10 kommst du mit ihm nicht. Das Fitting ist nicht im Spiel getestet, Schaden und Haltbarkeit sind nicht berechnet. Im Sondenwerfer sind Sonden geladen, Ersatz liegt im Frachtraum. Vorher brauchst du Gallente Frigate III und Gallente Destroyer I. Mit Drones 3 fliegen drei Drohnen gleichzeitig. Nimm Hobgoblin I gegen Serpentis und Warrior I gegen Angel. Gegen Blood Raiders, Sansha und Rogue Drones kaufe Acolyte I und tausche sie in der Station. Die kleinen Railguns reichen nicht weit, halte also nicht zu viel Abstand. Wird dein Schiff zu schwach, warpe weg.",
+   "info_en": "A destroyer to scan combat signatures yourself and to try anomalies, \"Hideout\" sites and DED 2/10. It cannot pass the gate of a DED 1/10. The fit is not tested in game, and damage and toughness are not calculated. Probes are loaded in the probe launcher, spares are in the cargo hold. You first need Gallente Frigate III and Gallente Destroyer I. With Drones 3, three drones fly at the same time. Use Hobgoblin I against Serpentis and Warrior I against Angel. Against Blood Raiders, Sansha and Rogue Drones, buy Acolyte I and swap them in a station. The small railguns have a short range, so do not keep too much distance. If your ship gets too weak, warp out.",
+   "preis_isk": 1727000,
+   "schiff_id": 32872,
+   "teile": {
+    "Small Armor Repairer I": 523,
+    "Damage Control I": 2046,
+    "Drone Damage Amplifier I": 4393,
+    "1MN Afterburner I": 439,
+    "Cap Recharger I": 1195,
+    "Core Probe Launcher I": 17938,
+    "Core Scanner Probe I": 30013,
+    "75mm Gatling Rail I": 561,
+    "Antimatter Charge S": 222,
+    "Hobgoblin I": 2454,
+    "Warrior I": 2486
+   }
+  },
+  {
+   "id": "kampfsite-kestrel",
+   "aktivitaet": "kampf",
+   "volk": "Caldari",
+   "schiff": "Kestrel",
+   "eft": "[Kestrel, Canary Kampfsite]\nDamage Control I\nBallistic Control System I\n\n1MN Afterburner I\nSmall Shield Booster I\nSmall Shield Extender I\nCap Recharger I\n\nCore Probe Launcher I, Core Scanner Probe I\nLight Missile Launcher I, Scourge Light Missile\nLight Missile Launcher I, Scourge Light Missile\nLight Missile Launcher I, Scourge Light Missile\n\n\nScourge Light Missile x600\nNova Light Missile x600\nMjolnir Light Missile x600\nCore Scanner Probe I x8\n",
+   "skills": [
+    {
+     "name": "Afterburner",
+     "typeID": 3450,
+     "stufe": 1
+    },
+    {
+     "name": "Astrometrics",
+     "typeID": 3412,
+     "stufe": 1
+    },
+    {
+     "name": "CPU Management",
+     "typeID": 3426,
+     "stufe": 3
+    },
+    {
+     "name": "Caldari Frigate",
+     "typeID": 3330,
+     "stufe": 1
+    },
+    {
+     "name": "Energy Grid Upgrades",
+     "typeID": 3424,
+     "stufe": 2
+    },
+    {
+     "name": "Gunnery",
+     "typeID": 3300,
+     "stufe": 2
+    },
+    {
+     "name": "Hull Upgrades",
+     "typeID": 3394,
+     "stufe": 1
+    },
+    {
+     "name": "Light Missiles",
+     "typeID": 3321,
+     "stufe": 1
+    },
+    {
+     "name": "Mechanics",
+     "typeID": 3392,
+     "stufe": 1
+    },
+    {
+     "name": "Missile Launcher Operation",
+     "typeID": 3319,
+     "stufe": 2
+    },
+    {
+     "name": "Navigation",
+     "typeID": 3449,
+     "stufe": 1
+    },
+    {
+     "name": "Power Grid Management",
+     "typeID": 3413,
+     "stufe": 3
+    },
+    {
+     "name": "Science",
+     "typeID": 3402,
+     "stufe": 3
+    },
+    {
+     "name": "Shield Operation",
+     "typeID": 3416,
+     "stufe": 1
+    },
+    {
+     "name": "Shield Upgrades",
+     "typeID": 3425,
+     "stufe": 1
+    },
+    {
+     "name": "Spaceship Command",
+     "typeID": 3327,
+     "stufe": 1
+    },
+    {
+     "name": "Weapon Upgrades",
+     "typeID": 3318,
+     "stufe": 1
+    }
+   ],
+   "info_de": "Eine Raketenfregatte zum Scannen und für Anomalien, DED 1/10 und vorsichtig DED 2/10, bei der du die Schadensart wählst. Der Schild hat von sich aus keinen Schutz gegen EM, sei also bei Blood Raiders und Sansha besonders vorsichtig. Das Fitting ist nicht im Spiel getestet, Schaden und Haltbarkeit sind nicht berechnet. Im Sondenwerfer sind Sonden geladen, Ersatz liegt im Frachtraum. Nimm Nova gegen Angel, Mjolnir gegen Blood Raiders, Sansha und Rogue Drones und Scourge gegen Guristas und Serpentis. Die anderen Raketen liegen im Frachtraum. Schalte den Shield Booster nur ein, wenn der Schild sinkt. Wird dein Schiff zu schwach, warpe weg.",
+   "info_en": "A missile frigate for scanning and for anomalies, DED 1/10 and, with care, DED 2/10, where you choose the damage type. The shield has no protection against EM by itself, so take extra care against Blood Raiders and Sansha. The fit is not tested in game, and damage and toughness are not calculated. Probes are loaded in the probe launcher, spares are in the cargo hold. Use Nova against Angel, Mjolnir against Blood Raiders, Sansha and Rogue Drones, and Scourge against Guristas and Serpentis. The other missiles are in the cargo hold. Run the shield booster only when your shield drops. If your ship gets too weak, warp out.",
+   "preis_isk": 888000,
+   "schiff_id": 602,
+   "teile": {
+    "Damage Control I": 2046,
+    "Ballistic Control System I": 12274,
+    "1MN Afterburner I": 439,
+    "Small Shield Booster I": 399,
+    "Small Shield Extender I": 377,
+    "Cap Recharger I": 1195,
+    "Core Probe Launcher I": 17938,
+    "Core Scanner Probe I": 30013,
+    "Light Missile Launcher I": 499,
+    "Scourge Light Missile": 210,
+    "Nova Light Missile": 213,
+    "Mjolnir Light Missile": 212
+   }
   }
  ],
  "kanaele": [
@@ -4490,5 +4984,1624 @@
     }
    ]
   }
- ]
+ ],
+ "scanner": {
+  "regionen": {
+   "Aridia": [
+    "Blood Raiders",
+    "Rogue Drones"
+   ],
+   "Black Rise": [
+    "Guristas",
+    "Rogue Drones"
+   ],
+   "Derelik": [
+    "Sansha",
+    "Rogue Drones"
+   ],
+   "Devoid": [
+    "Sansha",
+    "Rogue Drones"
+   ],
+   "Domain": [
+    "Sansha",
+    "Rogue Drones"
+   ],
+   "Essence": [
+    "Serpentis",
+    "Rogue Drones"
+   ],
+   "Everyshore": [
+    "Serpentis",
+    "Rogue Drones"
+   ],
+   "Genesis": [
+    "Blood Raiders",
+    "Rogue Drones"
+   ],
+   "Heimatar": [
+    "Angel Cartel",
+    "Rogue Drones"
+   ],
+   "Kador": [
+    "Blood Raiders",
+    "Rogue Drones"
+   ],
+   "Khanid": [
+    "Blood Raiders",
+    "Rogue Drones"
+   ],
+   "Kor-Azor": [
+    "Blood Raiders",
+    "Rogue Drones"
+   ],
+   "Lonetrek": [
+    "Guristas",
+    "Rogue Drones"
+   ],
+   "Metropolis": [
+    "Angel Cartel",
+    "Rogue Drones"
+   ],
+   "Molden Heath": [
+    "Angel Cartel",
+    "Rogue Drones"
+   ],
+   "Placid": [
+    "Serpentis",
+    "Rogue Drones"
+   ],
+   "Sinq Laison": [
+    "Serpentis",
+    "Rogue Drones"
+   ],
+   "Solitude": [
+    "Serpentis",
+    "Rogue Drones"
+   ],
+   "Tash-Murkon": [
+    "Sansha",
+    "Rogue Drones"
+   ],
+   "The Bleak Lands": [
+    "Blood Raiders",
+    "Rogue Drones"
+   ],
+   "The Citadel": [
+    "Guristas",
+    "Rogue Drones"
+   ],
+   "The Forge": [
+    "Guristas",
+    "Rogue Drones"
+   ],
+   "Verge Vendor": [
+    "Serpentis",
+    "Rogue Drones"
+   ]
+  },
+  "sites": [
+   {
+    "en": "Angel Hideaway",
+    "de": [
+     "Angel-Unterschlupf",
+     "Angel-Versteck"
+    ],
+    "urteil": "ja",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Angel Hidden Hideaway",
+    "de": [
+     "Geheimer Angel-Unterschlupf"
+    ],
+    "urteil": "ja",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Angel Forsaken Hideaway",
+    "de": [
+     "Einsamer Angel-Unterschlupf"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Angel Forlorn Hideaway",
+    "de": [
+     "Verlassener Angel-Unterschlupf"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Angel Burrow",
+    "de": [
+     "Angel-Bau"
+    ],
+    "urteil": "ja",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Angel Refuge",
+    "de": [
+     "Zuflucht der Angel"
+    ],
+    "urteil": "ja",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Angel Den",
+    "de": [
+     "Angel-Höhle"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Angel Hidden Den",
+    "de": [
+     "Geheimes Angel-Versteck"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Angel Forsaken Den",
+    "de": [
+     "Einsames Angel-Versteck"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Angel Forlorn Den",
+    "de": [
+     "Verlassenes Angel-Versteck"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Angel Yard",
+    "de": [
+     "Hinterhof der Angel"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Angel Rally Point",
+    "de": [
+     "Versammlungsort der Angel"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Angel Hidden Rally Point",
+    "de": [
+     "Geheimer Versammlungsort der Angel"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Angel Forsaken Rally Point",
+    "de": [
+     "Einsamer Angel-Versammlungsort"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Angel Forlorn Rally Point",
+    "de": [
+     "Verlassener Versammlungsort der Angel"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Angel Port",
+    "de": [
+     "Hafen der Angel"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Angel Hub",
+    "de": [
+     "Angel-Knotenpunkt"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Angel Hidden Hub",
+    "de": [
+     "Geheimer Angel-Knotenpunkt"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Angel Forsaken Hub",
+    "de": [
+     "Einsamer Angel-Knotenpunkt"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Angel Forlorn Hub",
+    "de": [
+     "Verlassener Angel-Knotenpunkt"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Angel Haven",
+    "de": [
+     "Zufluchtsstätte der Angel"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Angel Sanctum",
+    "de": [
+     "Heiligtum der Angel"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Angel Forsaken Sanctum",
+    "de": [
+     "Angel Verlassenes Heiligtum"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Blood Hideaway",
+    "de": [
+     "Blood Raider-Unterschlupf",
+     "Blut-Versteck"
+    ],
+    "urteil": "ja",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Blood Raider Hidden Hideaway",
+    "de": [
+     "Geheimer Blood-Raider-Unterschlupf"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Blood Raider Forsaken Hideaway",
+    "de": [
+     "Einsamer Blood-Raider-Unterschlupf"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Blood Raider Forlorn Hideaway",
+    "de": [
+     "Verlassener Blood-Raider-Unterschlupf"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Blood Burrow",
+    "de": [
+     "Blood Raider-Bau"
+    ],
+    "urteil": "ja",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Blood Refuge",
+    "de": [
+     "Zuflucht der Blood Raider"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Blood Den",
+    "de": [
+     "Blood Raider-Höhle"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Blood Raider Hidden Den",
+    "de": [
+     "Geheimes Versteck der Blood Raider"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Blood Raider Forsaken Den",
+    "de": [
+     "Einsames Blood-Raider-Versteck"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Blood Raider Forlorn Den",
+    "de": [
+     "Verlassenes Blood-Raider-Versteck"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Blood Yard",
+    "de": [
+     "Hinterhof der Blood Raider"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Blood Rally Point",
+    "de": [
+     "Versammlungsort der Blood Raider"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Blood Raider Hidden Rally Point",
+    "de": [
+     "Geheimer Versammlungsort der Blood Raider"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Blood Raider Forsaken Rally Point",
+    "de": [
+     "Einsamer Versammlungsort der Blood Raider"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Blood Raider Forlorn Rally Point",
+    "de": [
+     "Verlassener Versammlungsort der Blood Raider"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Blood Port",
+    "de": [
+     "Hafen der Blood Raider"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Blood Hub",
+    "de": [
+     "Blood Raider-Knotenpunkt"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Blood Raider Hidden Hub",
+    "de": [
+     "Geheimer Knotenpunkt der Blood Raiders"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Blood Raider Forsaken Hub",
+    "de": [
+     "Einsamer Knotenpunkt der Blood Raider"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Blood Raider Forlorn Hub",
+    "de": [
+     "Verlassener Knotenpunkt der Blood Raider"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Blood Haven",
+    "de": [
+     "Zufluchtsstätte der Blood Raider"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Blood Sanctum",
+    "de": [
+     "Heiligtum der Blood Raider"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Blood Raider Forsaken Sanctum",
+    "de": [],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Guristas Hideaway",
+    "de": [
+     "Guristas-Unterschlupf",
+     "Guristas-Versteck"
+    ],
+    "urteil": "ja",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Guristas Hidden Hideaway",
+    "de": [
+     "Geheimer Guristas-Unterschlupf"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Guristas Forsaken Hideaway",
+    "de": [
+     "Einsamer Guristas-Unterschlupf"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Guristas Forlorn Hideaway",
+    "de": [
+     "Verlassener Guristas-Unterschlupf"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Guristas Burrow",
+    "de": [
+     "Guristas-Bau"
+    ],
+    "urteil": "ja",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Guristas Refuge",
+    "de": [
+     "Zuflucht der Guristas"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Guristas Den",
+    "de": [
+     "Guristas-Höhle"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Guristas Hidden Den",
+    "de": [
+     "Geheimes Guristas-Versteck"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Guristas Forsaken Den",
+    "de": [
+     "Einsames Guristas-Versteck"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Guristas Forlorn Den",
+    "de": [
+     "Verlassenes Guristas-Versteck"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Guristas Yard",
+    "de": [
+     "Hinterhof der Guristas"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Guristas Rally Point",
+    "de": [
+     "Versammlungsort der Guristas"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Guristas Hidden Rally Point",
+    "de": [
+     "Geheimer Versammlungsort der Guristas"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Guristas Forsaken Rally Point",
+    "de": [
+     "Einsamer Guristas-Versammlungsort"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Guristas Forlorn Rally Point",
+    "de": [
+     "Verlassener Versammlungsort der Guristas"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Guristas Port",
+    "de": [
+     "Hafen der Guristas"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Guristas Hub",
+    "de": [
+     "Guristas-Knotenpunkt"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Guristas Hidden Hub",
+    "de": [
+     "Geheimer Guristas-Knotenpunkt"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Guristas Forsaken Hub",
+    "de": [
+     "Einsamer Guristas-Knotenpunkt"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Guristas Forlorn Hub",
+    "de": [
+     "Verlassener Guristas-Knotenpunkt"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Guristas Haven",
+    "de": [
+     "Zufluchtsstätte der Guristas"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Guristas Sanctum",
+    "de": [
+     "Heiligtum der Guristas"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Guristas Forsaken Sanctum",
+    "de": [
+     "Guristas Verlassenes Heiligtum"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Sansha Hideaway",
+    "de": [
+     "Sansha-Unterschlupf"
+    ],
+    "urteil": "ja",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Sansha Hidden Hideaway",
+    "de": [
+     "Geheimer Sansha-Unterschlupf"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Sansha Forsaken Hideaway",
+    "de": [
+     "Einsamer Sansha-Unterschlupf"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Sansha Forlorn Hideaway",
+    "de": [
+     "Verlassener Sansha-Unterschlupf"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Sansha Burrow",
+    "de": [
+     "Sansha-Bau"
+    ],
+    "urteil": "ja",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Sansha Refuge",
+    "de": [
+     "Zuflucht der Sansha"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Sansha Den",
+    "de": [
+     "Sansha-Höhle"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Sansha Hidden Den",
+    "de": [
+     "Geheimes Sansha-Versteck"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Sansha Forsaken Den",
+    "de": [
+     "Einsames Sansha-Versteck"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Sansha Forlorn Den",
+    "de": [
+     "Verlassenes Sansha-Versteck"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Sansha Yard",
+    "de": [
+     "Hinterhof der Sansha",
+     "Sansha-Werft"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Sansha Rally Point",
+    "de": [
+     "Versammlungsort der Sansha"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Sansha Hidden Rally Point",
+    "de": [
+     "Geheimer Versammlungsort der Sansha"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Sansha Forsaken Rally Point",
+    "de": [
+     "Einsamer Sansha-Versammlungsort"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Sansha Forlorn Rally Point",
+    "de": [
+     "Verlassener Versammlungsort der Sansha"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Sansha Port",
+    "de": [
+     "Hafen der Sansha"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Sansha Hub",
+    "de": [
+     "Sansha-Knotenpunkt"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Sansha Hidden Hub",
+    "de": [
+     "Geheimer Sansha-Knotenpunkt"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Sansha Forsaken Hub",
+    "de": [
+     "Einsamer Sansha-Knotenpunkt"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Sansha Forlorn Hub",
+    "de": [
+     "Verlassener Sansha-Knotenpunkt"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Sansha Haven",
+    "de": [
+     "Zufluchtsstätte der Sansha"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Sansha Sanctum",
+    "de": [
+     "Heiligtum der Sansha"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Sansha Forsaken Sanctum",
+    "de": [
+     "Sansha Verlassenes Heiligtum"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Serpentis Hideaway",
+    "de": [
+     "Serpentis-Unterschlupf",
+     "Serpentis-Versteck"
+    ],
+    "urteil": "ja",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Serpentis Hidden Hideaway",
+    "de": [
+     "Geheimer Serpentis-Unterschlupf"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Serpentis Forsaken Hideaway",
+    "de": [
+     "Einsamer Serpentis-Unterschlupf"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Serpentis Forlorn Hideaway",
+    "de": [
+     "Verlassener Serpentis-Unterschlupf"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Serpentis Burrow",
+    "de": [
+     "Serpentis-Bau"
+    ],
+    "urteil": "ja",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Serpentis Refuge",
+    "de": [
+     "Zuflucht der Serpentis"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Serpentis Den",
+    "de": [
+     "Serpentis-Höhle"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Serpentis Hidden Den",
+    "de": [
+     "Geheimes Serpentis-Versteck"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Serpentis Forsaken Den",
+    "de": [
+     "Einsames Serpentis-Versteck"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Serpentis Forlorn Den",
+    "de": [
+     "Verlassenes Serpentis-Versteck"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Serpentis Yard",
+    "de": [
+     "Hinterhof der Serpentis"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Serpentis Rally Point",
+    "de": [
+     "Versammlungsort der Serpentis"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Serpentis Hidden Rally Point",
+    "de": [
+     "Geheimer Versammlungsort der Serpentis"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Serpentis Forsaken Rally Point",
+    "de": [
+     "Einsamer Serpentis-Versammlungsort"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Serpentis Forlorn Rally Point",
+    "de": [
+     "Verlassener Versammlungsort der Serpentis"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Serpentis Port",
+    "de": [
+     "Hafen der Serpentis"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Serpentis Hub",
+    "de": [
+     "Serpentis-Knotenpunkt"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Serpentis Hidden Hub",
+    "de": [
+     "Geheimer Serpentis-Knotenpunkt"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Serpentis Forsaken Hub",
+    "de": [
+     "Einsamer Serpentis-Knotenpunkt"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Serpentis Forlorn Hub",
+    "de": [
+     "Verlassener Serpentis-Knotenpunkt"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Serpentis Haven",
+    "de": [
+     "Zufluchtsstätte der Serpentis"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Serpentis Sanctum",
+    "de": [
+     "Heiligtum der Serpentis"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Serpentis Forsaken Sanctum",
+    "de": [
+     "Serpentis Verlassenes Heiligtum"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Blood Raider Rally Point",
+    "de": [
+     "Versammlungsort der Blood Raider"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Drone Cluster",
+    "de": [
+     "Drohnen-Ansammlung",
+     "Drohnen-Cluster"
+    ],
+    "urteil": "ja",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Drone Collection",
+    "de": [
+     "Drohnenansammlung"
+    ],
+    "urteil": "ja",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Drone Assembly",
+    "de": [
+     "Drohnenmontage"
+    ],
+    "urteil": "ja",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Drone Gathering",
+    "de": [
+     "Drohnen-Versammlung"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Drone Surveillance",
+    "de": [
+     "Drohnen-Überwachung"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Drone Menagerie",
+    "de": [
+     "Drohnenschau"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Drone Herd",
+    "de": [
+     "Drohnen-Herde"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Drone Squad",
+    "de": [
+     "Drohnenstaffel"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Drone Patrol",
+    "de": [
+     "Drohnen-Patrouille",
+     "Drone Patrol"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Drone Horde",
+    "de": [
+     "Drohnen-Horde"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Teeming Drone Horde",
+    "de": [
+     "Wimmelnde Drohnen-Horde"
+    ],
+    "urteil": "nein",
+    "stufe": "Anomalie"
+   },
+   {
+    "en": "Angel Hideout",
+    "de": [
+     "Angel-Versteck",
+     "Angel Hideout"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "Unrated"
+   },
+   {
+    "en": "Angel Lookout",
+    "de": [
+     "Angel Lookout",
+     "Angel Beobachtungsstation (Angel Lookout)",
+     "Angel-Beobachtungsposten",
+     "Angel-Beobachtungspsoten"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "Unrated"
+   },
+   {
+    "en": "Angel Watch",
+    "de": [
+     "Angel-Wachposten"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "Unrated"
+   },
+   {
+    "en": "Angel Vigil",
+    "de": [
+     "Angel-Nachtwache",
+     "Angel Vigil"
+    ],
+    "urteil": "nein",
+    "stufe": "Unrated"
+   },
+   {
+    "en": "Blood Hideout",
+    "de": [
+     "Blood Raider-Versteck"
+    ],
+    "urteil": "ja",
+    "stufe": "Unrated"
+   },
+   {
+    "en": "Blood Lookout",
+    "de": [
+     "Blood Lookout"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "Unrated"
+   },
+   {
+    "en": "Blood Watch",
+    "de": [
+     "Blood Raider-Wachposten"
+    ],
+    "urteil": "nein",
+    "stufe": "Unrated"
+   },
+   {
+    "en": "Blood Vigil",
+    "de": [
+     "Blood Raider-Nachtwache"
+    ],
+    "urteil": "nein",
+    "stufe": "Unrated"
+   },
+   {
+    "en": "Gurista Hideout",
+    "de": [
+     "Guristas-Versteck"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "Unrated"
+   },
+   {
+    "en": "Gurista Lookout",
+    "de": [
+     "Guristas-Beobachtungsstation"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "Unrated"
+   },
+   {
+    "en": "Guristas Watch",
+    "de": [
+     "Guristas-Wachposten"
+    ],
+    "urteil": "nein",
+    "stufe": "Unrated"
+   },
+   {
+    "en": "Guristas Vigil",
+    "de": [
+     "Guristas-Nachtwache"
+    ],
+    "urteil": "nein",
+    "stufe": "Unrated"
+   },
+   {
+    "en": "Sansha Hideout",
+    "de": [
+     "Sansha-Versteck"
+    ],
+    "urteil": "ja",
+    "stufe": "Unrated"
+   },
+   {
+    "en": "Sansha Lookout",
+    "de": [
+     "Sansha Lookout",
+     "Sansha-Beobachtungsstation",
+     "Sansha-Beobachtungsposten",
+     "Sansha-Beobachtungskosten"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "Unrated"
+   },
+   {
+    "en": "Sansha Watch",
+    "de": [
+     "Sansha-Wachposten"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "Unrated"
+   },
+   {
+    "en": "Sansha Vigil",
+    "de": [
+     "Sansha-Nachtwache"
+    ],
+    "urteil": "nein",
+    "stufe": "Unrated"
+   },
+   {
+    "en": "Serpentis Hideout",
+    "de": [
+     "Serpentis-Versteck",
+     "Serpentis Hideout"
+    ],
+    "urteil": "ja",
+    "stufe": "Unrated"
+   },
+   {
+    "en": "Serpentis Lookout",
+    "de": [
+     "Serpentis Lookout",
+     "Serpentis-Beobachtungsstation",
+     "Serpentis-Beobachtungsposten"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "Unrated"
+   },
+   {
+    "en": "Serpentis Watch",
+    "de": [
+     "Serpentis-Wachtposten"
+    ],
+    "urteil": "nein",
+    "stufe": "Unrated"
+   },
+   {
+    "en": "Serpentis Vigil",
+    "de": [
+     "Serpentis-Nachtwache"
+    ],
+    "urteil": "nein",
+    "stufe": "Unrated"
+   },
+   {
+    "en": "Haunted Yard",
+    "de": [
+     "Heimgesuchter Hinterhof"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "Unrated"
+   },
+   {
+    "en": "Desolate Site",
+    "de": [
+     "Trostloser Ort"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "Unrated"
+   },
+   {
+    "en": "Chemical Yard",
+    "de": [
+     "Chemie-Halde"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "Unrated"
+   },
+   {
+    "en": "Minmatar Contracted Bio-Farm",
+    "de": [
+     "Bio-Farm unter Minmatar-Vertrag",
+     "Biofarm unter Minmatar-Vetrag"
+    ],
+    "urteil": "ja",
+    "stufe": "DED 1/10"
+   },
+   {
+    "en": "Old Meanie - Cultivation Center",
+    "de": [
+     "Old Meanie - Kultivierungszentrum"
+    ],
+    "urteil": "ja",
+    "stufe": "DED 1/10"
+   },
+   {
+    "en": "Pith-Robux Asteroid Mining Co.",
+    "de": [
+     "Robux Asteroiden-Bergbau Co.",
+     "Pith-Robux Asteroidenbergbaufirma"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "DED 1/10"
+   },
+   {
+    "en": "Sansha Military Outpost",
+    "de": [
+     "Sansha-Militäraußenposten"
+    ],
+    "urteil": "ja",
+    "stufe": "DED 1/10"
+   },
+   {
+    "en": "Serpentis Drug Outlet",
+    "de": [
+     "Serpentis-Drogenvertriebsstelle",
+     "Serpentis-Drogenmarkt"
+    ],
+    "urteil": "ja",
+    "stufe": "DED 1/10"
+   },
+   {
+    "en": "Angel Creo-Corp Mining",
+    "de": [
+     "Bergbau der Angel Creo-Corporation",
+     "Angel Creo-Corp Bergbau"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "DED 2/10"
+   },
+   {
+    "en": "Blood Raider Human Farm",
+    "de": [
+     "Blood Raider Human Farm"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "DED 2/10"
+   },
+   {
+    "en": "Pith Merchant Depot",
+    "de": [
+     "Kernhändler-Depot"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "DED 2/10"
+   },
+   {
+    "en": "Sansha Acclimatization Facility",
+    "de": [
+     "Sansha Acclimatization Facility"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "DED 2/10"
+   },
+   {
+    "en": "Serpentis Live Cargo Distribution Facilities",
+    "de": [
+     "Serpentis Live Cargo Distribution Facilities"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "DED 2/10"
+   },
+   {
+    "en": "Rogue Drone Infestation Sprout",
+    "de": [
+     "Ableger der Raubdrohnen-Verseuchung",
+     "Keim der Raubdrohnenverseuchung"
+    ],
+    "urteil": "ja",
+    "stufe": "DED 2/10"
+   },
+   {
+    "en": "Angel Repurposed Outpost",
+    "de": [
+     "Angepasster Außenposten der Angel"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "DED 3/10"
+   },
+   {
+    "en": "Blood Raider Intelligence Collection Point",
+    "de": [
+     "Blood Raider Intelligence Collection Point"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "DED 3/10"
+   },
+   {
+    "en": "Guristas Guerilla Grounds",
+    "de": [
+     "Guristas Guerilla Grounds"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "DED 3/10"
+   },
+   {
+    "en": "Sansha's Command Relay Outpost",
+    "de": [
+     "Sansha-Kommandorelais-Außenposten"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "DED 3/10"
+   },
+   {
+    "en": "Serpentis Narcotic Warehouses",
+    "de": [
+     "Betäubungsmittel-Lager der Serpentis",
+     "Serpentis-Drogenlager"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "DED 3/10"
+   },
+   {
+    "en": "Rogue Drone Asteroid Infestation",
+    "de": [
+     "Asteroiden-Verseuchung durch Raubdrohnen",
+     "Von Raubdrohnen befallener Asteroid"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "DED 3/10"
+   },
+   {
+    "en": "Angel Cartel Occupied Mining Colony",
+    "de": [
+     "Vom Angel Cartel besetzte Bergbaukolonie"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "DED 4/10"
+   },
+   {
+    "en": "Mul-Zatah Monastery",
+    "de": [
+     "Mul-Zatah Monastery",
+     "Mul-Zatah-Kloster"
+    ],
+    "urteil": "nein",
+    "stufe": "DED 4/10"
+   },
+   {
+    "en": "Guristas Scout Outpost",
+    "de": [
+     "Guristas-Erkundungsaußenposten",
+     "Guristas-Spähaußenposten",
+     "Guristas-Horchposten"
+    ],
+    "urteil": "nein",
+    "stufe": "DED 4/10"
+   },
+   {
+    "en": "Sansha's Nation Occupied Mining Colony",
+    "de": [
+     "Von Sansha's Nation besetzte Bergbaukolonie"
+    ],
+    "urteil": "vorsicht",
+    "stufe": "DED 4/10"
+   },
+   {
+    "en": "Serpentis Phi-Outpost",
+    "de": [
+     "Serpentis Phi-Außenposten",
+     "Serpentis-Phi-Außenposten"
+    ],
+    "urteil": "nein",
+    "stufe": "DED 4/10"
+   },
+   {
+    "en": "Drone Infested Mine",
+    "de": [
+     "Von Drohnen befallene Mine"
+    ],
+    "urteil": "nein",
+    "stufe": "DED 4/10"
+   }
+  ],
+  "meiden": [
+   {
+    "name_en": "Lesser Angel Covert Research Facility",
+    "name_de": "Geringere geheime Angel-Forschungsanlage",
+    "grund_de": "Ghost Site: Zeitdruck, starke Gegner, explodierende Container (6000 Schaden roh im Highsec).",
+    "grund_en": "Ghost site: hidden timer, strong rats, exploding containers (6000 raw damage in high-sec)."
+   },
+   {
+    "name_en": "Lesser Blood Raider Covert Research Facility",
+    "name_de": "Geringere geheime Blood Raider-Forschungsanlage",
+    "grund_de": "Ghost Site: Zeitdruck, starke Gegner, explodierende Container (6000 Schaden roh im Highsec).",
+    "grund_en": "Ghost site: hidden timer, strong rats, exploding containers (6000 raw damage in high-sec)."
+   },
+   {
+    "name_en": "Lesser Guristas Covert Research Facility",
+    "name_de": "Geringere geheime Guristas-Forschungsanlage",
+    "grund_de": "Ghost Site: Zeitdruck, starke Gegner, explodierende Container (6000 Schaden roh im Highsec).",
+    "grund_en": "Ghost site: hidden timer, strong rats, exploding containers (6000 raw damage in high-sec)."
+   },
+   {
+    "name_en": "Lesser Sansha Covert Research Facility",
+    "name_de": "Geringere geheime Sansha-Forschungsanlage",
+    "grund_de": "Ghost Site: Zeitdruck, starke Gegner, explodierende Container (6000 Schaden roh im Highsec).",
+    "grund_en": "Ghost site: hidden timer, strong rats, exploding containers (6000 raw damage in high-sec)."
+   },
+   {
+    "name_en": "Lesser Serpentis Covert Research Facility",
+    "name_de": "Geringere geheime Serpentis-Forschungsanlage",
+    "grund_de": "Ghost Site: Zeitdruck, starke Gegner, explodierende Container (6000 Schaden roh im Highsec).",
+    "grund_en": "Ghost site: hidden timer, strong rats, exploding containers (6000 raw damage in high-sec)."
+   },
+   {
+    "name_en": "Limited Sleeper Cache",
+    "name_de": "Limitierter Sleeper-Cache",
+    "grund_de": "Gaswolken, Minen und explodierende Behälter können ein Schiff ohne Tank sofort zerstören. Erst mit Vorbereitung.",
+    "grund_en": "Gas clouds, proximity mines and exploding cans can instantly kill an untanked ship. Only with preparation."
+   },
+   {
+    "name_en": "Standard Sleeper Cache",
+    "name_de": "Standard Sleeper-Cache",
+    "grund_de": "Schwerer als der Limited Cache, mit gefährlichen Fallen.",
+    "grund_en": "Harder than the Limited Cache, with dangerous hazards."
+   },
+   {
+    "name_en": "Superior Sleeper Cache",
+    "name_de": "Außergewöhnlicher Sleeper-Cache",
+    "grund_de": "Schwerste Sleeper Cache Stufe, mit gefährlichen Fallen.",
+    "grund_en": "Hardest Sleeper Cache tier, with dangerous hazards."
+   },
+   {
+    "name_en": "Abyssal Artifact Recovery",
+    "name_de": "Wiederbeschaffung der Artefakte des Abgrunds",
+    "grund_de": "Homefront für 5 Piloten: wer zu spät flieht, trifft auf eine übermächtige Drifter Flotte.",
+    "grund_en": "5-pilot Homefront: leaving too late means facing an overwhelming Drifter fleet."
+   },
+   {
+    "name_en": "Angel Vigil",
+    "name_de": "Angel-Nachtwache",
+    "grund_de": "Unrated, laut Wiki sehr hoher Schaden und starke Webs.",
+    "grund_en": "Unrated, very high damage and heavy webs."
+   },
+   {
+    "name_en": "Blood Watch",
+    "name_de": "Blood Raider-Wachposten",
+    "grund_de": "Unrated für Battlecruiser: Web, Point, Neut.",
+    "grund_en": "Unrated, battlecruiser level: web, point, neut."
+   },
+   {
+    "name_en": "Blood Vigil",
+    "name_de": "Blood Raider-Nachtwache",
+    "grund_de": "Unrated für Battlecruiser, zu stark für Anfänger.",
+    "grund_en": "Unrated, battlecruiser level, too strong for new players."
+   },
+   {
+    "name_en": "Guristas Watch",
+    "name_de": "Guristas-Wachposten",
+    "grund_de": "Unrated für Battlecruiser, zu stark für Anfänger.",
+    "grund_en": "Unrated, battlecruiser level, too strong for new players."
+   },
+   {
+    "name_en": "Guristas Vigil",
+    "name_de": "Guristas-Nachtwache",
+    "grund_de": "Unrated für Battlecruiser, zu stark für Anfänger.",
+    "grund_en": "Unrated, battlecruiser level, too strong for new players."
+   },
+   {
+    "name_en": "Sansha Vigil",
+    "name_de": "Sansha-Nachtwache",
+    "grund_de": "Viele Verstärkungen, Web und Tracking Disruptor.",
+    "grund_en": "Many reinforcements, webs and tracking disruptors."
+   },
+   {
+    "name_en": "Serpentis Vigil",
+    "name_de": "Serpentis-Nachtwache",
+    "grund_de": "Unrated für Battlecruiser, zu stark für Anfänger.",
+    "grund_en": "Unrated, battlecruiser level, too strong for new players."
+   },
+   {
+    "name_en": "Mul-Zatah Monastery",
+    "name_de": "Mul-Zatah Monastery",
+    "grund_de": "DED 4/10, erst ab Battlecruiser, nicht für Anfänger.",
+    "grund_en": "DED 4/10, battlecruiser level, not for new players."
+   },
+   {
+    "name_en": "Guristas Scout Outpost",
+    "name_de": "Guristas-Erkundungsaußenposten",
+    "grund_de": "DED 4/10, erst ab Battlecruiser, erst später.",
+    "grund_en": "DED 4/10, battlecruiser level, for later."
+   }
+  ]
+ }
 }

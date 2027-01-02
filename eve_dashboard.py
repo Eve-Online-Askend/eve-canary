@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "3.7.1"
+VERSION = "3.8.0"
 
 # Das Canary-Logo als eingebettetes Bild. Bewusst in der Datei und nicht
 # als Extra-Datei: Canary ist EIN Python-Skript, und der Ladebildschirm
@@ -9548,6 +9548,9 @@ class ClipWatch(threading.Thread):
             self.dscan = text
             self.dscan_ts = time.time()
             return
+        if scan_merken(text):
+            self.last = text
+            return
         if len(text) > 20000:
             return
         self.last = text
@@ -16505,7 +16508,18 @@ def guide_pruefen(roh):
                 "info": paar({"de": e.get("info_de"), "en": e.get("info_en")}),
                 "stand": str(e.get("stand") or "")[:20]})
         kanaele.append({"id": g["id"][:20], "eintraege": eintraege})
+    roh_scan = roh.get("scanner") if isinstance(roh.get("scanner"), dict) else {}
+    worte = lambda v: [str(x)[:90] for x in liste(v) if isinstance(x, str)][:20]
+    scanner = {
+        "regionen": {str(k)[:40]: worte(v) for k, v in (roh_scan.get("regionen") or {}).items()},
+        "sites": [{"en": str(x["en"])[:90], "de": worte(x.get("de")),
+                   "urteil": x["urteil"], "stufe": str(x.get("stufe") or "")[:20]}
+                  for x in liste(roh_scan.get("sites")) if isinstance(x, dict) and x.get("en")
+                  and x.get("urteil") in ("ja", "vorsicht", "nein")],
+        "meiden": [{k: str(x.get(k) or "")[:200] for k in ("name_en", "name_de", "grund_de", "grund_en")}
+                   for x in liste(roh_scan.get("meiden")) if isinstance(x, dict) and x.get("name_en")]}
     return {
+        "scanner": scanner,
         "karten": karten, "fittings": fittings, "kanaele": kanaele,
         "stand": str(roh.get("stand") or "")[:20],
         "phasen": phasen,
@@ -16628,6 +16642,82 @@ def guide_erkannt(pr, sig, wahl):
     return False
 
 
+# ---- Sondenscanner: die kopierte Liste (Strg A, Strg C) lesen. Welche Sites in
+# einem System liegen, steht weder in den Logs noch in einer Schnittstelle.
+SCAN_ART = {"cosmic signature": "sig", "kosmische signatur": "sig",
+            "cosmic anomaly": "anom", "kosmische anomalie": "anom"}
+SCAN_GRUPPE = {"combat site": "kampf", "kampfgebiet": "kampf", "data site": "daten",
+               "datengebiet": "daten", "relic site": "relikt", "reliktgebiet": "relikt",
+               "gas site": "gas", "gasgebiet": "gas", "ore site": "erz",
+               "mineraliengebiet": "erz", "ice site": "eis", "eisgebiet": "eis",
+               "wormhole": "wurmloch", "wurmloch": "wurmloch"}
+SCAN_ID = re.compile(r"^[A-Z]{3}-[0-9]{3}$")
+_SCAN = {"ts": 0, "liste": []}
+
+
+def scan_lesen(text):
+    liste = []
+    for zeile in str(text or "")[:40000].splitlines():
+        sp = [x.strip() for x in zeile.split("\t")]
+        if len(sp) < 4 or not SCAN_ID.match(sp[0]) or sp[1].lower() not in SCAN_ART:
+            continue
+        liste.append({"id": sp[0], "art": SCAN_ART[sp[1].lower()],
+                      "gruppe": SCAN_GRUPPE.get(sp[2].lower(), ""), "name": sp[3][:90],
+                      "signal": next((x[:10] for x in sp[4:] if "%" in x), "")})
+        if len(liste) >= 200:
+            break
+    return liste
+
+
+def scan_merken(text):
+    liste = scan_lesen(text)
+    if liste:
+        _SCAN.update(ts=time.time(), liste=liste)
+    return bool(liste)
+
+
+def guide_scan(inhalt):
+    """Die letzte Liste, je Zeile mit Urteil fuer Anfaenger."""
+    daten = inhalt.get("scanner") or {}
+    sites, meiden = {}, {}
+    for x in daten.get("sites") or []:
+        for n in [x["en"]] + x["de"]:
+            sites[n.lower()] = x
+    for x in daten.get("meiden") or []:
+        for n in (x["name_en"], x["name_de"]):
+            if n:
+                meiden[n.lower()] = x
+    zeilen = []
+    for z in _SCAN["liste"]:
+        n = z["name"].lower()
+        s, m = sites.get(n), meiden.get(n)
+        z = dict(z, urteil="", stufe="", grund=None)
+        if m:
+            z.update(urteil="nein", grund={"de": m["grund_de"], "en": m["grund_en"]})
+        elif s:
+            z.update(urteil=s["urteil"], stufe=s["stufe"])
+        zeilen.append(z)
+    return {"ts": _SCAN["ts"], "liste": zeilen}
+
+
+def guide_ort(name):
+    """Aktuelles System aus den Logs, dazu Sicherheit und die Piraten der Region."""
+    system = None
+    for s in list(ingest.sessions.values()):
+        if s.name == name or not name:
+            system = s.system or chatwatch.systems.get(s.char_id) or system
+    if not system:
+        return None
+    karte = (load_json("eve_map.json", None) or {}).get("systems") or {}
+    v = next((v for v in karte.values() if v[0] == system), None)
+    if not v:
+        return {"system": system, "sec": None, "region": "", "piraten": []}
+    region = v[4]
+    piraten = ((guide_inhalt().get("scanner") or {}).get("regionen") or {}).get(region) or []
+    return {"system": system, "sec": round(float(v[1] or 0), 1), "region": region,
+            "piraten": piraten}
+
+
 def query_guide(jetzt=None):
     with GUIDE_LOCK:
         return _query_guide(jetzt)
@@ -16640,7 +16730,9 @@ def _query_guide(jetzt=None):
     aus = {"da": bool(inhalt.get("phasen")), "char": name, "wahl": e["wahl"],
            "chars": sorted(guide_chars(), key=str.lower), "inhalt": inhalt,
            "verbunden": name in guide_chars(), "stand": {}, "uebersprungen": e["weiter"],
-           "naechster": None, "fertig": 0, "gesamt": 0, "skills": None, "karte": guide_handelskarte()}
+           "naechster": None, "fertig": 0, "gesamt": 0, "skills": None, "karte": guide_handelskarte(),
+           "scan": guide_scan(inhalt), "ort": guide_ort(name),
+           "mitlesen": bool(CONFIG.get("clip_watch")) and CLIPBOARD_OK}
     if not name or not aus["da"]:
         return aus
     sig = guide_signale(name)
@@ -16700,6 +16792,11 @@ def _guide_aktion(body):
     geht nur ueber "neu starten", dabei fallen alle Haken weg."""
     e = guide_einstellungen(CONFIG.get("guide"))
     was = body.get("was")
+    if was == "scan":
+        return scan_merken(body.get("text"))
+    if was == "scan_weg":
+        _SCAN.update(ts=0, liste=[])
+        return True
     if was == "char":
         if e["char"] or body.get("char") not in guide_chars():
             return False
@@ -29567,7 +29664,7 @@ function gdFitHtml(g,f){
  const fehlt=g.skills?f.skills.filter(s=>(g.skills[String(s.typeID)]||0)<s.stufe).length:null;
  const bild=(groesse,breit,hoch,alt)=>f.schiff_id?`<img class="g-render" src="${GD_BILD}${encodeURIComponent(f.schiff_id)}/render?size=${groesse}" alt="${esc(alt)}" width="${breit}" height="${hoch}" loading="lazy">`:'';
  const kopiert=gdKopiert===f.id;
- return `<details class="g-fit" data-gd="f:${esc(f.id)}"><summary>${bild(256,256,176,'')}<span><span class="g-fit-name">${esc(f.schiff)}</span><span class="g-muted">${esc(gdTaetigkeit(f.aktivitaet))} · ${esc(gdVolk(f.volk))}</span></span>
+ return `<details class="g-fit" data-gd="f:${esc(f.id)}"><summary>${bild(256,256,176,'')}<span><span class="g-fit-name">${esc(f.schiff)}</span><span class="g-muted">${esc(f.id.indexOf('kampfsite-')===0?gdT('Kampfsites mit Sonden','Combat sites with probes'):gdTaetigkeit(f.aktivitaet))} · ${esc(gdVolk(f.volk))}</span></span>
   ${fehlt===null?'':fehlt?`<span class="g-badge is-warn">${fehlt} ${fehlt===1?gdT('Skill fehlt noch','skill still missing'):gdT('Skills fehlen noch','skills still missing')}</span>`:`<span class="g-badge is-ok">${gdT('du kannst es fliegen','you can fly it')}</span>`}</summary>
   <div class="g-fit-body"><div class="g-fit-top">${bild(512,512,512,f.schiff)}<div>${f.preis?`<p><span class="g-badge is-primary">${gdT('Etwa','About')} ${gdPreis(f.preis)} ISK ${gdT('in Jita, Stand','in Jita, as of')} ${esc(tagText(g.inhalt.stand))}</span></p>`:''}<p>${gdText(info[0],gesehen)}</p>${info[1]?`<details class="g-more" data-gd="i:${esc(f.id)}"><summary>${gdT('Mehr dazu','More about it')}</summary><p>${gdText(info[1],gesehen)}</p></details>`:''}</div></div>
   <div><h3 class="g-h3">${gdT('So kommt das Fitting ins Spiel','How to get the fit into the game')}</h3><ol class="g-flow" style="margin-top:12px">${gdFitSchritte(f)}</ol>
@@ -29589,6 +29686,42 @@ function gdSchiffeHtml(g){
 }
 
 // ----- Nachschlagen
+// ----- Was ist hier: Standort, Piraten und die kopierte Scannerliste
+const GD_SCHADEN={'Angel Cartel':['Explosiv und Kinetisch','Explosive and Kinetic','Explosiv','Explosive'],'Blood Raiders':['EM und Thermisch','EM and Thermal','EM','EM'],'Guristas':['Kinetisch und Thermisch','Kinetic and Thermal','Kinetisch','Kinetic'],'Sansha':['EM und Thermisch','EM and Thermal','EM','EM'],'Serpentis':['Thermisch und Kinetisch','Thermal and Kinetic','Kinetisch','Kinetic'],'Rogue Drones':['Kinetisch und Thermisch','Kinetic and Thermal','EM','EM']};
+const GD_GRUPPEN={kampf:['Kampfgebiet','Combat Site'],daten:['Datengebiet','Data Site'],relikt:['Reliktgebiet','Relic Site'],gas:['Gasgebiet','Gas Site'],erz:['Mineraliengebiet','Ore Site'],eis:['Eisgebiet','Ice Site'],wurmloch:['Wurmloch','Wormhole']};
+function gdOrtHtml(g){
+ const o=g.ort;
+ if(!o)return gdNotiz(gdT('Dein System kenne ich noch nicht. Melde dich im Spiel an, dann steht es hier.','I do not know your system yet. Log in to the game and it shows here.'));
+ const zone=o.sec==null?'':o.sec>=0.5?'Highsec':o.sec>0?'Lowsec':'Nullsec';
+ const piraten=o.piraten.map(p=>{const d=GD_SCHADEN[p];return `<li><b>${esc(p)}</b>${d?' · '+gdT('schütze dich gegen '+d[0]+', schieße '+d[2],'tank '+d[1]+', shoot '+d[3]):''}</li>`;}).join('');
+ return `<div class="g-box"><h2 class="g-h2">${gdT('Du bist in','You are in')} ${esc(o.system)}</h2><p class="g-muted">${o.sec==null?'':esc(zone+' '+o.sec.toFixed(1))+' · '}${esc(o.region)}</p>${piraten?`<p>${gdT('Diese Gegner sind hier laut Spielerkarten zu erwarten:','According to player maps, expect these enemies here:')}</p><ul>${piraten}</ul>`:''}</div>`
+  +(zone&&zone!=='Highsec'?gdNotiz(gdT('Hier dürfen andere Spieler dich angreifen. Als Anfänger bleib im Highsec.','Other players may attack you here. As a beginner, stay in highsec.'),true):'');
+}
+function gdScanZeile(z){
+ const gruppe=GD_GRUPPEN[z.gruppe], name=z.name||gdT('noch nicht erkannt','not identified yet');
+ let klasse='', text='';
+ if(z.urteil==='ja'){klasse='is-ok';text=gdT('Für Anfänger','For beginners');}
+ else if(z.urteil==='vorsicht'){klasse='is-warn';text=gdT('Mit Vorsicht','With care');}
+ else if(z.urteil==='nein'){klasse='is-warn';text=gdT('Nicht für Anfänger','Not for beginners');}
+ else if(!z.name)text=gdT('Weiter scannen','Keep scanning');
+ else if(z.gruppe==='daten'||z.gruppe==='relikt')text=gdT('Erkundung: hacken','Exploration: hack');
+ else if(z.gruppe==='kampf'){klasse='is-warn';text=gdT('Unbekannt: erst nachlesen','Unknown: read up first');}
+ else if(z.gruppe==='gas'){klasse='is-warn';text=gdT('Kann bewacht sein','May be guarded');}
+ return `<div class="g-word"><b>${esc(z.id)} · ${esc(name)}</b><span class="g-muted">${esc(gruppe?gdT(gruppe[0],gruppe[1]):gdT('Art noch unbekannt','type unknown'))} · ${z.art==='sig'?gdT('mit Sonden','needs probes'):gdT('ohne Sonden','no probes')}${z.stufe?' · '+esc(z.stufe):''}${z.signal?' · '+esc(z.signal):''}</span> ${text?`<span class="g-badge ${klasse}">${text}</span>`:''}${z.grund?`<p>${esc(gdX(z.grund))}</p>`:''}</div>`;
+}
+function gdScannerHtml(g){
+ const l=(g.scan&&g.scan.liste)||[];
+ return gdOrtHtml(g)
+  +`<div class="g-box"><h2 class="g-h2">${gdT('Was hast du gescannt?','What did you scan?')}</h2><ol class="g-how"><li><span>${gdT('Im Spiel den Scanner öffnen (Alt und P).','Open the scanner in game (Alt and P).')}</span></li><li><span>${gdT('In die Liste klicken, Strg und A, dann Strg und C.','Click into the list, Ctrl and A, then Ctrl and C.')}</span></li><li><span>${g.mitlesen?gdT('Fertig. Canary liest die Liste selbst.','Done. Canary reads the list by itself.'):gdT('Hier auf der Seite Strg und V drücken.','Press Ctrl and V here on this page.')}</span></li></ol>
+   <p class="g-muted">${gdT('Welche Sites in einem System liegen, verrät das Spiel keinem Programm. Darum geht es nur über diese Kopie.','The game tells no program which sites are in a system. That is why it only works with this copy.')}</p>
+   <div class="g-actions">${gdKnopf('mitlesen',g.mitlesen?gdT('Mitlesen ausschalten','Stop reading the clipboard'):gdT('Canary soll selbst mitlesen','Let Canary read by itself'),g.mitlesen?'':'1','is-quiet')}${l.length?gdKnopf('scanweg',gdT('Liste leeren','Clear list'),'','is-quiet'):''}</div></div>`
+  +(l.length?`<div class="g-words">${l.map(gdScanZeile).join('')}</div>`:'');
+}
+document.addEventListener('paste',e=>{
+ if(view!=='guide'||location.hash!=='#wissen/scanner')return;
+ const t=e.clipboardData&&e.clipboardData.getData('text'); if(!t)return;
+ e.preventDefault(); gdSenden({was:'scan',text:t.slice(0,40000)});
+});
 const GD_THEMEN=[['steuerung','Steuerung','Controls'],['bergbau','Bergbau','Mining'],['erkundung','Erkundung','Exploration'],['kampf','Kampf','Combat'],['geld','Geld und Handel','Money and trade']];
 const GD_HILFE_BEREICHE=['verlust','hilfe','links'];
 const GD_GUT=['alpha-grenzen','werkzeuge','deutsch','hilfe','gefahren','ausloggen'];
@@ -29643,6 +29776,7 @@ function gdWissenHtml(g,sub){
  if(sub==='woerter')return zurueck+gdKopf(gdT('Nachschlagen','Look up'),gdT('Was heißt das?','What does it mean?'),'')
   +`<div class="g-words">${gdWoerter(g).map(w=>`<div class="g-word" data-wort="${esc(w.wort)}"><b>${esc(gdWort(w))}</b>${esc(gdX(w))}</div>`).join('')}</div>`;
  if(sub==='gut')return zurueck+gdKopf(gdT('Nachschlagen','Look up'),gdT('Gut zu wissen','Good to know'),'')+gdKartenListe(g,gdHilfeKarten(g,true));
+ if(sub==='scanner')return zurueck+gdKopf(gdT('Nachschlagen','Look up'),gdT('Was ist hier?','What is here?'),'')+gdScannerHtml(g);
  if(sub==='sicher')return zurueck+gdKopf(gdT('Nachschlagen','Look up'),gdT('So bleibst du sicher','Stay safe'),'')
   +gdZonen()+`<div class="g-section">${gdRegelnHtml(g)}</div>`;
  if(sub==='bilder')return zurueck+gdKopf(gdT('Nachschlagen','Look up'),gdT('Die wichtigsten Abläufe als Bild','The main steps as pictures'),'')
@@ -29651,7 +29785,7 @@ function gdWissenHtml(g,sub){
  if(g.wahl)themen.sort((a,b)=>(b[0]===g.wahl)-(a[0]===g.wahl));
  const kachel=(v,icon,text)=>`<button type="button" class="g-topic" data-g="gehe" data-v="wissen/${v}">${gdIcon(icon)}<span>${text}</span></button>`;
  return gdKopf('',gdT('Was willst du wissen?','What do you want to know?'),'')
-  +`<div class="g-topics">${themen.map(x=>kachel(x[0],x[0],gdT(x[1],x[2]))).join('')}${kachel('woerter','woerter',gdT('Wörter','Words'))}${kachel('sicher','sicher',gdT('Sicher bleiben','Stay safe'))}${kachel('bilder','bilder',gdT('Bilder','Pictures'))}${kachel('gut','hilfe',gdT('Gut zu wissen','Good to know'))}</div>`;
+  +`<div class="g-topics">${kachel('scanner','erkundung',gdT('Was ist hier?','What is here?'))}${themen.map(x=>kachel(x[0],x[0],gdT(x[1],x[2]))).join('')}${kachel('woerter','woerter',gdT('Wörter','Words'))}${kachel('sicher','sicher',gdT('Sicher bleiben','Stay safe'))}${kachel('bilder','bilder',gdT('Bilder','Pictures'))}${kachel('gut','hilfe',gdT('Gut zu wissen','Good to know'))}</div>`;
 }
 
 // ----- Hilfe
@@ -29949,6 +30083,8 @@ function gdKlick(ev){
  // Der Menüeintrag verschwindet, der Fokus geht zurueck zum Menüknopf.
  if(imMenue&&menueKnopf)menueKnopf.focus({preventScroll:true});
  const navFokus=()=>{const t=document.querySelector('nav span[data-v="live"]');if(t)t.focus({preventScroll:true});};
+ if(a==='scanweg'){gdSenden({was:'scan_weg'});return;}
+ if(a==='mitlesen'){omSenden({action:'clip_watch',on:v==='1'}).then(()=>tick());return;}
  if(a==='gehe'||a==='etappe'){gdGehe(a==='etappe'?'weg/'+v:v);return;}
  if(a==='zeig'){gdOeffne('s:'+v);return;}
  if(a==='treffer'){gdOeffne(v);return;}
