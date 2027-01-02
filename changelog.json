@@ -1,5 +1,15 @@
 [
  {
+  "v": "3.8.1",
+  "d": "2027-01-02",
+  "de": [
+   "Gas Abbau: Canary kennt jetzt die Gas Cloud Scoops und Gas Cloud Harvester. Stoppt eines dieser Module, weil die Wolke leer oder zu weit weg ist, erkennt Canary das wie beim Erz."
+  ],
+  "en": [
+   "Gas mining: Canary now knows gas cloud scoops and gas cloud harvesters. When one of them stops because the cloud is empty or out of range, Canary notices it just like with ore."
+  ]
+ },
+ {
   "v": "3.8.0",
   "d": "2027-01-02",
   "de": [
