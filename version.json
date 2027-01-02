@@ -1,5 +1,5 @@
 {
- "version": "3.7.1",
+ "version": "3.8.0",
  "files": [
   "eve_dashboard.py",
   "ore_types.json",
@@ -25,9 +25,9 @@
   "install.sh"
  ],
  "repo": "Eve-Online-Askend/eve-canary",
- "tag": "v3.7.1",
+ "tag": "v3.8.0",
  "sha256": {
-  "eve_dashboard.py": "b93474d3ec4f919ec153e0c1a95c60e26ef95ad8654331ded02e97e62efa88cb",
+  "eve_dashboard.py": "4c6870b048e1dbc56514b6ad79cc522080dde6a0148fcfcce6c270f1e068c170",
   "ore_types.json": "a704282cb7e6675d4e8cdaf75c778e66044b557765dbed51a2fc3e1b414aac1e",
   "ore_refine.json": "9b887c7d65387cc53be81dfb02738e7a81545b241a256d9a1156b53c4c9202c4",
   "eve_map.json": "3b5e5e06be865e29961f6b8bc8856de6bee8e79540098f3a7ef995a8d0ea84de",
@@ -42,7 +42,7 @@
   "skill_plan.json": "eee2add46e2d66133d294dd8416451cb5b63dcc05f89d54f563c563b5dc0ebfe",
   "refine_items.json": "919e007c37a8ca1b0a15ef8138e21b79d58484abc310fcc0f13f67911d77263b",
   "dscan_types.json": "918ed787f731a00fdd87e63d6486800569d2c04acfcc3ec0003bbb79f4be2e99",
-  "guide_start.json": "9bb53e7a20f00e8742d393cb0a7c11a46d85e99dce1d4dad554cdfe476d541b5",
+  "guide_start.json": "0325c85933f25ebdcfb17ec2525f9cbffc4683946c8a62aa8fc1621a7bf7b1bb",
   "README_INSTALL.md": "f2dc6d1157b8112ce52c27eb09b878e0eef1e666b2db0705846e7a5dccfacb13",
   "start_dashboard.bat": "404065cb0ee9665eb69b784a7988ee6e97cccf13d9d5737064e58f8ee64d3d8c",
   "install.ps1": "b4ab575a3a78ec6a7d8fd608667115c65f73d17ffc577296787f5829c53a6ed4",
